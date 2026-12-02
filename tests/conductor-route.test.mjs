@@ -13,6 +13,7 @@ process.env.DSH_HOME = testHome
 after(() => rmSync(testHome, { recursive: true, force: true }))
 const { apply, createConductorHandler } = await import(pathToFileURL(join(ROOT, 'index.js')).href)
 const { createRunStore } = await import(pathToFileURL(join(ROOT, 'conductor-store.js')).href)
+const { createGroupStore } = await import(pathToFileURL(join(ROOT, 'conductor-groups.js')).href)
 
 const HOST = '127.0.0.1:56109'
 
@@ -46,7 +47,7 @@ function makeRes() {
 async function hit(handler, options) {
   const req = makeReq(options)
   const res = makeRes()
-  await handler(req, res)
+  await handler(req, res, options.peer ?? { principal: { kind: 'owner' } })
   let json = null
   if (typeof res.body === 'string' && res.body !== '') {
     try { json = JSON.parse(res.body) } catch { json = null }
@@ -90,7 +91,7 @@ test('only the two fixed image assets are served, with a safe image MIME type', 
     const handler = createConductorHandler({ store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
     for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain]]) {
       const res = makeRes()
-      await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res)
+      await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res, { principal: { kind: 'owner' } })
       assert.equal(res.statusCode, 200)
       assert.equal(res.headers['content-type'], 'image/webp')
       assert.equal(res.headers['x-content-type-options'], 'nosniff')
@@ -386,4 +387,244 @@ test('availability reports unknown when the host resolver is absent or inconclus
     const result = await hit(handler, { url: '/conductor/availability', headers: { host: HOST } })
     assert.equal(result.json.agents[0].status, 'unknown')
   }
+})
+
+function makeGroupHandler(overrides = {}) {
+  const groups = createGroupStore({ now: () => 1_000 })
+  const leadCalls = []
+  const lead = {
+    deliver: async (sessionId, text) => {
+      leadCalls.push({ sessionId, text })
+      return { ok: true, code: 'DELIVERED', messageId: 'msg-x', message: '已送达主管。' }
+    },
+    status: () => ({ online: true }),
+  }
+  let n = 0
+  const bots = {
+    createBot: async (options) => ({
+      ok: true, code: 'CREATED', sessionId: `sess-${++n}`,
+      provider: options.provider ?? '', model: options.model ?? '', message: 'Bot 已创建。',
+    }),
+  }
+  const handler = createConductorHandler({ store: createRunStore(), groups, lead, bots, ...overrides })
+  return { groups, handler, leadCalls, bots }
+}
+
+async function createGroup(handler, extra = {}) {
+  const created = await hit(handler, {
+    method: 'POST', url: '/conductor/group/create', headers: { host: HOST },
+    body: JSON.stringify({ title: '联调测试', leadSessionId: 'sess-lead', members: [{ name: 'Codex', kind: 'cli', role: '查成因' }], ...extra }),
+  })
+  return { status: created.status, json: created.json, id: created.json?.group?.id }
+}
+
+test('group routes are unavailable without a group store', async () => {
+  const { handler } = makeHandler()
+  assert.equal((await hit(handler, { url: '/conductor/groups', headers: { host: HOST } })).status, 503)
+  assert.equal((await hit(handler, { method: 'POST', url: '/conductor/group/create', headers: { host: HOST }, body: '{}' })).status, 503)
+})
+
+test('creates a group, lists it, and serves it by id', async () => {
+  const { handler } = makeGroupHandler()
+  const created = await createGroup(handler)
+  assert.equal(created.status, 200)
+  assert.equal(created.json.group.leadSessionId, 'sess-lead')
+  const list = await hit(handler, { url: '/conductor/groups', headers: { host: HOST } })
+  assert.equal(list.json.groups.length, 1)
+  assert.equal(list.json.groups[0].id, created.id)
+  assert.equal(list.json.groups[0].memberCount, 1)
+  const one = await hit(handler, { url: `/conductor/group?id=${created.id}`, headers: { host: HOST } })
+  assert.equal(one.status, 200)
+  assert.equal(one.json.group.members[0].name, 'Codex')
+  assert.equal((await hit(handler, { url: '/conductor/group?id=g-999', headers: { host: HOST } })).status, 404)
+})
+
+test('posting a message records it and delivers to the lead session', async () => {
+  const { handler, leadCalls } = makeGroupHandler()
+  const { id } = await createGroup(handler)
+  const sent = await hit(handler, {
+    method: 'POST', url: '/conductor/group/message', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, text: '各位报个到' }),
+  })
+  assert.equal(sent.status, 200)
+  assert.equal(sent.json.message.author, 'user')
+  assert.equal(sent.json.delivery.code, 'DELIVERED')
+  assert.deepEqual(leadCalls, [{ sessionId: 'sess-lead', text: '各位报个到' }])
+
+  const view = await hit(handler, { url: `/conductor/group?id=${id}`, headers: { host: HOST } })
+  assert.equal(view.json.group.messages.at(-1).text, '各位报个到')
+})
+
+test('a bot joins the group with its session id and a system message', async () => {
+  const { handler } = makeGroupHandler()
+  const { id } = await createGroup(handler)
+  const bot = await hit(handler, {
+    method: 'POST', url: '/conductor/bot', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, name: '千问', role: '文员', provider: 'p', model: 'm' }),
+  })
+  assert.equal(bot.status, 200)
+  assert.equal(bot.json.sessionId, 'sess-1')
+  assert.equal(bot.json.member.kind, 'native')
+  assert.equal(bot.json.member.sessionId, 'sess-1')
+
+  const view = await hit(handler, { url: `/conductor/group?id=${id}`, headers: { host: HOST } })
+  const joined = view.json.group.members.find((m) => m.name === '千问')
+  assert.equal(joined.sessionId, 'sess-1')
+  assert.equal(view.json.group.messages.at(-1).kind, 'system')
+})
+
+test('a failed bot creation does not add a member', async () => {
+  const { handler } = makeGroupHandler({
+    bots: { createBot: async () => ({ ok: false, code: 'NO_AGENTS', message: '宿主没有 agents 服务' }) },
+  })
+  const { id } = await createGroup(handler)
+  const bot = await hit(handler, {
+    method: 'POST', url: '/conductor/bot', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, name: '千问' }),
+  })
+  assert.equal(bot.status, 400)
+  assert.equal(bot.json.code, 'NO_AGENTS')
+  const view = await hit(handler, { url: `/conductor/group?id=${id}`, headers: { host: HOST } })
+  assert.equal(view.json.group.members.length, 1)
+})
+
+test('task cards are created and advanced through the group route', async () => {
+  const { handler } = makeGroupHandler()
+  const { id } = await createGroup(handler)
+  const created = await hit(handler, {
+    method: 'POST', url: '/conductor/group/task', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, task: { title: '查成因', assignee: 'm-001' } }),
+  })
+  assert.equal(created.status, 200)
+  assert.equal(created.json.task.status, 'queued')
+  const advanced = await hit(handler, {
+    method: 'POST', url: '/conductor/group/task', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, action: 'update', taskId: created.json.task.id, patch: { status: 'running' } }),
+  })
+  assert.equal(advanced.json.task.status, 'running')
+  const illegal = await hit(handler, {
+    method: 'POST', url: '/conductor/group/task', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, action: 'update', taskId: created.json.task.id, patch: { status: 'done' } }),
+  })
+  assert.equal(illegal.status, 400)
+})
+
+test('removing a group makes it unavailable', async () => {
+  const { handler } = makeGroupHandler()
+  const { id } = await createGroup(handler)
+  const removed = await hit(handler, {
+    method: 'POST', url: '/conductor/group/remove', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id }),
+  })
+  assert.equal(removed.status, 200)
+  assert.equal((await hit(handler, { url: `/conductor/group?id=${id}`, headers: { host: HOST } })).status, 404)
+})
+
+test('@mention routes to that member and @所有人 broadcasts', async () => {
+  const { handler, leadCalls } = makeGroupHandler()
+  const created = await createGroup(handler, { members: [] })
+  const id = created.id
+  await hit(handler, { method: 'POST', url: '/conductor/bot', headers: { host: HOST }, body: JSON.stringify({ groupId: id, name: '千问' }) })
+  await hit(handler, { method: 'POST', url: '/conductor/bot', headers: { host: HOST }, body: JSON.stringify({ groupId: id, name: 'Codex' }) })
+
+  await hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text: '@千问 查一下' }) })
+  assert.deepEqual(leadCalls, [{ sessionId: 'sess-1', text: '@千问 查一下' }])
+
+  await hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text: '@所有人 报个到' }) })
+  assert.deepEqual(leadCalls.slice(1).map((call) => call.sessionId), ['sess-1', 'sess-2'])
+
+  leadCalls.length = 0
+  await hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text: '@所有人' }) })
+  assert.deepEqual(leadCalls.map(call => call.sessionId), ['sess-1', 'sess-2'])
+  const unknown = await hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text: '@不在群里 你好' }) })
+  assert.equal(unknown.json.delivery.ok, false)
+  assert.equal(leadCalls.length, 2)
+  await hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text: '各位好' }) })
+  assert.equal(leadCalls.at(-1).sessionId, 'sess-lead')
+})
+
+test('creating a group without a lead hires one for the conversation', async () => {
+  const { handler } = makeGroupHandler()
+  const created = await hit(handler, {
+    method: 'POST', url: '/conductor/group/create', headers: { host: HOST },
+    body: JSON.stringify({ title: '自动主管', members: [] }),
+  })
+  assert.equal(created.status, 200)
+  assert.equal(created.json.group.leadSessionId, 'sess-1')
+  const view = await hit(handler, { url: `/conductor/group?id=${created.json.group.id}`, headers: { host: HOST } })
+  assert.equal(view.json.group.messages[0].kind, 'system')
+})
+
+test('catalog serves models and the current selection', async () => {
+  const catalog = async () => ({
+    providers: [{ id: 'deepseek-official', name: 'DeepSeek' }],
+    models: [{ provider: 'deepseek-official', id: 'deepseek-v4.1-flash', name: 'V4.1 Flash' }],
+    current: { provider: 'deepseek-official', model: 'deepseek-v4.1-flash' },
+  })
+  const handler = createConductorHandler({ store: createRunStore(), catalog })
+  const response = await hit(handler, { url: '/conductor/catalog', headers: { host: HOST } })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.models[0].id, 'deepseek-v4.1-flash')
+  assert.equal(response.json.current.model, 'deepseek-v4.1-flash')
+})
+
+test('bot creation keeps the DSH Agent and forwards the chosen model', async () => {
+  let seen = null
+  const { handler } = makeGroupHandler({
+    bots: {
+      createBot: async (options) => {
+        seen = options
+        return { ok: true, code: 'CREATED', sessionId: 'sess-9' }
+      },
+    },
+  })
+  const { id } = await createGroup(handler)
+  const response = await hit(handler, {
+    method: 'POST', url: '/conductor/bot', headers: { host: HOST },
+    body: JSON.stringify({ groupId: id, name: '千问', preset: 'crew-writer', provider: 'deepseek-official', model: 'deepseek-v4.1-flash' }),
+  })
+  assert.equal(response.status, 200)
+  assert.equal(seen.preset, undefined)
+  assert.equal(seen.provider, 'deepseek-official')
+  assert.equal(seen.model, 'deepseek-v4.1-flash')
+})
+
+test('a failed lead creation leaves no empty group', async () => {
+  const { handler, groups } = makeGroupHandler({ bots: {
+    createBot: async () => ({ ok: false, code: 'MODEL_UNAVAILABLE', message: '模型不可用' }),
+  } })
+  const result = await hit(handler, { method: 'POST', url: '/conductor/group/create', headers: { host: HOST }, body: '{}' })
+  assert.equal(result.status, 400)
+  assert.equal(result.json.code, 'MODEL_UNAVAILABLE')
+  assert.equal(groups.snapshot().groups.length, 0)
+})
+
+test('inline mentions route once per named member, including names with spaces', async () => {
+  const { handler, leadCalls } = makeGroupHandler()
+  const { id } = await createGroup(handler, { members: [
+    { name: '小 A', sessionId: 'a' }, { name: 'Pro鱼', sessionId: 'b' },
+  ] })
+  const send = text => hit(handler, { method: 'POST', url: '/conductor/group/message', headers: { host: HOST }, body: JSON.stringify({ groupId: id, text }) })
+  await send('请 @小 A 和 @Pro鱼，各自确认。@小 A')
+  assert.deepEqual(leadCalls.map(call => call.sessionId), ['a', 'b'])
+  await send('邮箱 test@Pro鱼.com')
+  assert.equal(leadCalls.at(-1).sessionId, 'sess-lead')
+})
+
+test('choosing the first portrait for a later member survives reloading the group store', async () => {
+  const { handler, groups } = makeGroupHandler()
+  const { id } = await createGroup(handler, { members: [{ name: '甲' }, { name: '乙' }] })
+  const memberId = groups.getGroup(id).group.members[1].id
+  const change = avatarIndex => hit(handler, { method: 'POST', url: '/conductor/group/avatar', headers: { host: HOST }, body: JSON.stringify({ groupId: id, memberId, avatarIndex }) })
+  assert.equal((await change(120)).status, 400)
+  assert.equal((await change(0)).json.member.avatarChosen, true)
+  const restored = createGroupStore({ state: groups.exportState() }).getGroup(id).group.members[1]
+  assert.equal(restored.avatarIndex, 0)
+  assert.equal(restored.avatarChosen, true)
+})
+
+test('workspace and group state belongs to the host owner', async () => {
+  const { handler } = makeHandler()
+  const response = await hit(handler, { method: 'GET', url: '/conductor/groups', headers: { host: HOST }, peer: { principal: { kind: 'guest' } } })
+  assert.equal(response.status, 403)
 })

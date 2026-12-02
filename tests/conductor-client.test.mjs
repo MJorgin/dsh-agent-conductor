@@ -146,6 +146,7 @@ test('the initial page render produces the war-room header and fleet', () => {
       if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial
       return [hooks[index], () => {}]
     },
+    useRef: value => ({ current: value }),
     useEffect() { cursor++ },
     useCallback(callback) { cursor++; return callback },
     render(node) {
@@ -180,8 +181,11 @@ test('the initial page render produces the war-room header and fleet', () => {
   const text = React.render(React.createElement(main.component))
   assert.ok(text.includes('大肥鱼指挥官'), 'page header renders the panel name')
   assert.ok(text.includes('指挥官'), 'localized panel copy is available')
-  assert.ok(text.includes('返航 0'), 'the header carries the cancelled tally')
-  assert.ok(text.includes('失联 0'), 'the header carries the timeout tally')
+  assert.ok(!text.includes('返航 0'), 'the compact header omits empty counters')
+  assert.ok(!text.includes('失联 0'), 'the compact header omits empty timeout counts')
+  assert.ok(text.includes('群聊'), 'the chat tab is the default view')
+  assert.ok(text.includes('舰队状态'), 'the fleet tab is present')
+  assert.ok(text.includes('群里还没人说话'), 'an empty room invites the first message')
 })
 
 
@@ -207,6 +211,7 @@ function makeInteractionHarness(availability, testContext, snapshot = null) {
       if (!(index in state)) state[index] = index === 0 ? snapshot : index === 10 ? availability : (typeof initial === 'function' ? initial() : initial)
       return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value }]
     },
+    useRef: value => ({ current: value }),
     useEffect() {},
     useCallback(callback) { return callback },
   }
@@ -273,7 +278,8 @@ test('dispatch opens an editable example and only creates a draft with the chose
   const tree = ui.render()
   ui.button([ui.card(tree, 'Codex')], '派遣').props.onClick()
   let dialogTree = ui.render()
-  const textarea = ui.descendants(dialogTree).find((node) => node.type === 'textarea')
+  const dialog = ui.descendants(dialogTree).find((node) => node.props.role === 'dialog')
+  const textarea = ui.descendants([dialog]).find((node) => node.type === 'textarea')
   assert.match(textarea.props.value, /README/)
   assert.deepEqual(ui.calls, [])
   textarea.props.onChange({ target: { value: '只读检查项目结构' } })
@@ -304,7 +310,8 @@ test('empty task cannot be opened as a dispatch draft', (t) => {
   const tree = ui.render()
   ui.button([ui.card(tree, 'Codex')], '派遣').props.onClick()
   let dialogTree = ui.render()
-  const textarea = ui.descendants(dialogTree).find((node) => node.type === 'textarea')
+  const dialog = ui.descendants(dialogTree).find((node) => node.props.role === 'dialog')
+  const textarea = ui.descendants([dialog]).find((node) => node.type === 'textarea')
   textarea.props.onChange({ target: { value: '  ' } })
   dialogTree = ui.render()
   assert.equal(ui.button(dialogTree, '打开对话并填写').props.disabled, true)

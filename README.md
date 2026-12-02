@@ -41,6 +41,18 @@ A small fleet for big tasks.
 
 From the **指挥官** entry in the DSH sidebar, see your crew, check whether each CLI is available, and follow dispatches as they happen. Select **Connect** for an installation or sign-in guidance draft, or **Dispatch** to start with an editable task example. The draft is never sent automatically.
 
+### Native DSH group chat
+
+From **指挥官 → 群聊**, create a Bot with a model and provider connection. Its display name uses **nickname-model**, for example **小审-DeepSeek V4 Pro**. Edit the nickname, avatar, model binding, default role, and general preferences in the Bot’s profile.
+
+Create a group by selecting a workspace and a supervisor. Open it from the DSH conversation list or the Commander panel. The supervisor answers ordinary messages. Select one or more Bots from the native `@` menu to address them directly. Paste images and use the composer’s usual Skill shortcuts. To send an image, select a Bot whose model accepts images.
+
+Use **成员** in the conversation header to change the supervisor, adjust group roles, retry failed deliveries, or review suggestions for shared Bot preferences. Groups in the same workspace share saved project rules. Those rules take precedence over general Bot preferences. Each group has its own message history and Bot execution sessions.
+
+To move an existing group, use **建立群聊 → 从旧群升级** and select a supervisor. The original messages and task cards are available in the group settings. Existing CLI task management remains available in **旧版群聊与任务卡** and **舰队状态**.
+
+The native integration was tested with DSH 0.2.3-alpha.2. The plugin bundles [DS-Bot’s mention parsing and provider marks](vendor/ds-bot/ORIGIN.md).
+
 ### Meet the crew
 
 <img src="assets/crew-atlas.webp" alt="Illustrated character portraits for the Commander fleet" width="100%">

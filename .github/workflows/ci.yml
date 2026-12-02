@@ -27,12 +27,16 @@ jobs:
         run: python3 -m unittest discover -s tests -v
 
       - name: Node tests
-        run: node --test tests/conductor-output.test.mjs tests/conductor-store.test.mjs tests/conductor-route.test.mjs tests/conductor-client.test.mjs
+        run: npm test
 
       - name: Host + store + client syntax
         run: |
           node --check index.js
           node --check conductor-store.js
+          node --check conductor-groups.js
+          node --check conductor-lead.js
+          node --check conductor-bots.js
+          node --check conductor-bridge.js
           node --check client.js
 
       - name: Dynamic plugin syntax

@@ -19,6 +19,12 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createRunStore, normalizeHistoryLimit } from './conductor-store.js'
+import { createGroupStore } from './conductor-groups.js'
+import { createLeadDelivery } from './conductor-lead.js'
+import { createBotFactory, getBotCatalog } from './conductor-bots.js'
+import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
+import { createNativeGroups } from './conductor-native.js'
+import { createGroupBridge } from './conductor-bridge.js'
 
 export const name = 'dsh-agent-conductor'
 export const inject = ['tools', 'subprocess']
@@ -61,9 +67,9 @@ const ASSETS = Object.freeze({
 function readPackageVersion() {
   try {
     const parsed = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
-    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.4.1'
+    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.5.0'
   } catch {
-    return '0.4.1'
+    return '0.5.0'
   }
 }
 
@@ -105,6 +111,46 @@ function writeSettings(settings) {
     const message = error instanceof Error ? error.message : String(error)
     console.error(`[conductor] crew settings write skipped: ${message}`)
   }
+}
+
+/**
+ * Read the persisted group registry. Groups are the ledger (see
+ * docs/PLAN-commander.md §4.5): task cards and members must survive a restart,
+ * chat bubbles are a view. Corrupt or oversized files degrade to an empty
+ * registry instead of failing the host.
+ */
+function readGroups() {
+  try {
+    const file = groupsPath()
+    if (statSync(file).size > 4_000_000) return null
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** Atomically persist the group registry with owner-only permissions. */
+function writeGroups(state) {
+  let temporary
+  try {
+    const file = groupsPath()
+    mkdirSync(dirname(file), { recursive: true })
+    const body = `${JSON.stringify(state, null, 2)}\n`
+    temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
+    writeFileSync(temporary, body, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temporary, file)
+  } catch (error) {
+    if (temporary) { try { unlinkSync(temporary) } catch { /* no temporary file */ } }
+    const detail = error instanceof Error ? error.message : String(error)
+    console.error(`[conductor] group registry write skipped: ${detail}`)
+  }
+}
+
+function groupsPath() {
+  const home = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.trim() !== ''
+    ? process.env.DSH_HOME.trim()
+    : join(homedir(), '.dsh')
+  return join(home, 'conductor-groups.json')
 }
 
 /**
@@ -282,15 +328,37 @@ async function readJsonBody(req) {
  *   POST /conductor/cancel {id}      -> request process-tree termination
  *   POST /conductor/settings {historyLimit} -> persist retention
  */
-export function createConductorHandler({ store, version = PACKAGE_VERSION, agents = [], assetDirectory = new URL('./assets/', import.meta.url), persistSettings = writeSettings, getSubprocess = () => null, probeAgents = AGENTS, platform = process.platform } = {}) {
-  return async function conductorHandler(req, res) {
+export function createConductorHandler({ store, version = PACKAGE_VERSION, agents = [], assetDirectory = new URL('./assets/', import.meta.url), persistSettings = writeSettings, getSubprocess = () => null, probeAgents = AGENTS, platform = process.platform, groups = null, lead = null, bots = null, catalog = null, native = null } = {}) {
+  return async function conductorHandler(req, res, peer) {
     try {
+      if (peer?.principal?.kind !== 'owner') {
+        sendJson(res, 403, { ok: false, message: '仅工作区所有者可以访问指挥官。' })
+        return
+      }
       if (!originAllowed(req)) {
         sendJson(res, 403, { ok: false, message: 'cross-site request refused' })
         return
       }
       const url = new URL(req.url ?? '/', 'http://localhost')
       const route = url.pathname.slice(CONDUCTOR_PREFIX.length) || '/'
+      if (route.startsWith('/logo/') && req.method === 'GET') {
+        const id = route.slice(6)
+        if (!PROVIDER_LOGO_IDS.includes(id)) { sendJson(res, 404, { ok: false }); return }
+        const svg = providerSvgXml(id)
+        const png = svg ? null : /^data:image\/png;base64,(.+)$/.exec(providerLogoSpec(id)?.src || '')
+        if (!svg && !png) { sendJson(res, 404, { ok: false }); return }
+        res.writeHead(200, { 'content-type': svg ? 'image/svg+xml' : 'image/png', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
+        res.end(svg || Buffer.from(png[1], 'base64'))
+        return
+      }
+      if (route.startsWith('/native/') && native) {
+        const action = route.slice('/native/'.length)
+        if ((action === 'list' && req.method === 'GET') || (action !== 'list' && req.method === 'POST')) {
+          const data = req.method === 'POST' ? await readJsonBody(req) : {}
+          sendJson(res, 200, { ok: true, ...(await native.command(action, data)) })
+          return
+        }
+      }
       // Fixed names only: never resolve a path supplied by the request.
       if (req.method === 'GET' && Object.hasOwn(ASSETS, route)) {
         let body
@@ -346,6 +414,155 @@ export function createConductorHandler({ store, version = PACKAGE_VERSION, agent
         sendJson(res, 200, { ok: true, settings: { historyLimit } })
         return
       }
+      if (route === '/catalog' && req.method === 'GET') {
+        if (!catalog) { sendJson(res, 503, { ok: false, message: '目录未启用' }); return }
+        try {
+          sendJson(res, 200, { ok: true, ...(await catalog()) })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          sendJson(res, 500, { ok: false, message })
+        }
+        return
+      }
+      /* ---- 群聊（指挥室） ---- */
+      if (route === '/groups' && req.method === 'GET') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        sendJson(res, 200, groups.snapshot())
+        return
+      }
+      if (route === '/group' && req.method === 'GET') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const result = groups.getGroup(url.searchParams.get('id') ?? '', {
+          since: url.searchParams.get('since') ?? undefined,
+        })
+        sendJson(res, result.ok ? 200 : 404, result)
+        return
+      }
+      if (route === '/group/create' && req.method === 'POST') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const payload = await readJsonBody(req)
+        let leadSessionId = typeof payload.leadSessionId === 'string' ? payload.leadSessionId.trim() : ''
+        // 建群顺手招一位主管：没有它，群里的消息无处可投。
+        if (leadSessionId === '') {
+          if (!bots) { sendJson(res, 503, { ok: false, message: '主管会话服务不可用。' }); return }
+          const created = await bots.createBot({})
+          if (!created.ok) { sendJson(res, 400, created); return }
+          leadSessionId = created.sessionId
+        }
+        const group = groups.createGroup({
+          title: payload.title,
+          members: payload.members,
+          leadSessionId,
+        })
+        if (leadSessionId !== '') {
+          groups.appendMessage(group.id, { author: 'system', kind: 'system', text: '主管已就位' })
+        }
+        sendJson(res, 200, { ok: true, group })
+        return
+      }
+      if (route === '/group/remove' && req.method === 'POST') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const payload = await readJsonBody(req)
+        const result = groups.removeGroup(typeof payload.groupId === 'string' ? payload.groupId : '')
+        sendJson(res, result.ok ? 200 : 404, result)
+        return
+      }
+      if (route === '/group/message' && req.method === 'POST') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const payload = await readJsonBody(req)
+        const groupId = typeof payload.groupId === 'string' ? payload.groupId : ''
+        const text = typeof payload.text === 'string' ? payload.text : ''
+        const view = groups.getGroup(groupId)
+        if (!view.ok) { sendJson(res, 404, view); return }
+        const message = groups.appendMessage(groupId, { author: 'user', kind: 'text', text })
+        // `@名字` 直投该成员，`@所有人` 广播；没有点名就交给主管。
+        const members = view.group.members ?? []
+        const names = ['所有人', ...members.map(member => member.name)].sort((a, b) => b.length - a.length)
+        const mentioned = new Set()
+        // Match roster names literally, including spaces. Ignore email addresses.
+        for (const at of text.matchAll(/@/gu)) {
+          if (/[a-z\d._%+-]/i.test(text.charAt(at.index - 1))) continue
+          const rest = text.slice(at.index + 1)
+          const name = names.find(item => rest.startsWith(item) &&
+            (rest.length === item.length || /[\s\p{P}]/u.test(rest[item.length])))
+          if (name) mentioned.add(name)
+        }
+        const deliveries = []
+        if (lead) {
+          const broadcast = mentioned.has('所有人')
+          for (const member of members) {
+            if (!broadcast && !mentioned.has(member.name)) continue
+            if (member.sessionId) {
+              deliveries.push({ to: member.name, ...(await lead.deliver(member.sessionId, text)) })
+            } else if (!broadcast) {
+              deliveries.push({ to: member.name, ok: false, message: '这位成员尚未绑定会话。' })
+            }
+          }
+          if (!deliveries.length) {
+            const unknown = /^@(\S+)/u.exec(text.trimStart())
+            if (broadcast || unknown) {
+              deliveries.push({ to: broadcast ? '所有人' : unknown[1], ok: false, message: '没有可接收消息的匹配成员。' })
+            } else {
+              deliveries.push({ to: 'lead', ...(await lead.deliver(view.group.leadSessionId, text)) })
+            }
+          }
+        }
+        sendJson(res, 200, { ok: true, message, deliveries, delivery: deliveries[0] ?? null })
+        return
+      }
+      if (route === '/group/avatar' && req.method === 'POST') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const { groupId, memberId, avatarIndex } = await readJsonBody(req)
+        if (!Number.isInteger(avatarIndex) || avatarIndex < 0 || avatarIndex >= AGENTS.length) {
+          sendJson(res, 400, { ok: false, message: '请选择列表里的头像。' })
+          return
+        }
+        const updated = groups.updateMember(groupId, memberId, { avatarIndex })
+        sendJson(res, 200, { ok: true, member: updated.members.find(m => m.id === memberId) })
+        return
+      }
+      if (route === '/bot' && req.method === 'POST') {
+        if (!groups || !bots) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const payload = await readJsonBody(req)
+        const groupId = typeof payload.groupId === 'string' ? payload.groupId : ''
+        const view = groups.getGroup(groupId)
+        if (!view.ok) { sendJson(res, 404, view); return }
+        const name = typeof payload.name === 'string' ? payload.name.trim() : ''
+        if (name === '') { sendJson(res, 400, { ok: false, message: '给这位成员起个名字。' }); return }
+        const created = await bots.createBot({
+          provider: payload.provider,
+          model: payload.model,
+          cwd: payload.cwd,
+        })
+        if (!created.ok) { sendJson(res, 400, created); return }
+        const updated = groups.addMember(groupId, {
+          name,
+          kind: 'native',
+          role: payload.role,
+          brief: payload.brief,
+          avatarIndex: payload.avatarIndex,
+          avatarChosen: Number.isInteger(payload.avatarIndex),
+          sessionId: created.sessionId,
+          model: created.model || payload.model,
+        })
+        groups.appendMessage(groupId, { author: 'system', kind: 'system', text: `${name} 入群` })
+        const member = updated.members.find((m) => m.name === name) ?? null
+        sendJson(res, 200, { ok: true, sessionId: created.sessionId, member })
+        return
+      }
+      if (route === '/group/task' && req.method === 'POST') {
+        if (!groups) { sendJson(res, 503, { ok: false, message: '群聊未启用' }); return }
+        const payload = await readJsonBody(req)
+        const groupId = typeof payload.groupId === 'string' ? payload.groupId : ''
+        if (payload.action === 'update') {
+          const task = groups.updateTask(groupId, payload.taskId, payload.patch ?? {})
+          sendJson(res, 200, { ok: true, task })
+          return
+        }
+        const task = groups.createTask(groupId, payload.task ?? {})
+        sendJson(res, 200, { ok: true, task })
+        return
+      }
       sendJson(res, 404, { ok: false, message: 'unknown conductor route' })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -363,6 +580,39 @@ export function apply(ctx) {
     history: saved.history,
     onHistoryChange: (history, historyLimit) => writeSettings({ historyLimit, history }),
   })
+
+  // 指挥室：群聊是视图，任务卡是账本（docs/PLAN-commander.md §4.5）。
+  const groups = createGroupStore({
+    state: readGroups(),
+    onChange: (state) => writeGroups(state),
+  })
+  const getController = () => ctx.get('sessionController')
+  const lead = createLeadDelivery({ getController })
+  const bots = createBotFactory({ getController, getAgents: () => ctx.get('agents') })
+  const getCatalog = () => getBotCatalog(getController())
+
+  const native = createNativeGroups({
+    file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
+    async modelInfo({ provider, model }) {
+      try { return await ctx.get('llm')?.resolveModelInfo(provider, model) }
+      catch { return undefined }
+    },
+  })
+
+  // 成员与主管的回合写回群：群消息是视图，这一层负责把视图喂饱。
+  const bridge = createGroupBridge({
+    groups,
+    onError: (error) => console.error(`[conductor] group bridge skipped: ${error instanceof Error ? error.message : error}`),
+  })
+  // Minimal test contexts and headless compositions may not expose the event
+  // bus; the bridge is optional, the tool and routes still work without it.
+  if (typeof ctx.effect === 'function' && typeof ctx.on === 'function') {
+    ctx.effect(() => ctx.on('llm/stream', (options, next) => native.stream(options, next)), 'conductor: native room relay')
+    ctx.effect(() => ctx.on('session/event', (session, event) => {
+      native.event(session?.id, event)
+      bridge.handle(session?.id, event)
+    }), 'dsh-agent-conductor: group bridge')
+  }
 
   const tool = {
     name: 'conductor_dispatch',
@@ -568,6 +818,14 @@ export function apply(ctx) {
     console.error(`[conductor] conductor_dispatch registration skipped: ${error}`)
   }
 
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_suggest_preference',
+    description: '在群成员会话中向用户建议一条可跨项目复用的偏好。只写提炼的规则，须用户确认后生效。',
+    parameters: { type: 'object', properties: { rule: { type: 'string' } }, required: ['rule'] },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute(args, exec) { native.suggest(exec.agent?.id, args.rule); return '已提交本群确认' },
+  })
+
   // Panel data route is optional: a CLI-only profile has no web server, and the
   // bundle must still load so conductor_dispatch keeps working there.
   if (typeof ctx.inject === 'function') {
@@ -575,6 +833,10 @@ export function apply(ctx) {
       webCtx.effect(() => {
         const handler = createConductorHandler({
           store,
+          groups,
+          lead,
+          bots,
+          catalog: getCatalog, native,
           version: PACKAGE_VERSION,
           agents: AGENTS.map((agent) => ({ id: agent.id, name: agent.name })),
           persistSettings: null,

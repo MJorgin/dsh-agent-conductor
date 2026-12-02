@@ -1,0 +1,1 @@
+The unmodified files mentions.js, agent-logos.js and provider-logo-data.js are from Fei-Craft/DS-Bot at commit eafb1caa20a3861c831c54733ba784d9d2138def. See LICENSE and NOTICE in this directory for the Apache-2.0 terms and individual logo credits. The marks identify model and provider families.

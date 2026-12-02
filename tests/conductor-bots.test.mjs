@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createBotFactory, getBotCatalog } from '../conductor-bots.js'
+
+function desktop() {
+  const created = []
+  const selections = new Map()
+  const current = { provider: 'a', model: 'base', reasoningEffort: 'high' }
+  const controller = {
+    modelCatalog: async () => ({
+      groups: [
+        { id: 'a', models: [{ id: 'base', name: '默认' }] },
+        { id: 'b', models: [{ id: 'other', name: '可选' }] },
+      ],
+      default: current, failures: [],
+    }),
+    async create(request) {
+      created.push(request)
+      return { sessionId: request.sessionId }
+    },
+  }
+  const agents = { get: id => ({ model: { select: choice => selections.set(id, choice) } }) }
+  const bots = createBotFactory({ getController: () => controller, getAgents: () => agents })
+  return { created, selections, current, controller, bots }
+}
+
+test('reads the desktop picker catalog from each provider', async () => {
+  const { controller, current } = desktop()
+  const catalog = await getBotCatalog(controller)
+  assert.deepEqual(catalog.current, current)
+  assert.deepEqual(catalog.models.map(m => [m.provider, m.id, m.name]), [['a', 'base', '默认'], ['b', 'other', '可选']])
+})
+
+test('creates separate ordinary DSH sessions and selects only the Bot model', async () => {
+  const { bots, current, selections, created } = desktop()
+  const first = await bots.createBot({ cwd: '/tmp/project', preset: 'ignored' })
+  const second = await bots.createBot({ provider: 'b', model: 'other' })
+  assert.ok(first.ok && second.ok)
+  assert.notEqual(first.sessionId, second.sessionId)
+  assert.deepEqual(created[0], { sessionId: first.sessionId, cwd: '/tmp/project' })
+  assert.deepEqual(selections.get(first.sessionId), current)
+  assert.deepEqual(selections.get(second.sessionId), { provider: 'b', model: 'other' })
+  assert.equal(current.model, 'base')
+})
+
+test('rejects unavailable or partial model choices before creating a session', async () => {
+  const { bots, created } = desktop()
+  for (const selection of [{ provider: 'b' }, { model: 'other' }, { provider: 'a', model: 'other' }]) {
+    assert.equal((await bots.createBot(selection)).code, 'MODEL_UNAVAILABLE')
+  }
+  assert.equal(created.length, 0)
+})
+
+test('reports service and creation failures', async () => {
+  const missing = createBotFactory({ getController: () => undefined, getAgents: () => undefined })
+  assert.equal((await missing.createBot()).code, 'NO_AGENTS')
+  const { bots, controller } = desktop()
+  controller.create = async () => { throw new Error('unavailable') }
+  assert.match((await bots.createBot()).message, /unavailable/)
+})

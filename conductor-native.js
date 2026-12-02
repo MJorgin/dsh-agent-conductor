@@ -1,0 +1,437 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
+import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
+
+const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
+export const displayName = bot => [bot.nickname, bot.modelName || bot.model].filter(Boolean).join('-')
+const selectedLabel = bot => displayName(bot) + '〔' + bot.id + '〕'
+export function recipients(text, bots, leadId, references = []) {
+  const names = bots.flatMap(bot => [...new Set([selectedLabel(bot), displayName(bot), bot.nickname])].filter(Boolean).map(name => ({ name, id: bot.id })))
+  for (const match of text.matchAll(/@([^@\n〔〕]{1,200}〔([a-z0-9-]{1,40})〕)/gi)) {
+    if (!names.some(item => item.name === match[1])) names.push({ name: match[1], id: match[2] })
+  }
+  const result = new Set()
+  for (const span of mentionSpans(text, names, { references })) {
+    if (span.all) bots.forEach(bot => result.add(bot.id))
+    else {
+      if (names.filter(item => item.name.toLowerCase() === span.bot.name.toLowerCase()).length > 1) throw Error('同名 Bot，请从 @ 菜单选择。')
+      if (!bots.some(bot => bot.id === span.bot.id)) throw Error('点名的 Bot 已变更，请重新选择。')
+      result.add(span.bot.id)
+    }
+  }
+  if (!result.size && /^@[^\s]+〔[^〕]+〕/u.test(text.trim())) throw Error('点名的 Bot 已变更，请重新选择。')
+  return result.size ? [...result] : [leadId]
+}
+
+function openDatabase(file) {
+  const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { bots: [], rooms: [], projects: {} }
+  function save() {
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = file + '.' + randomUUID()
+    writeFileSync(tmp, JSON.stringify(state), { flag: 'wx', mode: 0o600 })
+    renameSync(tmp, file)
+  }
+  return { state, save }
+}
+
+export function createNativeGroups({ file, controller, catalog, legacy, modelInfo }) {
+  const { state, save } = openDatabase(file)
+  const migrating = new Set()
+  const creating = new Set()
+  const pending = new Map()
+  const active = new Map()
+  const roomOf = id => state.rooms.find(room => room.id === id)
+  const botOf = id => state.bots.find(bot => bot.id === id)
+  const visibleBot = bot => ({ ...bot, logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }) })
+  function roster(room) {
+    return room.members.map(member => {
+      const bot = botOf(member.id)
+      return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role }
+    })
+  }
+  function view(room, details = false) {
+    return { id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, members: roster(room), rules: state.projects[room.workspaceId] || '', ...(details ? { suggestions: room.suggestions || [], failed: room.rounds.some(r => r.targets.some(t => t.error && room.members.some(m => m.id === t.id))), archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined } : {}) }
+  }
+  async function importProfiles(group) {
+    const available = (await catalog()).models
+    const result = []
+    for (const member of group.members.filter(m => m.kind === 'native')) {
+      const legacyKey = group.id + '/' + member.id
+      let profile = state.bots.find(b => b.legacyKey === legacyKey)
+      if (!profile) {
+        const resolved = member.sessionId ? await controller().resolveAgent(member.sessionId) : null
+        const current = resolved?.agent?.model.current()
+        const model = available.find(m => m.id === current?.model && m.provider === current.provider)
+        profile = { id: randomUUID(), legacyKey, nickname: member.name, role: member.role, preference: '',
+          provider: current?.provider || '', model: current?.model || member.model,
+          modelName: model?.name || current?.model || member.model || '待选模型', avatar: member.avatarChosen ? member.avatarIndex : null }
+        state.bots.push(profile)
+      }
+      result.push(profile.id)
+    }
+    save()
+    return result
+  }
+
+  async function command(action, data = {}) {
+    const room = roomOf(data.roomId)
+    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, logo, modelName }) => ({ id, name, mention, role, provider, avatar, logo, modelName })) : [] }
+    if (action === 'view' && room) return { room: view(room, true) }
+    if (action === 'list') return { bots: state.bots.map(visibleBot), rooms: state.rooms.map(room => view(room)),
+      legacy: (legacy?.listGroups() || []).filter(g => !state.rooms.some(r => r.legacyId === g.id)).map(g => ({ id: g.id, title: g.title })) }
+    if (action === 'import') {
+      if (migrating.has(data.legacyId)) throw Error('正在读取旧群')
+      migrating.add(data.legacyId)
+      try {
+        const group = legacy?.getGroup(data.legacyId)?.group
+        if (!group) throw Error('旧群不存在')
+        return { ids: await importProfiles(group) }
+      } finally { migrating.delete(data.legacyId) }
+    }
+    if (action === 'bot') {
+      const old = botOf(data.id)
+      if (data.id && !old) throw Error('找不到这只 Bot')
+      const model = (await catalog()).models.find(m => m.provider === data.provider && m.id === data.model)
+      if (!model) throw Error('请选择当前可用的模型')
+      const nickname = clean(data.nickname, 40)
+      if (nickname && (nameProblem(nickname) || /[〔〕]/.test(nickname))) throw Error('昵称含有点名保留字符')
+      const bot = old || { id: randomUUID().slice(0, 8) }
+      if (!old && botOf(bot.id)) throw Error('创建冲突，请重试')
+      Object.assign(bot, { nickname, provider: model.provider, model: model.id, modelName: model.name,
+        role: clean(data.role, 200), preference: clean(data.preference, 2000), avatar: Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 11 ? data.avatar : null })
+      if (!old) state.bots.push(bot)
+      save()
+      return { bot }
+    }
+    if (action === 'create') {
+      if (data.legacyId && state.rooms.some(r => r.legacyId === data.legacyId)) throw Error('旧群已升级')
+      const old = data.legacyId ? legacy?.getGroup(data.legacyId)?.group : null
+      if (data.legacyId && !old) throw Error('旧群不存在')
+      const title = clean(data.title, 60)
+      const workspaceId = clean(data.workspaceId)
+      if (!title || !workspaceId || !botOf(data.leadId)) throw Error('请选择工作区和主管 Bot，并填写群名')
+      const imported = old ? state.bots.filter(b => b.legacyKey?.startsWith(old.id + '/')) : []
+      if (old && imported.length !== old.members.filter(m => m.kind === 'native').length) throw Error('请先导入旧群 Bot')
+      const memberIds = [...new Set([data.leadId, ...imported.map(b => b.id)])]
+      if (memberIds.length > 8) throw Error('每群最多八只 Bot，请从旧群 Bot 中选主管')
+      if (old && creating.has(old.id)) throw Error('正在升级旧群')
+      if (old) creating.add(old.id)
+      try {
+        const lead = botOf(data.leadId)
+        const { models } = await catalog()
+        if (!models.some(m => m.provider === lead.provider && m.id === lead.model)) throw Error('请先为主管绑定可用模型')
+        let composerModel = { provider: lead.provider, model: lead.model }
+        if (modelInfo && (await modelInfo(composerModel))?.inputModalities?.includes('image') === false) {
+          for (const model of models) {
+            const candidate = { provider: model.provider, model: model.id }
+            if ((await modelInfo(candidate))?.inputModalities?.includes('image')) {
+              composerModel = candidate
+              break
+            }
+          }
+        }
+        const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), workspaceId })
+        const resolved = await controller().resolveAgent(sessionId)
+        if (!resolved.agent) throw Error('群会话无法打开')
+        resolved.agent.model.select(composerModel)
+        await controller().rename({ sessionId, title })
+        const created = { id: sessionId, title, workspaceId, leadId: data.leadId,
+          members: memberIds.map(id => ({ id })), rounds: [], ...(old ? { legacyId: old.id } : {}) }
+        state.rooms.push(created)
+        save()
+        return { room: view(created) }
+      } finally {
+        if (old) creating.delete(old.id)
+      }
+    }
+    if (!room) throw Error('群不存在')
+    if (action === 'retry') {
+      const failed = room.rounds.findLast(round => round.targets.some(t => t.error && room.members.some(m => m.id === t.id)))
+      if (!failed) throw Error('这个群没有待重试的投递')
+      await controller().prompt({ sessionId: room.id, requestId: randomUUID(), mode: 'queue',
+        content: [{ type: 'text', text: '重试失败投递 ' + failed.key }] }, new AbortController().signal)
+      return { room: view(room) }
+    }
+    if (action === 'member') {
+      if (!botOf(data.id)) throw Error('Bot 不存在')
+      const member = room.members.find(m => m.id === data.id)
+      if (!member && room.members.length >= 8) throw Error('每群最多八只 Bot')
+      if (member) member.role = clean(data.role, 200)
+      else room.members.push({ id: data.id, ...(data.role ? { role: clean(data.role, 200) } : {}) })
+    } else if (action === 'remove') {
+      if (data.id === room.leadId) throw Error('请先指定新的主管')
+      const member = room.members.find(m => m.id === data.id)
+      if (member?.sessionId && pending.has(member.sessionId)) throw Error('这只 Bot 正在回复，请稍后移出')
+      room.members = room.members.filter(m => m.id !== data.id)
+    } else if (action === 'lead') {
+      if (!room.members.some(m => m.id === data.id)) throw Error('主管必须是本群成员')
+      room.leadId = data.id
+    } else if (action === 'decide') {
+      const item = room.suggestions?.find(s => s.id === data.suggestionId)
+      if (!item) throw Error('建议已处理或来自其他会话')
+      if (data.accept === true) {
+        const bot = botOf(item.botId)
+        const updated = [bot.preference, item.rule].filter(Boolean).join('\n')
+        if (updated.length > 2000) throw Error('请先精简 Bot 通用偏好')
+        bot.preference = updated
+      }
+      room.suggestions = room.suggestions.filter(s => s !== item)
+    } else if (action === 'rules') {
+      state.projects[room.workspaceId] = clean(data.rules, 4000)
+    } else throw Error('未知操作')
+    save()
+    return { room: view(room) }
+  }
+
+  function suggest(sessionId, rule) {
+    const room = state.rooms.find(r => r.members.some(m => m.sessionId === sessionId))
+    const member = room?.members.find(m => m.sessionId === sessionId)
+    const text = clean(rule, 300)
+    if (!member || !text) throw Error('请在群成员执行会话中提出一条通用偏好')
+    const suggestions = room.suggestions ??= []
+    const same = suggestions.find(item => item.botId === member.id && item.rule === text)
+    if (same) return same
+    if (suggestions.length >= 12) throw Error('请先处理本群的待确认建议')
+    const item = { id: randomUUID(), botId: member.id, rule: text }
+    suggestions.push(item)
+    save()
+    return item
+  }
+
+  function event(sessionId, ev) {
+    const room = roomOf(sessionId)
+    if (room && ev.type === 'agent/inbox/spliced') {
+      const inputs = (ev.data.inserted || []).filter(m => m.source?.kind === 'user' &&
+        (!m.source.principal || m.source.principal.kind === 'owner'))
+      if (inputs.length) {
+        const admissions = room.admissions ??= []
+        const members = roster(room).map(({ id, nickname, modelName, model, name }) => ({ id, nickname, modelName, model, name }))
+        for (const input of inputs) {
+          const key = input.source.rpcId || input.id
+          if (key && !admissions.some(a => a.key === key)) admissions.push({ key, leadId: room.leadId, members })
+        }
+        room.admissions = admissions.slice(-500)
+        save()
+      }
+    }
+    const wait = pending.get(sessionId)
+    if (!wait) return
+    if (ev.type === 'agent/inbox/spliced' && ev.data.target === 'next-turn') {
+      const { start, removedCount = 0, inserted = [], outcome } = ev.data
+      const index = inserted.findIndex(m => m.source?.rpcId === wait.id)
+      const previous = wait.queueIndex
+      if (index >= 0) {
+        wait.admitted = true
+        wait.queueIndex = start + index
+      } else if (previous !== undefined && start <= previous) {
+        if (previous < start + removedCount) {
+          wait.queueIndex = undefined
+          wait.started = outcome !== 'canceled'
+        } else {
+          wait.queueIndex += inserted.length - removedCount
+        }
+      }
+    }
+    if (ev.type === 'user/message' && ev.data?.source?.rpcId === wait.id) {
+      wait.admitted = true
+      wait.started = true
+    }
+    if (!wait.started || wait.finished) return
+    if (ev.type === 'assistant/message') {
+      const text = (ev.data.message?.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
+      if (text) wait.text.push(text)
+    }
+    if (ev.type === 'turn/end') {
+      wait.finished = true
+      const reason = ev.data?.reason
+      if (reason && !['completed', 'yielded'].includes(reason.kind)) {
+        wait.reject(Object.assign(Error(clean(reason.error?.message, 300) || '回合结束：' + reason.kind), { settled: true }))
+      }
+      else wait.resolve(wait.text.join('\n\n') || '（无文字回复）')
+    }
+  }
+
+  async function ask(room, target, content, references, signal, previous) {
+    const profile = botOf(target.id)
+    const member = room.members.find(m => m.id === target.id)
+    if (!member.sessionId) {
+      const source = await controller().resolveAgent(room.id)
+      const cwd = source.agent?.session.header.cwd
+      if (!cwd) throw Error('无法确定群工作区目录')
+      const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), cwd })
+      member.sessionId = sessionId
+      save()
+    }
+    const resolved = await controller().resolveAgent(member.sessionId)
+    if (!resolved.agent) throw Error('成员会话无法打开')
+    const agent = resolved.agent
+    const selection = { provider: profile.provider, model: profile.model }
+    if (!(await catalog()).models.some(m => m.provider === selection.provider && m.id === selection.model)) {
+      throw Error('模型不可用，请在 Bot 资料中重新绑定')
+    }
+    if (modelInfo && content.some(block => block.type === 'image' && !block.offloaded) &&
+        (await modelInfo(selection))?.inputModalities?.includes('image') === false) {
+      throw Error('绑定的模型不支持图片输入')
+    }
+    agent.model.select(selection)
+    const context = [
+      '你是群聊中的 ' + target.name,
+      '本群分工：' + ((member.role ?? profile.role) || '群成员'),
+      '通用偏好：' + (profile.preference || '无'),
+      '优先执行的项目规则：' + (state.projects[room.workspaceId] || '无'),
+      '本群近期消息：\n' + previous,
+    ].join('\n')
+    const id = target.requestId ||= randomUUID()
+    const contextId = target.contextId ||= randomUUID()
+    save()
+    const limit = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(600000)])
+    limit.throwIfAborted()
+    if (pending.has(member.sessionId)) throw Error('该成员仍在处理上一条消息')
+    let abort
+    try {
+      return await new Promise((resolve, reject) => {
+        const wait = { id, resolve, reject, text: [], started: false }
+        pending.set(member.sessionId, wait)
+        abort = () => {
+          agent.cancel?.({ kind: 'parent' })
+          reject(Error('投递已中止或超时'))
+        }
+        limit.addEventListener('abort', abort, { once: true })
+        for (const ev of agent.session.snapshotEvents(0)) {
+          event(member.sessionId, ev)
+          if (wait.finished) return
+        }
+        if (wait.admitted) {
+          if (agent.status === 'idle') {
+            if (wait.queueIndex !== undefined) agent.inbox.remove(id)
+            agent.inbox.remove(contextId)
+            reject(Object.assign(Error('宿主上次中断，请重试该成员'), { settled: true }))
+          }
+          return
+        }
+        agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
+        for (const reference of references) agent.inject(reference)
+        agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
+      })
+    } finally {
+      limit.removeEventListener('abort', abort)
+      pending.delete(member.sessionId)
+    }
+  }
+
+  async function dispatch(room, message, references, signal, onlyFailed, publish) {
+    const text = message.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
+    const key = message.source?.rpcId || message.id
+    if (!key) throw Error('宿主消息缺少标识')
+    let round = room.rounds.find(r => r.key === key)
+    const admission = room.admissions?.find(a => a.key === key)
+    const members = admission?.members || roster(room)
+    if (!round) {
+      const labels = references.flatMap(m => (m.source.references || []).map(r => r.label).filter(Boolean))
+      const ids = recipients(text, members, admission?.leadId || room.leadId, labels)
+      round = { key, text: text.slice(0, 20000), targets: ids.map(id => ({ id, name: members.find(m => m.id === id).name })) }
+      room.rounds.push(round)
+      if (admission) room.admissions = room.admissions.filter(a => a !== admission)
+      if (room.rounds.length > 500) room.rounds.shift()
+      save()
+    }
+    const earlier = room.rounds.slice(0, room.rounds.indexOf(round))
+    const previous = earlier.slice(-12)
+      .flatMap(r => ['用户：' + r.text, ...r.targets.filter(t => t.reply).map(t => t.name + '：' + t.reply)]).join('\n').slice(-12000)
+    const targets = onlyFailed ? round.targets.filter(target => target.error && room.members.some(m => m.id === target.id)) : round.targets
+    if (!targets.length) throw Error('这条消息没有可重试的成员')
+    await Promise.all(targets.map(async target => {
+      if (target.reply) {
+        publish(target.name + '\n\n' + target.reply)
+        return
+      }
+      try {
+        const member = room.members.find(m => m.id === target.id)
+        if (!member) throw Error('Bot 已移出本群')
+        const cursor = earlier.findIndex(r => r.key === member.lastSeen)
+        const delta = cursor < 0 ? previous : earlier.slice(cursor).flatMap((r, i) => [
+          ...(i ? ['用户：' + r.text] : []), ...r.targets.filter(t => t.id !== target.id && t.reply).map(t => t.name + '：' + t.reply),
+        ]).join('\n').slice(-12000)
+        target.reply = (await ask(room, target, message.content, references, signal, delta)).slice(0, 20000)
+        member.lastSeen = key
+        delete target.error
+      } catch (e) { target.error = String(e.message || e); if (e.settled) { delete target.requestId; delete target.contextId } }
+      save()
+      publish(target.name + '\n\n' + (target.reply || '投递失败：' + target.error))
+    }))
+  }
+
+  function startRelay(key, room, message, references, signal, retry) {
+    const job = { replies: [], finished: false, changed: Promise.withResolvers() }
+    const publish = text => {
+      job.replies.push(text)
+      job.changed.resolve()
+      job.changed = Promise.withResolvers()
+    }
+    active.set(key, job)
+    void dispatch(room, message, references, signal, retry, publish)
+      .catch(error => publish('群聊：' + error.message))
+      .finally(() => {
+        job.finished = true
+        job.changed.resolve()
+        active.delete(key)
+      })
+    return job
+  }
+
+  function* textChunks(index, text) {
+    yield { type: 'block-start', index, blockType: 'text' }
+    yield { type: 'text-delta', index, text }
+    yield { type: 'block-end', index, block: { type: 'text', text } }
+  }
+
+  function stream(options, next) {
+    const room = roomOf(options.sessionId)
+    if (!room || options.purpose !== undefined) return next()
+    return (async function* () {
+      let messages = options.messages
+      let message = messages.findLast(m => m.role === 'user' && m.source?.kind === 'user')
+      try {
+        if (!message) throw Error('找不到本轮用户消息')
+        const actor = options.messages.findLast(m => ['user', 'retry'].includes(m.source?.kind))
+        if ([message, actor].some(m => m?.source?.principal && m.source.principal.kind !== 'owner')) throw Error('群聊投递仅对工作区所有者开放')
+        const inputText = message.content.length === 1 && message.content[0].text
+        const retry = typeof inputText === 'string' && inputText.startsWith('重试失败投递 ')
+        if (retry) {
+          const requested = inputText.slice('重试失败投递 '.length)
+          if (!room.rounds.some(round => round.key === requested && round.targets.some(t => t.error))) throw Error('找不到待重试的投递')
+          message = options.messages.find(m => m.source?.kind === 'user' && (m.source.rpcId || m.id) === requested)
+          if (!message) {
+            const source = await controller().resolveAgent(room.id)
+            messages = source.agent?.session.snapshotEvents(0).filter(ev => ev.type === 'user/message').map(ev => ev.data) || []
+            message = messages.find(m => m.source?.kind === 'user' && (m.source.rpcId || m.id) === requested)
+          }
+          if (!message || (message.source.principal && message.source.principal.kind !== 'owner')) throw Error('宿主无法读取原消息')
+        }
+        const key = room.id + '/' + (message.source.rpcId || message.id)
+        let work = active.get(key)
+        if (!work) {
+          const following = messages.slice(messages.indexOf(message) + 1)
+          const end = following.findIndex(m => m.source?.kind === 'user')
+          const references = (end < 0 ? following : following.slice(0, end)).filter(m => m.source?.kind === 'session-reference')
+          work = startRelay(key, room, message, references, options.signal, retry)
+        }
+        let index = 0
+        while (!work.finished || index < work.replies.length) {
+          if (index < work.replies.length) {
+            yield* textChunks(index, work.replies[index])
+            index += 1
+          } else {
+            await work.changed.promise
+          }
+        }
+      } catch (error) {
+        yield* textChunks(0, '群聊：' + error.message)
+      }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
+  }
+  return { command, event, stream, suggest }
+}
