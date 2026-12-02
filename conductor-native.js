@@ -25,6 +25,18 @@ export function recipients(text, bots, leadId, references = []) {
   return result.size ? [...result] : [leadId]
 }
 
+function validateAvatar(value) {
+  const match = typeof value === 'string' && value.length < 150000 && /^data:image\/(webp|png);base64,([a-z0-9+/]+={0,2})$/i.exec(value)
+  if (!match) throw Error('头像需要为有效的 PNG 或 WebP')
+  const [, type, data] = match
+  const bytes = Buffer.from(data, 'base64')
+  const valid = type === 'webp'
+    ? bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
+    : bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
+  if (!valid) throw Error('头像数据无效')
+  return value
+}
+
 function openDatabase(file) {
   const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { bots: [], rooms: [], projects: {} }
   function save() {
@@ -44,11 +56,20 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const active = new Map()
   const roomOf = id => state.rooms.find(room => room.id === id)
   const botOf = id => state.bots.find(bot => bot.id === id)
-  const visibleBot = bot => ({ ...bot, logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }) })
+  function visibleBot({ image, ...bot }) {
+    return { ...bot, logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }),
+      avatarUrl: image ? '/conductor/bot-avatar?id=' + encodeURIComponent(bot.id) + '&v=' + bot.imageVersion : undefined }
+  }
+  function avatar(id) {
+    const image = botOf(id)?.image
+    if (!image) return null
+    const [header, data] = image.split(',')
+    return { mediaType: header.slice(5, -7), body: Buffer.from(data, 'base64') }
+  }
   function roster(room) {
     return room.members.map(member => {
       const bot = botOf(member.id)
-      return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role }
+      return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role, working: pending.has(member.sessionId) }
     })
   }
   function view(room, details = false) {
@@ -77,7 +98,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
 
   async function command(action, data = {}) {
     const room = roomOf(data.roomId)
-    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, logo, modelName }) => ({ id, name, mention, role, provider, avatar, logo, modelName })) : [] }
+    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName }) => ({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName })) : [] }
+    if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
     if (action === 'list') return { bots: state.bots.map(visibleBot), rooms: state.rooms.map(room => view(room)),
       legacy: (legacy?.listGroups() || []).filter(g => !state.rooms.some(r => r.legacyId === g.id)).map(g => ({ id: g.id, title: g.title })) }
@@ -99,11 +121,22 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (nickname && (nameProblem(nickname) || /[〔〕]/.test(nickname))) throw Error('昵称含有点名保留字符')
       const bot = old || { id: randomUUID().slice(0, 8) }
       if (!old && botOf(bot.id)) throw Error('创建冲突，请重试')
-      Object.assign(bot, { nickname, provider: model.provider, model: model.id, modelName: model.name,
-        role: clean(data.role, 200), preference: clean(data.preference, 2000), avatar: Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 11 ? data.avatar : null })
+      let image = bot.image
+      if (data.avatarImage !== undefined) {
+        image = data.avatarImage === null ? undefined : validateAvatar(data.avatarImage)
+      }
+      if (data.avatarFrom) {
+        image = botOf(data.avatarFrom)?.image
+        if (!image) throw Error('找不到这张头像')
+      }
+      if (image !== bot.image) bot.imageVersion = randomUUID().slice(0, 8)
+      const reasoningEffort = model.reasoning?.efforts?.some(e => e.id === data.reasoningEffort) ? data.reasoningEffort : undefined
+      Object.assign(bot, { nickname, provider: model.provider, model: model.id, modelName: model.name, reasoningEffort,
+        role: clean(data.role, 200), preference: clean(data.preference, 2000), image,
+        avatar: Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 11 ? data.avatar : null })
       if (!old) state.bots.push(bot)
       save()
-      return { bot }
+      return { bot: visibleBot(bot) }
     }
     if (action === 'create') {
       if (data.legacyId && state.rooms.some(r => r.legacyId === data.legacyId)) throw Error('旧群已升级')
@@ -114,7 +147,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (!title || !workspaceId || !botOf(data.leadId)) throw Error('请选择工作区和主管 Bot，并填写群名')
       const imported = old ? state.bots.filter(b => b.legacyKey?.startsWith(old.id + '/')) : []
       if (old && imported.length !== old.members.filter(m => m.kind === 'native').length) throw Error('请先导入旧群 Bot')
-      const memberIds = [...new Set([data.leadId, ...imported.map(b => b.id)])]
+      const chosen = Array.isArray(data.memberIds) ? data.memberIds : []
+      if (chosen.some(id => !botOf(id))) throw Error('部分 Bot 已不可用，请重新选择')
+      const memberIds = [...new Set([data.leadId, ...imported.map(b => b.id), ...chosen])]
       if (memberIds.length > 8) throw Error('每群最多八只 Bot，请从旧群 Bot 中选主管')
       if (old && creating.has(old.id)) throw Error('正在升级旧群')
       if (old) creating.add(old.id)
@@ -154,7 +189,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         content: [{ type: 'text', text: '重试失败投递 ' + failed.key }] }, new AbortController().signal)
       return { room: view(room) }
     }
-    if (action === 'member') {
+    if (action === 'title') {
+      const title = clean(data.title, 60)
+      if (!title) throw Error('请输入群名')
+      await controller().rename({ sessionId: room.id, title })
+      room.title = title
+    } else if (action === 'members') {
+      const ids = [...new Set(Array.isArray(data.ids) ? data.ids : [])].filter(id => !room.members.some(member => member.id === id))
+      if (ids.some(id => !botOf(id))) throw Error('部分 Bot 已不可用，请重新选择')
+      if (room.members.length + ids.length > 8) throw Error('每群最多八只 Bot')
+      room.members.push(...ids.map(id => ({ id })))
+    } else if (action === 'member') {
       if (!botOf(data.id)) throw Error('Bot 不存在')
       const member = room.members.find(m => m.id === data.id)
       if (!member && room.members.length >= 8) throw Error('每群最多八只 Bot')
@@ -267,7 +312,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const resolved = await controller().resolveAgent(member.sessionId)
     if (!resolved.agent) throw Error('成员会话无法打开')
     const agent = resolved.agent
-    const selection = { provider: profile.provider, model: profile.model }
+    const selection = { provider: profile.provider, model: profile.model,
+      ...(profile.reasoningEffort ? { reasoningEffort: profile.reasoningEffort } : {}) }
     if (!(await catalog()).models.some(m => m.provider === selection.provider && m.id === selection.model)) {
       throw Error('模型不可用，请在 Bot 资料中重新绑定')
     }
@@ -343,8 +389,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const targets = onlyFailed ? round.targets.filter(target => target.error && room.members.some(m => m.id === target.id)) : round.targets
     if (!targets.length) throw Error('这条消息没有可重试的成员')
     await Promise.all(targets.map(async target => {
+      const speaker = '**' + target.name.replace(/[\\*`_<>{}\[\]]/g, '\\$&') + '**\n\n'
       if (target.reply) {
-        publish(target.name + '\n\n' + target.reply)
+        publish(speaker + target.reply)
         return
       }
       try {
@@ -359,7 +406,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         delete target.error
       } catch (e) { target.error = String(e.message || e); if (e.settled) { delete target.requestId; delete target.contextId } }
       save()
-      publish(target.name + '\n\n' + (target.reply || '投递失败：' + target.error))
+      publish(speaker + (target.reply || '投递失败：' + target.error))
     }))
   }
 
@@ -433,5 +480,5 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
   }
-  return { command, event, stream, suggest }
+  return { command, event, stream, suggest, avatar }
 }

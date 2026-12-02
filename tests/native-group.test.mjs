@@ -45,7 +45,7 @@ test('group deliveries retain attachments, isolate rules and recover named repli
     for await (const c of native.stream({ sessionId: room.id, messages: [input] }, () => { throw Error('default model called') })) chunks.push(c)
     return chunks.find(c => c.type === 'text-delta').text
   }
-  assert.match(await send(a), /审-Vision\n\ndone/)
+  assert.match(await send(a), /审-Vision\*\*\n\ndone/)
   const worker = received[0].sessionId
   const proposal = native.suggest(worker, '检查日期')
   await assert.rejects(native.command('decide', { roomId: b.id, suggestionId: proposal.id, accept: true }))
@@ -132,4 +132,47 @@ test('failed provider preparation settles before the user event and only the fai
 test('an explicit DSH chat reference with a matching label does not wake a Bot', () => {
   assert.deepEqual(recipients('@小审 和 @乙', [bot, { ...second, nickname: '乙' }], 'b', ['小审']), ['b'])
   assert.deepEqual(recipients('请读 @所有人', [bot, second], 'b', ['所有人']), ['b'])
+})
+
+test('group creation stores the full chosen roster and invitations validate before writing', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-invites-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const creates = []
+  const controller = () => ({
+    async create(request) { creates.push(request); return { sessionId: request.sessionId } },
+    async rename() {},
+    async resolveAgent() { return { agent: { model: { select() {} } } } },
+  })
+  const native = createNativeGroups({ file: join(dir, 'groups.json'), controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) })
+  const make = async nickname => (await native.command('bot', { model: 'm', provider: 'p', nickname })).bot
+  const lead = await make('主管')
+  const member = await make('审校')
+  const extra = await make('核查')
+  const input = { title: '稿件', workspaceId: 'work', leadId: lead.id }
+  await assert.rejects(native.command('create', { ...input, memberIds: [member.id, 'unknown'] }), /不可用/)
+  assert.equal(creates.length, 0)
+  const { room } = await native.command('create', { ...input, memberIds: [member.id, lead.id, member.id] })
+  assert.deepEqual(room.members.map(b => b.id), [lead.id, member.id])
+  await assert.rejects(native.command('members', { roomId: room.id, ids: [extra.id, 'unknown'] }), /不可用/)
+  assert.equal((await native.command('summary', { roomId: room.id })).room.members.length, 2)
+  const added = await native.command('members', { roomId: room.id, ids: [extra.id, extra.id] })
+  assert.deepEqual(added.room.members.map(b => b.id), [lead.id, member.id, extra.id])
+})
+
+test('avatar uploads are stored separately from Bot list payloads and can be reused or reset', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-avatar-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const native = createNativeGroups({ file: join(dir, 'groups.json'),
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) })
+  const route = { model: 'm', provider: 'p' }
+  await assert.rejects(native.command('bot', { ...route, avatarImage: 'data:image/png;base64,YQ==' }), /数据无效/)
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aN8AAAAASUVORK5CYII='
+  const { bot: uploaded } = await native.command('bot', { ...route, avatarImage: 'data:image/png;base64,' + png })
+  const { bot: copied } = await native.command('bot', { ...route, avatarFrom: uploaded.id })
+  assert.equal(native.avatar(uploaded.id).mediaType, 'image/png')
+  assert.deepEqual(native.avatar(uploaded.id).body, native.avatar(copied.id).body)
+  assert.ok((await native.command('list')).bots.every(b => b.avatarUrl && !b.image))
+  await native.command('bot', { ...route, id: copied.id, avatarImage: null })
+  assert.equal(native.avatar(copied.id), null)
 })

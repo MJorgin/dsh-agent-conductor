@@ -43,15 +43,14 @@ From the **指挥官** entry in the DSH sidebar, see your crew, check whether ea
 
 ### Native DSH group chat
 
-From **指挥官 → 群聊**, create a Bot with a model and provider connection. Its display name uses **nickname-model**, for example **小审-DeepSeek V4 Pro**. Edit the nickname, avatar, model binding, default role, and general preferences in the Bot’s profile.
+1. Open **指挥官 → Bot → 创建 Bot**. Pick a model and its provider connection. The preview uses **nickname-model**, for example **小审-DeepSeek V4 Pro**. Use the model avatar, choose a built-in portrait, or upload a photo.
+2. Open **指挥官 → 群聊 → 新建群聊**. Select the supervisor by its avatar, then choose the other members. You can create and select a new Bot from the same dialog. Pick a workspace and open the group.
+3. Use the DSH conversation list and native composer. Ordinary messages go to the supervisor. The `@` menu selects specific Bots. Paste images for models with image input and use DSH's usual Skill shortcuts.
+4. Open the avatar stack in the conversation header to manage members and group settings in DSH's right sidebar. Each group keeps its own chat history. Groups in the same workspace share saved project rules, which take precedence over general Bot preferences.
 
-Create a group by selecting a workspace and a supervisor. Open it from the DSH conversation list or the Commander panel. The supervisor answers ordinary messages. Select one or more Bots from the native `@` menu to address them directly. Paste images and use the composer’s usual Skill shortcuts. To send an image, select a Bot whose model accepts images.
+Unmigrated groups appear under **待升级的旧群**. After migration, the original messages and task cards are in **群详情 → 旧群记录**. External CLI runs remain in **舰队状态**.
 
-Use **成员** in the conversation header to change the supervisor, adjust group roles, retry failed deliveries, or review suggestions for shared Bot preferences. Groups in the same workspace share saved project rules. Those rules take precedence over general Bot preferences. Each group has its own message history and Bot execution sessions.
-
-To move an existing group, use **建立群聊 → 从旧群升级** and select a supervisor. The original messages and task cards are available in the group settings. Existing CLI task management remains available in **旧版群聊与任务卡** and **舰队状态**.
-
-The native integration was tested with DSH 0.2.3-alpha.2. The plugin bundles [DS-Bot’s mention parsing and provider marks](vendor/ds-bot/ORIGIN.md).
+The native integration was tested with DSH 0.2.3-alpha.2. The plugin uses [DS-Bot's mention parser, provider marks and avatar crop routine](vendor/ds-bot/ORIGIN.md), alongside its supervisor-first group setup and member drawer patterns.
 
 ### Meet the crew
 

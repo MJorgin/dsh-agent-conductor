@@ -67,9 +67,9 @@ const ASSETS = Object.freeze({
 function readPackageVersion() {
   try {
     const parsed = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
-    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.5.0'
+    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.5.1'
   } catch {
-    return '0.5.0'
+    return '0.5.1'
   }
 }
 
@@ -312,7 +312,10 @@ function sendJson(res, status, payload) {
 
 async function readJsonBody(req) {
   let raw = ''
-  for await (const chunk of req) raw += String(chunk)
+  for await (const chunk of req) {
+    raw += String(chunk)
+    if (raw.length > 180_000) throw Error('请求内容过大')
+  }
   try {
     return JSON.parse(raw || '{}')
   } catch {
@@ -341,6 +344,13 @@ export function createConductorHandler({ store, version = PACKAGE_VERSION, agent
       }
       const url = new URL(req.url ?? '/', 'http://localhost')
       const route = url.pathname.slice(CONDUCTOR_PREFIX.length) || '/'
+      if (route === '/bot-avatar' && req.method === 'GET' && native) {
+        const image = native.avatar(url.searchParams.get('id'))
+        if (!image) { sendJson(res, 404, { ok: false }); return }
+        res.writeHead(200, { 'content-type': image.mediaType, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' })
+        res.end(image.body)
+        return
+      }
       if (route.startsWith('/logo/') && req.method === 'GET') {
         const id = route.slice(6)
         if (!PROVIDER_LOGO_IDS.includes(id)) { sendJson(res, 404, { ok: false }); return }
