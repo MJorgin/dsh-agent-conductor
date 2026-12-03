@@ -176,3 +176,83 @@ test('avatar uploads are stored separately from Bot list payloads and can be reu
   await native.command('bot', { ...route, id: copied.id, avatarImage: null })
   assert.equal(native.avatar(copied.id), null)
 })
+
+test('a supervisor sends two tasks in parallel and receives actual results before the final reply', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-delegate-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const sessions = new Map()
+  const created = []
+  const assigned = []
+  const gate = Promise.withResolvers()
+  let native
+  let assignments
+  let failStructure = false
+  const controller = () => ({
+    async create(request) {
+      const { sessionId, cwd } = request
+      created.push(request)
+      const agent = {
+        session: { header: { cwd }, snapshotEvents: () => [] },
+        model: { select() {} },
+        inject(message) { this.instructions = message.content[0].text },
+        followup(message) {
+          const emit = (type, data) => native.event(sessionId, { type, data })
+          emit('user/message', message)
+          void (async () => {
+            let reply
+            if (native.canDelegate(sessionId)) {
+              const actual = JSON.parse(await native.delegate(sessionId, assignments))
+              assert.deepEqual(JSON.parse(await native.delegate(sessionId, assignments)), actual)
+              reply = actual.map(result => result.name + '：' + (result.reply || result.status)).join(' / ')
+            } else {
+              assigned.push(this.instructions)
+              if (assigned.length === 2) gate.resolve()
+              await gate.promise
+              if (failStructure && this.instructions.includes('审查结构')) throw Error('结构模型连接中断')
+              reply = this.instructions.includes('核对数据') ? '数字已核实' : '结构需调整'
+            }
+            emit('assistant/message', { message: { content: [{ type: 'text', text: reply }] } })
+            emit('turn/end', { reason: { kind: 'completed' } })
+          })().catch(error => emit('turn/end', { reason: { kind: 'error', error: { message: error.message } } }))
+        },
+      }
+      sessions.set(sessionId, agent)
+      return { sessionId }
+    },
+    async rename() {},
+    async resolveAgent(id) { return { agent: sessions.get(id) } },
+  })
+  native = createNativeGroups({ file: join(dir, 'groups.json'), controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) })
+  const make = async nickname => (await native.command('bot', { model: 'm', provider: 'p', nickname })).bot
+  const [lead, a, b] = await Promise.all(['主管', '小A', 'Pro鱼'].map(make))
+  const { room } = await native.command('create', { title: '审稿', leadId: lead.id, memberIds: [a.id, b.id] })
+  assert.equal(room.workspaceId, '')
+  assert.ok(created[0].cwd.includes('conductor-room-work'))
+  assert.equal(created[0].workspaceId, undefined)
+  await assert.rejects(native.delegate(room.id, []), /只有/)
+  assignments = [{ memberId: a.id, goal: '核对数据' }, { memberId: b.id, goal: '审查结构' }]
+  const chunks = []
+  for await (const chunk of native.stream({ sessionId: room.id, signal: AbortSignal.timeout(2000), messages: [
+    { id: 'question', role: 'user', content: [{ type: 'text', text: '帮我审这篇稿' }], source: { kind: 'user' } },
+  ] }, () => { throw Error('default model called') })) {
+    if (chunk.type === 'text-delta') chunks.push(chunk.text)
+  }
+  assert.match(chunks.at(-1), /数字已核实.*结构需调整/)
+  assert.equal(assigned.length, 2)
+  assert.equal(chunks.filter(text => text.includes('**分工')).length, 2)
+  const { room: details } = await native.command('view', { roomId: room.id })
+  assert.deepEqual(details.work.map(task => task.status), ['done', 'done'])
+  const navigation = await native.command('navigation')
+  assert.equal(navigation.hiddenSessionIds.length, 4)
+
+  failStructure = true
+  const secondReply = []
+  for await (const chunk of native.stream({ sessionId: room.id, signal: AbortSignal.timeout(2000), messages: [
+    { id: 'follow-up', role: 'user', content: [{ type: 'text', text: '再审一篇稿' }], source: { kind: 'user' } },
+  ] }, () => { throw Error('default model called') })) {
+    if (chunk.type === 'text-delta') secondReply.push(chunk.text)
+  }
+  assert.match(secondReply.join('\n'), /未完成：结构模型连接中断/)
+  assert.match(secondReply.at(-1), /数字已核实.*failed/)
+})

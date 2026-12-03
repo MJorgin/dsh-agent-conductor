@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
 
@@ -48,12 +48,25 @@ function openDatabase(file) {
   return { state, save }
 }
 
-export function createNativeGroups({ file, controller, catalog, legacy, modelInfo }) {
+export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace }) {
   const { state, save } = openDatabase(file)
   const migrating = new Set()
   const creating = new Set()
   const pending = new Map()
   const active = new Map()
+  let creatingTeamWorkspace
+  let recovered = false
+  for (const room of state.rooms) for (const round of room.rounds) for (const target of round.targets) {
+    if (!target.reply && target.requestId && !target.error) {
+      target.error = '群聊上次中断，可从群详情重试'
+      recovered = true
+    }
+    for (const task of target.tasks || []) if (task.status === 'running') {
+      task.status = 'interrupted'
+      recovered = true
+    }
+  }
+  if (recovered) save()
   const roomOf = id => state.rooms.find(room => room.id === id)
   const botOf = id => state.bots.find(bot => bot.id === id)
   function visibleBot({ image, ...bot }) {
@@ -73,7 +86,24 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     })
   }
   function view(room, details = false) {
-    return { id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, members: roster(room), rules: state.projects[room.workspaceId] || '', ...(details ? { suggestions: room.suggestions || [], failed: room.rounds.some(r => r.targets.some(t => t.error && room.members.some(m => m.id === t.id))), archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined } : {}) }
+    const base = { id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId,
+      members: roster(room), rules: room.workspaceId ? state.projects[room.workspaceId] || '' : room.rules || '' }
+    if (!details) return base
+    const work = room.rounds.flatMap(round => round.targets.flatMap(target => target.tasks || [])).slice(-24)
+    return { ...base, work: work.map(({ id, name, goal, status, reply, error }) => ({ id, name, goal, status, reply, error })),
+      suggestions: room.suggestions || [],
+      failed: room.rounds.some(round => round.targets.some(target => target.error && room.members.some(member => member.id === target.id))),
+      archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined }
+  }
+
+  async function teamWorkspaceId() {
+    if (!teamWorkspace) return null
+    if (!creatingTeamWorkspace) {
+      const folder = join(dirname(file), 'conductor-team')
+      mkdirSync(folder, { recursive: true })
+      creatingTeamWorkspace = teamWorkspace(folder).finally(() => { creatingTeamWorkspace = undefined })
+    }
+    return creatingTeamWorkspace
   }
   async function importProfiles(group) {
     const available = (await catalog()).models
@@ -98,6 +128,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
 
   async function command(action, data = {}) {
     const room = roomOf(data.roomId)
+    if (action === 'navigation') {
+      return {
+        rooms: state.rooms.map(room => ({ id: room.id, title: room.title, leadId: room.leadId, members: roster(room).map(
+          ({ id, name, avatar, avatarUrl, modelName, logo }) => ({ id, name, avatar, avatarUrl, modelName, logo })) })),
+        hiddenWorkspaceIds: [...new Set(state.rooms.map(room => room.teamWorkspaceId).filter(Boolean))],
+        hiddenSessionIds: state.rooms.flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
+      }
+    }
     if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName }) => ({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName })) : [] }
     if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
@@ -144,7 +182,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (data.legacyId && !old) throw Error('旧群不存在')
       const title = clean(data.title, 60)
       const workspaceId = clean(data.workspaceId)
-      if (!title || !workspaceId || !botOf(data.leadId)) throw Error('请选择工作区和主管 Bot，并填写群名')
+      if (!title || !botOf(data.leadId)) throw Error('请选择主管 Bot，并填写群名')
+      const workspace = workspaceId && projectWorkspace?.(workspaceId)
+      if (projectWorkspace && workspaceId && !workspace) throw Error('关联的工作区已不存在')
       const imported = old ? state.bots.filter(b => b.legacyKey?.startsWith(old.id + '/')) : []
       if (old && imported.length !== old.members.filter(m => m.kind === 'native').length) throw Error('请先导入旧群 Bot')
       const chosen = Array.isArray(data.memberIds) ? data.memberIds : []
@@ -167,12 +207,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
             }
           }
         }
-        const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), workspaceId })
+        const requestedId = 'session-' + randomUUID()
+        const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', requestedId)
+        if (!workspace) mkdirSync(cwd, { recursive: true })
+        const backingWorkspace = await teamWorkspaceId()
+        const { sessionId } = await controller().create({ sessionId: requestedId, ...(backingWorkspace ? { workspaceId: backingWorkspace } : { cwd }) })
         const resolved = await controller().resolveAgent(sessionId)
         if (!resolved.agent) throw Error('群会话无法打开')
         resolved.agent.model.select(composerModel)
         await controller().rename({ sessionId, title })
-        const created = { id: sessionId, title, workspaceId, leadId: data.leadId,
+        const created = { id: sessionId, title, workspaceId, workerCwd: cwd, teamWorkspaceId: backingWorkspace, leadId: data.leadId,
           members: memberIds.map(id => ({ id })), rounds: [], ...(old ? { legacyId: old.id } : {}) }
         state.rooms.push(created)
         save()
@@ -189,7 +233,22 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         content: [{ type: 'text', text: '重试失败投递 ' + failed.key }] }, new AbortController().signal)
       return { room: view(room) }
     }
-    if (action === 'title') {
+    if (action === 'project') {
+      const workspaceId = clean(data.workspaceId)
+      if (workspaceId === room.workspaceId) return { room: view(room) }
+      if ([...active.keys()].some(key => key.startsWith(room.id + '/'))) throw Error('群成员正在工作，请结束本轮后切换项目')
+      const workspace = workspaceId ? projectWorkspace?.(workspaceId) : undefined
+      if (workspaceId && !workspace) throw Error('关联的工作区已不存在')
+      const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', room.id)
+      if (!workspace) mkdirSync(cwd, { recursive: true })
+      for (const member of room.members) {
+        if (member.sessionId) (room.previousSessions ??= []).push(member.sessionId)
+        delete member.sessionId
+        delete member.lastSeen
+      }
+      room.workspaceId = workspaceId
+      room.workerCwd = cwd
+    } else if (action === 'title') {
       const title = clean(data.title, 60)
       if (!title) throw Error('请输入群名')
       await controller().rename({ sessionId: room.id, title })
@@ -209,6 +268,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (data.id === room.leadId) throw Error('请先指定新的主管')
       const member = room.members.find(m => m.id === data.id)
       if (member?.sessionId && pending.has(member.sessionId)) throw Error('这只 Bot 正在回复，请稍后移出')
+      if (member?.sessionId) (room.previousSessions ??= []).push(member.sessionId)
       room.members = room.members.filter(m => m.id !== data.id)
     } else if (action === 'lead') {
       if (!room.members.some(m => m.id === data.id)) throw Error('主管必须是本群成员')
@@ -224,7 +284,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
       room.suggestions = room.suggestions.filter(s => s !== item)
     } else if (action === 'rules') {
-      state.projects[room.workspaceId] = clean(data.rules, 4000)
+      if (room.workspaceId) state.projects[room.workspaceId] = clean(data.rules, 4000)
+      else room.rules = clean(data.rules, 4000)
     } else throw Error('未知操作')
     save()
     return { room: view(room) }
@@ -298,12 +359,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function ask(room, target, content, references, signal, previous) {
-    const profile = botOf(target.id)
-    const member = room.members.find(m => m.id === target.id)
+  async function ask(room, target, content, references, signal, previous, coordination = null, assignment = null) {
+    const botId = target.memberId || target.id
+    const profile = botOf(botId)
+    const member = room.members.find(m => m.id === botId)
+    if (!member || !profile) throw Error('Bot 已移出本群')
     if (!member.sessionId) {
-      const source = await controller().resolveAgent(room.id)
-      const cwd = source.agent?.session.header.cwd
+      const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd
       if (!cwd) throw Error('无法确定群工作区目录')
       const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), cwd })
       member.sessionId = sessionId
@@ -326,9 +388,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       '你是群聊中的 ' + target.name,
       '本群分工：' + ((member.role ?? profile.role) || '群成员'),
       '通用偏好：' + (profile.preference || '无'),
-      '优先执行的项目规则：' + (state.projects[room.workspaceId] || '无'),
+      '优先执行的规则：' + ((room.workspaceId ? state.projects[room.workspaceId] : room.rules) || '无'),
+      coordination ? '你是主管。遇到需要不同分工的任务，使用 conductor_delegate 一次列出多个具体子任务。' +
+        '工具会并行派工并返回成员的结果。根据结果给用户一份汇总，标明失败的分工。小问题可直接回答。' +
+        '本群可委派成员及 ID：' + JSON.stringify(roster(room).filter(bot => bot.id !== target.id)
+          .map(({ id, name, role }) => ({ id, name, role }))) : '',
+      assignment ? '你收到主管委派。只完成这项分工，将结论和依据交还主管：\n' + assignment : '',
       '本群近期消息：\n' + previous,
-    ].join('\n')
+    ].filter(Boolean).join('\n')
     const id = target.requestId ||= randomUUID()
     const contextId = target.contextId ||= randomUUID()
     save()
@@ -338,7 +405,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     let abort
     try {
       return await new Promise((resolve, reject) => {
-        const wait = { id, resolve, reject, text: [], started: false }
+        const wait = { id, resolve, reject, text: [], started: false, coordination }
         pending.set(member.sessionId, wait)
         abort = () => {
           agent.cancel?.({ kind: 'parent' })
@@ -367,6 +434,67 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
+  function canDelegate(sessionId) {
+    const wait = pending.get(sessionId)
+    return Boolean(wait?.started && !wait.finished && wait.coordination)
+  }
+
+  async function delegate(sessionId, assignments, toolSignal) {
+    if (!canDelegate(sessionId)) throw Error('只有正在处理群消息的主管可以派工')
+    const coordination = pending.get(sessionId).coordination
+    const { room, target, message, references, signal, previous, publish } = coordination
+    if (!Array.isArray(assignments) || !assignments.length || assignments.length > 7) throw Error('每次请选择 1 到 7 位成员')
+    const names = roster(room)
+    const seen = new Set()
+    const planned = assignments.map(input => {
+      const member = names.find(bot => bot.id === input?.memberId)
+      const goal = clean(input?.goal, 4000)
+      if (!member || member.id === target.id || !goal || seen.has(member.id)) {
+        throw Error('请为每位其他群成员指定一项具体任务，成员 ID 不能重复')
+      }
+      seen.add(member.id)
+      return { member, goal }
+    })
+    coordination.calls = (coordination.calls || 0) + 1
+    if (coordination.calls > 4) throw Error('本次群消息的派工已结束，请根据收到的结果汇总')
+    const history = target.tasks ??= []
+    const fresh = planned.filter(({ member, goal }) => !history.some(task => task.memberId === member.id && task.goal === goal))
+    if (history.length + fresh.length > 7) throw Error('本次群消息最多派出 7 项分工')
+    const jobs = planned.map(({ member, goal }) => {
+      const previous = history.find(task => task.memberId === member.id && task.goal === goal)
+      if (previous) return previous
+      const task = { id: randomUUID(), memberId: member.id, name: member.name, goal, status: 'queued' }
+      history.push(task)
+      return task
+    })
+    save()
+    const combined = AbortSignal.any([signal, toolSignal].filter(Boolean))
+    const running = coordination.running ??= new Map()
+    await Promise.all(jobs.map(task => {
+      if (task.status === 'done' || task.status === 'failed') return
+      if (running.has(task.id)) return running.get(task.id)
+      const work = (async () => {
+        task.status = 'running'
+        save()
+        publish('[conductor-bot:' + task.memberId + ']: #\n\n**分工 · ' + task.name + '**\n\n' + task.goal)
+        try {
+          task.reply = (await ask(room, task, message.content, references, combined, previous, null, task.goal)).slice(0, 12000)
+          task.status = 'done'
+        } catch (error) {
+          task.status = 'failed'
+          task.error = clean(error.message, 300) || '执行中断'
+        }
+        save()
+        publish('[conductor-bot:' + task.memberId + ']: #\n\n**' + task.name + '**\n\n' +
+          (task.status === 'done' ? task.reply : '未完成：' + task.error))
+      })()
+      running.set(task.id, work)
+      return work
+    }))
+    return JSON.stringify(jobs.map(({ name, goal, status, reply, error }) => ({ name, goal, status,
+      reply: reply?.length > 4800 ? reply.slice(0, 4800) + '…（完整结果在群详情的分工记录）' : reply, error })))
+  }
+
   async function dispatch(room, message, references, signal, onlyFailed, publish) {
     const text = message.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
     const key = message.source?.rpcId || message.id
@@ -377,7 +505,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (!round) {
       const labels = references.flatMap(m => (m.source.references || []).map(r => r.label).filter(Boolean))
       const ids = recipients(text, members, admission?.leadId || room.leadId, labels)
-      round = { key, text: text.slice(0, 20000), targets: ids.map(id => ({ id, name: members.find(m => m.id === id).name })) }
+      const leadId = admission?.leadId || room.leadId
+      round = { key, text: text.slice(0, 20000),
+        coordinatorId: ids.length === 1 && ids[0] === leadId ? leadId : undefined, targets: ids.map(id => ({ id, name: members.find(m => m.id === id).name })) }
       room.rounds.push(round)
       if (admission) room.admissions = room.admissions.filter(a => a !== admission)
       if (room.rounds.length > 500) room.rounds.shift()
@@ -389,7 +519,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const targets = onlyFailed ? round.targets.filter(target => target.error && room.members.some(m => m.id === target.id)) : round.targets
     if (!targets.length) throw Error('这条消息没有可重试的成员')
     await Promise.all(targets.map(async target => {
-      const speaker = '**' + target.name.replace(/[\\*`_<>{}\[\]]/g, '\\$&') + '**\n\n'
+      const speaker = '[conductor-bot:' + target.id + ']: #\n\n**' + target.name.replace(/[\\*`_<>{}\[\]]/g, '\\$&') + '**\n\n'
       if (target.reply) {
         publish(speaker + target.reply)
         return
@@ -401,7 +531,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         const delta = cursor < 0 ? previous : earlier.slice(cursor).flatMap((r, i) => [
           ...(i ? ['用户：' + r.text] : []), ...r.targets.filter(t => t.id !== target.id && t.reply).map(t => t.name + '：' + t.reply),
         ]).join('\n').slice(-12000)
-        target.reply = (await ask(room, target, message.content, references, signal, delta)).slice(0, 20000)
+        const coordination = round.coordinatorId === target.id && room.members.length > 1
+          ? { room, target, message, references, signal, previous: delta, publish } : null
+        target.reply = (await ask(room, target, message.content, references, signal, delta, coordination)).slice(0, 20000)
         member.lastSeen = key
         delete target.error
       } catch (e) { target.error = String(e.message || e); if (e.settled) { delete target.requestId; delete target.contextId } }
@@ -480,5 +612,5 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
   }
-  return { command, event, stream, suggest, avatar }
+  return { command, event, stream, suggest, avatar, delegate, canDelegate }
 }

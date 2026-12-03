@@ -183,9 +183,8 @@ test('the initial page render produces the war-room header and fleet', () => {
   assert.ok(text.includes('指挥官'), 'localized panel copy is available')
   assert.ok(!text.includes('返航 0'), 'the compact header omits empty counters')
   assert.ok(!text.includes('失联 0'), 'the compact header omits empty timeout counts')
-  assert.ok(text.includes('群聊'), 'the chat tab is the default view')
+  assert.ok(!text.includes('群聊'), 'group chats now have a dedicated sidebar entry')
   assert.ok(text.includes('舰队状态'), 'the fleet tab is present')
-  assert.ok(text.includes('正在载入群聊'), 'the group directory has an explicit loading state')
 })
 
 

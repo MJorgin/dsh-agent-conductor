@@ -67,9 +67,9 @@ const ASSETS = Object.freeze({
 function readPackageVersion() {
   try {
     const parsed = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
-    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.5.1'
+    return typeof parsed?.version === 'string' && parsed.version !== '' ? parsed.version : '0.6.0'
   } catch {
-    return '0.5.1'
+    return '0.6.0'
   }
 }
 
@@ -603,6 +603,12 @@ export function apply(ctx) {
 
   const native = createNativeGroups({
     file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
+    projectWorkspace: id => ctx.get('workspaceRegistry')?.get(id),
+    async teamWorkspace(path) {
+      const registry = ctx.get('workspaceRegistry')
+      if (!registry) return null
+      return ((await registry.resolveByPath(path)) || (await registry.create(path, '指挥官群聊'))).id
+    },
     async modelInfo({ provider, model }) {
       try { return await ctx.get('llm')?.resolveModelInfo(provider, model) }
       catch { return undefined }
@@ -835,6 +841,27 @@ export function apply(ctx) {
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute(args, exec) { native.suggest(exec.agent?.id, args.rule); return '已提交本群确认' },
   })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_delegate',
+    description: '主管在当前群指派一批明确的子任务。成员并行完成，工具返回每人的结果或失败原因。随后向用户汇总。',
+    parameters: {
+      type: 'object',
+      required: ['assignments'],
+      properties: {
+        assignments: {
+          type: 'array', minItems: 1, maxItems: 7,
+          items: { type: 'object', required: ['memberId', 'goal'], properties: {
+            memberId: { type: 'string', description: '本群可委派成员的 ID' },
+            goal: { type: 'string', description: '该成员要完成的一项具体任务' },
+          } },
+        },
+      },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    timeoutMs: 8 * 60_000,
+    execute: (args, exec) => native.delegate(exec.agent?.id, args.assignments, exec.signal),
+  }, { when: ({ agent }) => native.canDelegate(agent.id) })
 
   // Panel data route is optional: a CLI-only profile has no web server, and the
   // bundle must still load so conductor_dispatch keeps working there.

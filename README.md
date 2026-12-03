@@ -43,14 +43,14 @@ From the **指挥官** entry in the DSH sidebar, see your crew, check whether ea
 
 ### Native DSH group chat
 
-1. Open **指挥官 → Bot → 创建 Bot**. Pick a model and its provider connection. The preview uses **nickname-model**, for example **小审-DeepSeek V4 Pro**. Use the model avatar, choose a built-in portrait, or upload a photo.
-2. Open **指挥官 → 群聊 → 新建群聊**. Select the supervisor by its avatar, then choose the other members. You can create and select a new Bot from the same dialog. Pick a workspace and open the group.
-3. Use the DSH conversation list and native composer. Ordinary messages go to the supervisor. The `@` menu selects specific Bots. Paste images for models with image input and use DSH's usual Skill shortcuts.
-4. Open the avatar stack in the conversation header to manage members and group settings in DSH's right sidebar. Each group keeps its own chat history. Groups in the same workspace share saved project rules, which take precedence over general Bot preferences.
+1. Open **群聊 → Bot → 创建 Bot** from the DSH sidebar. Pick a model and provider. The preview uses **nickname-model**, for example **小审-DeepSeek V4 Pro**. Use the model avatar, choose a built-in portrait, or upload a photo.
+2. Choose **新建群聊**, select the supervisor and the other members, and open the group. Use the group name in the sidebar to return directly to that conversation.
+3. Send your task through the DSH composer. The supervisor can assign separate tasks to group members in parallel, receive their results, and post a combined reply. You can still address a specific Bot with `@`.
+4. Open the avatar stack in the header to manage members or see **分工** and its results. Associating a group with a project workspace gives its members that workspace's working directory and explicitly saved rules. Each group keeps its own conversation and task history.
 
-Unmigrated groups appear under **待升级的旧群**. After migration, the original messages and task cards are in **群详情 → 旧群记录**. External CLI runs remain in **舰队状态**.
+Unmigrated groups appear under **待升级的旧群**. After migration, the original messages and task cards are in **群详情 → 旧群记录**. External CLI runs are available in **指挥官 → 舰队状态**.
 
-The native integration was tested with DSH 0.2.3-alpha.2. The plugin uses [DS-Bot's mention parser, provider marks and avatar crop routine](vendor/ds-bot/ORIGIN.md), alongside its supervisor-first group setup and member drawer patterns.
+The native integration was tested with DSH 0.2.3-alpha.2. The plugin uses [DS-Bot's mention parser, provider marks and avatar crop routine](vendor/ds-bot/ORIGIN.md), alongside its coordinator-first group patterns.
 
 ### Meet the crew
 
