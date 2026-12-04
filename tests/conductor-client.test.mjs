@@ -105,9 +105,9 @@ test('apply registers the panel row above 更多 and its main page', () => {
   const main = registrations.find((entry) => entry.spec.name === 'main')
   assert.ok(sidebar, 'sidebar.panellist registered')
   assert.equal(sidebar.spec.id, 'conductor')
-  assert.equal(sidebar.spec.order, 1000, 'row sits immediately above the built-in 更多 menu')
+  assert.equal(sidebar.spec.order, 1000, 'launcher appears before its group rows')
   assert.equal(typeof sidebar.spec.label, 'function')
-  assert.equal(sidebar.spec.label(), '指挥官')
+  assert.equal(sidebar.spec.label(), '指挥官 · 群聊与 Bot')
   assert.equal(sidebar.spec.locale, 'conductorCrew')
   assert.equal(typeof sidebar.component, 'function')
 
@@ -183,7 +183,7 @@ test('the initial page render produces the war-room header and fleet', () => {
   assert.ok(text.includes('指挥官'), 'localized panel copy is available')
   assert.ok(!text.includes('返航 0'), 'the compact header omits empty counters')
   assert.ok(!text.includes('失联 0'), 'the compact header omits empty timeout counts')
-  assert.ok(!text.includes('群聊'), 'group chats now have a dedicated sidebar entry')
+  assert.ok(!text.includes('群聊'), 'legacy host fallback renders only the fleet')
   assert.ok(text.includes('舰队状态'), 'the fleet tab is present')
 })
 
