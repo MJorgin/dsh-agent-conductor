@@ -105,9 +105,9 @@ test('apply registers the panel row above 更多 and its main page', () => {
   const main = registrations.find((entry) => entry.spec.name === 'main')
   assert.ok(sidebar, 'sidebar.panellist registered')
   assert.equal(sidebar.spec.id, 'conductor')
-  assert.equal(sidebar.spec.order, 1000, 'row sits immediately above the built-in 更多 menu')
+  assert.equal(sidebar.spec.order, 1000, 'launcher appears before its group rows')
   assert.equal(typeof sidebar.spec.label, 'function')
-  assert.equal(sidebar.spec.label(), '指挥官')
+  assert.equal(sidebar.spec.label(), '指挥官 · 群聊与 Bot')
   assert.equal(sidebar.spec.locale, 'conductorCrew')
   assert.equal(typeof sidebar.component, 'function')
 
@@ -127,6 +127,57 @@ test('apply registers the panel row above 更多 and its main page', () => {
   assert.equal(en['status.missing'], 'Not installed')
   assert.equal(zh['chips.cancelled'], '返航 {n}')
   assert.equal(zh['chips.timeout'], '失联 {n}')
+})
+
+test('desktop mode reserves the 274 px Commander column beside the host sidebar', () => {
+  const registrations = []
+  const styles = new Map()
+  const attributes = new Set()
+  let fit
+  let dispose
+  const main = {
+    getBoundingClientRect: () => ({ left: 280, right: 1380, width: 1100 }),
+    style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) },
+    setAttribute: key => attributes.add(key),
+    removeAttribute: key => attributes.delete(key),
+  }
+  const frame = { querySelector: selector => selector === ':scope > [data-rightbar-col]' && { previousElementSibling: main } }
+  const overlay = { parentElement: frame, getBoundingClientRect: () => ({ left: 0, right: 1440 }) }
+  const seat = { style: {}, closest: selector => selector === '[data-shell-overlay]' && overlay }
+  const React = {
+    ...fakeReact(),
+    useRef: () => ({ current: seat }),
+    useSyncExternalStore: (subscribe, snapshot) => snapshot(),
+    useLayoutEffect: setup => { fit = setup },
+  }
+  const { ctx } = makeCtx()
+  ctx.get = key => key === 'layout' ? { panelInfo: { getSnapshot: () => ({ activePanelId: 'conductor' }) } } : undefined
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.slots.register = (spec, component) => { registrations.push({ spec, component }) }
+  makeExports(React).apply(ctx)
+  assert.deepEqual(registrations.filter(item => item.spec.name === 'sidebar.panellist').map(item => item.spec.id), ['conductor'])
+  const { component } = registrations.find(item => item.spec.id === 'conductor-dock')
+  const node = component({ host: ctx })
+  assert.equal(node.props.className, 'dshc-dock-seat')
+  assert.equal(node.props.popover, undefined)
+  const previousObserver = globalThis.ResizeObserver
+  const previousStyle = globalThis.getComputedStyle
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.getComputedStyle = () => ({ direction: 'ltr' })
+  try {
+    dispose = fit()
+    assert.equal(styles.get('--dshc-conductor-width'), '274px')
+    assert.equal(seat.style.insetInlineStart, '280px')
+    assert.equal(seat.style.width, '274px')
+    assert.ok(attributes.has('data-dshc-main-with-dock'))
+    dispose()
+    assert.equal(attributes.size, 0)
+    assert.equal(styles.size, 0)
+  } finally {
+    globalThis.ResizeObserver = previousObserver
+    globalThis.getComputedStyle = previousStyle
+  }
 })
 
 test('the initial page render produces the war-room header and fleet', () => {
@@ -183,7 +234,7 @@ test('the initial page render produces the war-room header and fleet', () => {
   assert.ok(text.includes('指挥官'), 'localized panel copy is available')
   assert.ok(!text.includes('返航 0'), 'the compact header omits empty counters')
   assert.ok(!text.includes('失联 0'), 'the compact header omits empty timeout counts')
-  assert.ok(!text.includes('群聊'), 'group chats now have a dedicated sidebar entry')
+  assert.ok(!text.includes('群聊'), 'legacy host fallback renders only the fleet')
   assert.ok(text.includes('舰队状态'), 'the fleet tab is present')
 })
 

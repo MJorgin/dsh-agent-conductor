@@ -50,13 +50,15 @@ function openDatabase(file) {
 
 export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace }) {
   const { state, save } = openDatabase(file)
+  const directs = state.directs ??= []
+  const openingDirect = new Map()
   const migrating = new Set()
   const creating = new Set()
   const pending = new Map()
   const active = new Map()
   let creatingTeamWorkspace
   let recovered = false
-  for (const room of state.rooms) for (const round of room.rounds) for (const target of round.targets) {
+  for (const room of [...state.rooms, ...directs]) for (const round of room.rounds) for (const target of round.targets) {
     if (!target.reply && target.requestId && !target.error) {
       target.error = '群聊上次中断，可从群详情重试'
       recovered = true
@@ -67,7 +69,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
   if (recovered) save()
-  const roomOf = id => state.rooms.find(room => room.id === id)
+  const groupOf = id => state.rooms.find(room => room.id === id)
+  const conversationOf = id => groupOf(id) || directs.find(room => room.id === id)
   const botOf = id => state.bots.find(bot => bot.id === id)
   function visibleBot({ image, ...bot }) {
     return { ...bot, logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }),
@@ -85,14 +88,22 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role, working: pending.has(member.sessionId) }
     })
   }
+  function record(room, text) {
+    room.activity = [...(room.activity || []), { id: randomUUID(), at: Date.now(), text }].slice(-30)
+  }
+
   function view(room, details = false) {
     const base = { id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId,
       members: roster(room), rules: room.workspaceId ? state.projects[room.workspaceId] || '' : room.rules || '' }
     if (!details) return base
     const work = room.rounds.flatMap(round => round.targets.flatMap(target => target.tasks || [])).slice(-24)
-    return { ...base, work: work.map(({ id, name, goal, status, reply, error }) => ({ id, name, goal, status, reply, error })),
-      suggestions: room.suggestions || [],
-      failed: room.rounds.some(round => round.targets.some(target => target.error && room.members.some(member => member.id === target.id))),
+    const failedRound = room.rounds.findLast(round => round.targets.some(target =>
+      target.error && room.members.some(member => member.id === target.id)))
+    return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error }) => ({ id, memberId, name, goal, status, reply, error })),
+      suggestions: room.suggestions || [], activity: room.activity || [],
+      failed: Boolean(failedRound),
+      deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
+        .map(({ id, name, reply, error }) => ({ id, name, delivered: Boolean(reply), error })),
       archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined }
   }
 
@@ -126,20 +137,71 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return result
   }
 
+  async function createConversation({ title, lead, memberIds, workspace, workspaceId = '', legacyId, direct = false }) {
+    const { models } = await catalog()
+    if (!models.some(m => m.provider === lead.provider && m.id === lead.model)) throw Error('请先为 Bot 绑定可用模型')
+    let composerModel = { provider: lead.provider, model: lead.model }
+    if (modelInfo && (await modelInfo(composerModel))?.inputModalities?.includes('image') === false) {
+      for (const model of models) {
+        const candidate = { provider: model.provider, model: model.id }
+        if ((await modelInfo(candidate))?.inputModalities?.includes('image')) {
+          composerModel = candidate
+          break
+        }
+      }
+    }
+    const requestedId = 'session-' + randomUUID()
+    const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', requestedId)
+    if (!workspace) mkdirSync(cwd, { recursive: true })
+    const backingWorkspace = await teamWorkspaceId()
+    const host = controller()
+    const { sessionId } = await host.create({ sessionId: requestedId, ...(backingWorkspace ? { workspaceId: backingWorkspace } : { cwd }) })
+    const resolved = await host.resolveAgent(sessionId)
+    if (!resolved.agent) throw Error('会话无法打开')
+    resolved.agent.model.select(composerModel)
+    await host.rename({ sessionId, title })
+    const created = { id: sessionId, title, workspaceId, workerCwd: cwd, teamWorkspaceId: backingWorkspace, leadId: lead.id, updatedAt: Date.now(),
+      members: memberIds.map(id => ({ id })), rounds: [], ...(legacyId ? { legacyId } : {}), ...(direct ? { direct: true } : {}) }
+    if (!direct) record(created, legacyId ? '由旧群升级' : '群聊已创建')
+    const collection = direct ? directs : state.rooms
+    collection.push(created)
+    save()
+    return created
+  }
+
+  async function openDirect(id) {
+    const bot = botOf(id)
+    if (!bot) throw Error('Bot 不存在')
+    let conversation = directs.find(room => room.leadId === id)
+    if (!conversation) {
+      if (!openingDirect.has(id)) {
+        openingDirect.set(id, createConversation({ title: displayName(bot), lead: bot, memberIds: [id], direct: true })
+          .finally(() => openingDirect.delete(id)))
+      }
+      conversation = await openingDirect.get(id)
+    }
+    return { sessionId: conversation.id }
+  }
+
   async function command(action, data = {}) {
-    const room = roomOf(data.roomId)
+    const room = groupOf(data.roomId)
+    if (action === 'direct') return openDirect(data.id)
     if (action === 'navigation') {
       return {
-        rooms: state.rooms.map(room => ({ id: room.id, title: room.title, leadId: room.leadId, members: roster(room).map(
-          ({ id, name, avatar, avatarUrl, modelName, logo }) => ({ id, name, avatar, avatarUrl, modelName, logo })) })),
-        hiddenWorkspaceIds: [...new Set(state.rooms.map(room => room.teamWorkspaceId).filter(Boolean))],
-        hiddenSessionIds: state.rooms.flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
+        rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
+          id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
+          members: roster(room).map(
+          ({ id, name, mention, avatar, avatarUrl, modelName, role, logo }) => ({ id, name, mention, avatar, avatarUrl, modelName, role, logo })) })),
+        directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
+        hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
+        hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
       }
     }
     if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName }) => ({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName })) : [] }
     if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
-    if (action === 'list') return { bots: state.bots.map(visibleBot), rooms: state.rooms.map(room => view(room)),
+    if (action === 'list') return { bots: state.bots.map(visibleBot), rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+        .map(room => ({ ...view(room), preview: room.rounds.at(-1)?.text.slice(0, 110) })),
       legacy: (legacy?.listGroups() || []).filter(g => !state.rooms.some(r => r.legacyId === g.id)).map(g => ({ id: g.id, title: g.title })) }
     if (action === 'import') {
       if (migrating.has(data.legacyId)) throw Error('正在读取旧群')
@@ -194,32 +256,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (old && creating.has(old.id)) throw Error('正在升级旧群')
       if (old) creating.add(old.id)
       try {
-        const lead = botOf(data.leadId)
-        const { models } = await catalog()
-        if (!models.some(m => m.provider === lead.provider && m.id === lead.model)) throw Error('请先为主管绑定可用模型')
-        let composerModel = { provider: lead.provider, model: lead.model }
-        if (modelInfo && (await modelInfo(composerModel))?.inputModalities?.includes('image') === false) {
-          for (const model of models) {
-            const candidate = { provider: model.provider, model: model.id }
-            if ((await modelInfo(candidate))?.inputModalities?.includes('image')) {
-              composerModel = candidate
-              break
-            }
-          }
-        }
-        const requestedId = 'session-' + randomUUID()
-        const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', requestedId)
-        if (!workspace) mkdirSync(cwd, { recursive: true })
-        const backingWorkspace = await teamWorkspaceId()
-        const { sessionId } = await controller().create({ sessionId: requestedId, ...(backingWorkspace ? { workspaceId: backingWorkspace } : { cwd }) })
-        const resolved = await controller().resolveAgent(sessionId)
-        if (!resolved.agent) throw Error('群会话无法打开')
-        resolved.agent.model.select(composerModel)
-        await controller().rename({ sessionId, title })
-        const created = { id: sessionId, title, workspaceId, workerCwd: cwd, teamWorkspaceId: backingWorkspace, leadId: data.leadId,
-          members: memberIds.map(id => ({ id })), rounds: [], ...(old ? { legacyId: old.id } : {}) }
-        state.rooms.push(created)
-        save()
+        const created = await createConversation({ title, lead: botOf(data.leadId), memberIds, workspace, workspaceId, legacyId: old?.id })
         return { room: view(created) }
       } finally {
         if (old) creating.delete(old.id)
@@ -258,6 +295,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (ids.some(id => !botOf(id))) throw Error('部分 Bot 已不可用，请重新选择')
       if (room.members.length + ids.length > 8) throw Error('每群最多八只 Bot')
       room.members.push(...ids.map(id => ({ id })))
+      for (const id of ids) record(room, displayName(botOf(id)) + ' 加入群聊')
     } else if (action === 'member') {
       if (!botOf(data.id)) throw Error('Bot 不存在')
       const member = room.members.find(m => m.id === data.id)
@@ -270,8 +308,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (member?.sessionId && pending.has(member.sessionId)) throw Error('这只 Bot 正在回复，请稍后移出')
       if (member?.sessionId) (room.previousSessions ??= []).push(member.sessionId)
       room.members = room.members.filter(m => m.id !== data.id)
+      if (member) record(room, displayName(botOf(data.id)) + ' 已移出群聊')
     } else if (action === 'lead') {
       if (!room.members.some(m => m.id === data.id)) throw Error('主管必须是本群成员')
+      if (room.leadId !== data.id) record(room, displayName(botOf(data.id)) + ' 成为主管')
       room.leadId = data.id
     } else if (action === 'decide') {
       const item = room.suggestions?.find(s => s.id === data.suggestionId)
@@ -307,8 +347,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function event(sessionId, ev) {
-    const room = roomOf(sessionId)
-    if (room && ev.type === 'agent/inbox/spliced') {
+    const room = conversationOf(sessionId)
+    if (room && !room.direct && ev.type === 'agent/inbox/spliced') {
       const inputs = (ev.data.inserted || []).filter(m => m.source?.kind === 'user' &&
         (!m.source.principal || m.source.principal.kind === 'owner'))
       if (inputs.length) {
@@ -363,7 +403,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const botId = target.memberId || target.id
     const profile = botOf(botId)
     const member = room.members.find(m => m.id === botId)
-    if (!member || !profile) throw Error('Bot 已移出本群')
+    if (!member || !profile) throw Error('Bot 已不可用')
     if (!member.sessionId) {
       const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd
       if (!cwd) throw Error('无法确定群工作区目录')
@@ -385,16 +425,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     agent.model.select(selection)
     const context = [
-      '你是群聊中的 ' + target.name,
-      '本群分工：' + ((member.role ?? profile.role) || '群成员'),
+      room.direct ? '你正在与用户单独对话，你的名称是 ' + target.name : '你是群聊中的 ' + target.name,
+      (room.direct ? '默认分工：' : '本群分工：') + ((member.role ?? profile.role) || '无'),
       '通用偏好：' + (profile.preference || '无'),
-      '优先执行的规则：' + ((room.workspaceId ? state.projects[room.workspaceId] : room.rules) || '无'),
+      !room.direct && '优先执行的规则：' + ((room.workspaceId ? state.projects[room.workspaceId] : room.rules) || '无'),
       coordination ? '你是主管。遇到需要不同分工的任务，使用 conductor_delegate 一次列出多个具体子任务。' +
         '工具会并行派工并返回成员的结果。根据结果给用户一份汇总，标明失败的分工。小问题可直接回答。' +
         '本群可委派成员及 ID：' + JSON.stringify(roster(room).filter(bot => bot.id !== target.id)
           .map(({ id, name, role }) => ({ id, name, role }))) : '',
       assignment ? '你收到主管委派。只完成这项分工，将结论和依据交还主管：\n' + assignment : '',
-      '本群近期消息：\n' + previous,
+      previous && (room.direct ? '近期私聊：\n' : '本群近期消息：\n') + previous,
     ].filter(Boolean).join('\n')
     const id = target.requestId ||= randomUUID()
     const contextId = target.contextId ||= randomUUID()
@@ -504,11 +544,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const members = admission?.members || roster(room)
     if (!round) {
       const labels = references.flatMap(m => (m.source.references || []).map(r => r.label).filter(Boolean))
-      const ids = recipients(text, members, admission?.leadId || room.leadId, labels)
+      const ids = room.direct ? [room.leadId] : recipients(text, members, admission?.leadId || room.leadId, labels)
       const leadId = admission?.leadId || room.leadId
       round = { key, text: text.slice(0, 20000),
         coordinatorId: ids.length === 1 && ids[0] === leadId ? leadId : undefined, targets: ids.map(id => ({ id, name: members.find(m => m.id === id).name })) }
       room.rounds.push(round)
+      room.updatedAt = Date.now()
       if (admission) room.admissions = room.admissions.filter(a => a !== admission)
       if (room.rounds.length > 500) room.rounds.shift()
       save()
@@ -551,7 +592,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     active.set(key, job)
     void dispatch(room, message, references, signal, retry, publish)
-      .catch(error => publish('群聊：' + error.message))
+      .catch(error => publish((room.direct ? '私聊：' : '群聊：') + error.message))
       .finally(() => {
         job.finished = true
         job.changed.resolve()
@@ -567,7 +608,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function stream(options, next) {
-    const room = roomOf(options.sessionId)
+    const room = conversationOf(options.sessionId)
     if (!room || options.purpose !== undefined) return next()
     return (async function* () {
       let messages = options.messages
@@ -575,9 +616,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       try {
         if (!message) throw Error('找不到本轮用户消息')
         const actor = options.messages.findLast(m => ['user', 'retry'].includes(m.source?.kind))
-        if ([message, actor].some(m => m?.source?.principal && m.source.principal.kind !== 'owner')) throw Error('群聊投递仅对工作区所有者开放')
+        if ([message, actor].some(m => m?.source?.principal && m.source.principal.kind !== 'owner')) throw Error(room.direct ? '私聊仅对工作区所有者开放' : '群聊投递仅对工作区所有者开放')
         const inputText = message.content.length === 1 && message.content[0].text
-        const retry = typeof inputText === 'string' && inputText.startsWith('重试失败投递 ')
+        const retry = !room.direct && typeof inputText === 'string' && inputText.startsWith('重试失败投递 ')
         if (retry) {
           const requested = inputText.slice('重试失败投递 '.length)
           if (!room.rounds.some(round => round.key === requested && round.targets.some(t => t.error))) throw Error('找不到待重试的投递')
@@ -607,7 +648,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           }
         }
       } catch (error) {
-        yield* textChunks(0, '群聊：' + error.message)
+        yield* textChunks(0, (room.direct ? '私聊：' : '群聊：') + error.message)
       }
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
