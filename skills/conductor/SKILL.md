@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: "派活给外部 agent CLI（DSH 指挥家）。当用户想让另一家的编码代理——Codex、Claude Code、TraeCode、OpenCode、Gemini、Cursor、Kimi、Qwen、Copilot、WorkBuddy、Grok——独立完成研究、实现、分析、翻译等任务，或用户提到「派 Codex 干」「让 Claude Code 帮我」等需求时使用。执行消耗对应 CLI 的登录额度。"
+description: "派活给外部 agent CLI（DSH 指挥家）。当用户想让另一家的编码代理（如 Codex、Claude Code、Oh My Pi）独立完成研究、实现、分析、翻译等任务，或用户提到「派 Codex 干」「让 Claude Code 帮我」等需求时使用。执行消耗对应 CLI 的登录额度。"
 ---
 
 # Conductor（指挥家 / 跨 agent 派活）
@@ -25,9 +25,12 @@ python3 scripts/dispatch.py --dry-run <agent> "<任务>"
 
 ```bash
 python3 scripts/dispatch.py <agent> "<任务>"
+python3 scripts/dispatch.py --timeout-minutes 60 omp "<长任务>"
 ```
 
-- `agent` 可选：`codex` / `claude-code` / `trae` / `opencode` / `gemini` / `cursor` / `kimi` / `qwen` / `copilot` / `workbuddy` / `grok`
+- `agent` 可选：`codex` / `claude-code` / `trae` / `opencode` / `gemini` / `cursor` / `kimi` / `qwen` / `copilot` / `workbuddy` / `grok` / `omp`（Oh My Pi）
+- 默认时限 30 分钟，长任务可在 `agent` 前加 `--timeout-minutes 60` 或 `--timeout-minutes 120`。超时会终止进程树，并在 stderr 的超时回执中保留已有 stdout 和 stderr 摘录。向用户汇报这些结果时注明任务未完成。
+- 在 DSH 中，优先用 `conductor_dispatch`。只安装了独立 Skill 时，若 bash 工具提供 `run_in_background`，可在后台运行脚本并用 `job_output` 等待结果，由脚本执行所选时限。前台 bash 受宿主的超时上限约束。
 - 任务必须**自包含**：对方看不到本会话的任何上下文，背景、约束、期望产出全部写进任务文本。
 - 结果直接打印到 stdout，作为回答依据；不要复述"我派了活"，直接给用户交付结论。
 - 一次派一件；多件事按依赖顺序分多次派。
@@ -36,7 +39,7 @@ python3 scripts/dispatch.py <agent> "<任务>"
 ## 规则
 
 - **沙箱权限**：脚本在 DSH 的 bash 工具沙箱里运行，多数 agent CLI 需要写自己的运行时目录（Codex 尤为明显）。第一次运行若报 `Operation not permitted` 或被沙箱拒绝，**用同一命令带 `sandbox_permissions: danger-full-access` 重试一次**（会弹出授权给用户确认）；不要反复用普通权限重试。
-- **Windows**：脚本按 `PATHEXT` 解析 npm 的 `.CMD` shim 后再启动，输出按 UTF-8 解码（非法字节替换为 �），不会因 GBK/ANSI 代码页丢结果；10 分钟超时会终止整个进程树。
+- **Windows**：脚本按 `PATHEXT` 解析 npm 的 `.CMD` shim 后再启动，输出按 UTF-8 解码（非法字节替换为 �），不会因 GBK/ANSI 代码页丢结果。
 - **Codex 模型**：Codex 读共享的 `~/.codex/config.toml`；账号不支持其中模型时，用 `CONDUCTOR_CODEX_MODEL=<model>`（环境变量或 `~/.dsh/secrets/media-tools.env`）覆盖，脚本会自动插入 `-m <model>`。
 - **未安装**：先跑 `doctor` 看哪些 CLI 可用；脚本报错也会附安装命令——把安装命令转告用户，征得同意前不要替用户安装 CLI。
 - **Codex 报「不信任目录」**：把 `CONDUCTOR_CWD=/path/to/git/repo` 写进 `~/.dsh/secrets/media-tools.env`（或环境变量），指向受信任的 git 仓库。

@@ -50,9 +50,11 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 
 在指挥官中栏底部打开「舰队状态」，查看本机能找到哪些 CLI，以及通过 `conductor_dispatch` 发出的任务进度。「连接」和「派遣」会打开一条可编辑的 DSH 草稿，核对工作区和任务后再发送。
 
-支持 Codex、Claude Code、TraeCode、OpenCode、Gemini CLI、Cursor CLI、Kimi CLI、Qwen Code、Copilot CLI、WorkBuddy 和 Grok CLI。使用哪个 CLI，就安装并登录哪个。舰队页能检测可执行程序，登录状态由各 CLI 自己管理，任务消耗目标 CLI 的账号额度。
+支持 Codex、Claude Code、TraeCode、OpenCode、Gemini CLI、Cursor CLI、Kimi CLI、Qwen Code、Copilot CLI、WorkBuddy、Grok CLI 和 Oh My Pi（`omp`）。使用哪个 CLI，就安装并登录哪个。舰队页能检测可执行程序，登录状态由各 CLI 自己管理，任务消耗目标 CLI 的账号额度。[Oh My Pi 安装说明](https://github.com/can1357/oh-my-pi#install)
 
-航海日志可以查看最近的任务回执，也能终止正在跑的任务。完成摘要和保留设置存放在本机。下面的独立 Skill 会把结果交回调用它的会话。
+单次派遣默认 **30 分钟**。长任务可以在「派遣」窗口选择 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时回执会附上已收到的标准输出和错误输出摘录。
+
+航海日志可以查看最近的任务回执，也能终止正在跑的任务。完成摘要、保留设置，以及超时任务的两路输出尾部（每路最多 4,000 字符）存放在本机。下面的独立 Skill 会把结果交回调用它的会话。
 
 ### 单独使用 Skill
 
@@ -68,6 +70,7 @@ cp -R skills/conductor/. .dsh/skills/conductor/
 ```sh
 python3 skills/conductor/scripts/dispatch.py doctor
 python3 skills/conductor/scripts/dispatch.py --dry-run codex "检查这份 README 是否容易上手"
+python3 skills/conductor/scripts/dispatch.py --timeout-minutes 60 omp "检查这份 README 是否容易上手"
 ```
 
 外部 CLI 能看到派发时指定的任务和工作区。派工时把目标、相关文件和验收条件写清楚。

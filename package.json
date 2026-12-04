@@ -1,7 +1,7 @@
 {
   "name": "dsh-agent-conductor",
   "version": "0.7.1",
-  "description": "Commander for DeepSeek Harness: native group chats, reusable Bots and private conversations, with in-session dispatch to 11 external agent CLIs.",
+  "description": "Commander for DeepSeek Harness: native group chats, reusable Bots and private conversations, with in-session dispatch to 12 external agent CLIs.",
   "type": "module",
   "main": "index.js",
   "exports": {

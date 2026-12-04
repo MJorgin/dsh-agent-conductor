@@ -5,6 +5,8 @@
   python3 dispatch.py <agent> "<任务>"     派活给某个 agent CLI
   python3 dispatch.py --dry-run <agent> "<任务>"
                                           预览目标、工作目录和命令，不实际执行
+  python3 dispatch.py --timeout-minutes 60 <agent> "<任务>"
+                                          单次时限，默认 30 分钟，可选 60 或 120
   python3 dispatch.py doctor               自检：哪些 agent CLI 已安装/可用
   python3 dispatch.py list                 同 doctor
 
@@ -38,7 +40,8 @@ TAIL_CHARS = int(MAX_OUTPUT_CHARS * 0.25)     # 5_000
 STDERR_HEAD_CHARS = 4_000
 STDERR_TAIL_CHARS = 2_000
 ERROR_DETAIL_CHARS = 500
-DISPATCH_TIMEOUT_SECONDS = 600
+DISPATCH_TIMEOUT_MINUTES = (30, 60, 120)
+DEFAULT_TIMEOUT_MINUTES = 30
 VERSION_PROBE_TIMEOUT_SECONDS = 6
 
 AGENTS = {
@@ -75,6 +78,9 @@ AGENTS = {
     "grok":         {"name": "Grok CLI",    "argv": ["grok", "-p", "{task}"],
                      "bin": "grok",
                      "install": "npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）"},
+    "omp":          {"name": "Oh My Pi",    "argv": ["omp", "-p", "{task}"],
+                     "bin": "omp",
+                     "install": "bun install -g @oh-my-pi/pi-coding-agent"},
 }
 
 
@@ -123,13 +129,14 @@ def resolved_argv(cfg, argv):
     return [resolved, *argv[1:]]
 
 
-def render_plan(agent_id, cfg, task, cwd):
+def render_plan(agent_id, cfg, task, cwd, timeout_minutes=DEFAULT_TIMEOUT_MINUTES):
     """Render a dispatch preview without contacting the agent provider."""
     argv = resolved_argv(cfg, build_argv(agent_id, cfg, task))
     resolved = resolve_binary(cfg)
     print("Conductor Dry-run · 调度预览（未执行）")
     print(f"  Target agent    : {cfg['name']} ({agent_id})")
     print(f"  Working dir     : {cwd}")
+    print(f"  Time limit      : {timeout_minutes} 分钟")
     print(f"  Executable      : {resolved or 'NOT FOUND'}")
     print(f"  Arguments       : {argv}")
     print(f"  Shell-equivalent: {shlex.join(argv)}")
@@ -275,7 +282,7 @@ def _pump(stream, buf):
             pass
 
 
-def run_agent(argv, cwd, timeout=DISPATCH_TIMEOUT_SECONDS):
+def run_agent(argv, cwd, timeout=DEFAULT_TIMEOUT_MINUTES * 60):
     """Run one agent CLI with bounded output; return (code, out_buf, err_buf, timed_out).
 
     On timeout the whole process tree is terminated, so a hung CLI cannot
@@ -325,21 +332,24 @@ def run_agent(argv, cwd, timeout=DISPATCH_TIMEOUT_SECONDS):
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit("用法: dispatch.py <agent> \"<任务>\"  |  doctor（自检已安装 CLI）\n"
-                 "agent 可选: " + ", ".join(AGENTS))
     raw_args = sys.argv[1:]
-    if raw_args[0] in ("doctor", "list", "--list", "-l"):
+    if raw_args and raw_args[0] in ("doctor", "list", "--list", "-l"):
         doctor()
         return
-    dry_run = raw_args[0] in ("plan", "--plan")
-    if dry_run:
-        raw_args = raw_args[1:]
-    if raw_args and raw_args[0] in ("--dry-run", "--plan"):
-        dry_run = True
-        raw_args = raw_args[1:]
+    dry_run = False
+    timeout_minutes = DEFAULT_TIMEOUT_MINUTES
+    allowed_minutes = {str(minutes): minutes for minutes in DISPATCH_TIMEOUT_MINUTES}
+    while raw_args and raw_args[0] in ("plan", "--plan", "--dry-run", "--timeout-minutes"):
+        option = raw_args.pop(0)
+        if option == "--timeout-minutes":
+            if not raw_args or raw_args[0] not in allowed_minutes:
+                sys.exit("--timeout-minutes 可选: " + ", ".join(allowed_minutes))
+            timeout_minutes = allowed_minutes[raw_args.pop(0)]
+        else:
+            dry_run = True
     if not raw_args:
-        sys.exit("Dry-run 用法: dispatch.py --dry-run <agent> \"<任务>\"")
+        sys.exit("用法: dispatch.py [--dry-run] [--timeout-minutes 30|60|120] <agent> \"<任务>\"  |  doctor\n"
+                 "agent 可选: " + ", ".join(AGENTS))
     agent_id, task = raw_args[0], " ".join(raw_args[1:])
     agent = AGENTS.get(agent_id)
     if not agent:
@@ -348,16 +358,23 @@ def main():
         sys.exit("任务不能为空")
     cwd = load_conf("CONDUCTOR_CWD") or os.getcwd()
     if dry_run:
-        sys.exit(render_plan(agent_id, agent, task, cwd))
+        sys.exit(render_plan(agent_id, agent, task, cwd, timeout_minutes))
     argv = resolved_argv(agent, build_argv(agent_id, agent, task))
     try:
-        code, out_buf, err_buf, timed_out = run_agent(argv, cwd)
+        code, out_buf, err_buf, timed_out = run_agent(argv, cwd, timeout=timeout_minutes * 60)
     except FileNotFoundError:
         sys.exit(f"{agent['name']} 未安装（或不在 PATH）。安装：{agent['install']}（可先运行 dispatch.py doctor）")
     except OSError as error:
         sys.exit(f"{agent['name']} 启动失败：{error}。安装：{agent['install']}")
     if timed_out:
-        sys.exit(f"{agent['name']} 超时（10 分钟），进程树已终止。")
+        parts = [f"{agent['name']} 超时（{timeout_minutes} 分钟），已请求终止进程树。"]
+        stdout_text = clip(out_buf.head(), out_buf.tail, out_buf.total)
+        stderr_text = format_stderr(err_buf).strip()
+        if stdout_text:
+            parts.append(f"超时前 stdout：\n{stdout_text}")
+        if stderr_text:
+            parts.append(f"超时前 stderr：\n{stderr_text}")
+        sys.exit("\n\n".join(parts))
     if code != 0:
         stderr_text = format_stderr(err_buf).strip()
         stdout_text = clip(out_buf.head(), out_buf.tail, out_buf.total)

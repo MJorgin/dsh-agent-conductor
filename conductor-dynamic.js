@@ -25,6 +25,7 @@ return {
       { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
       { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
       { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
+      { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
     ]
 
     const shellQuote = (part) => {
@@ -108,10 +109,12 @@ return {
       if (/^[\uDC00-\uDFFF]/.test(tail)) tail = tail.slice(1)
       return `${head} … ${tail}`
     }
-    const renderPlan = ({ agent, task, cwd, argv }) => [
+    const dispatchTimeoutMinutes = [30, 60, 120]
+    const renderPlan = ({ agent, task, cwd, argv, timeoutMinutes }) => [
       'Conductor Dry-run · 调度预览（未执行）',
       `  Target agent    : ${agent.name}`,
       `  Working dir     : ${cwd}`,
+      `  Time limit      : ${timeoutMinutes} 分钟`,
       `  Arguments       : ${JSON.stringify(argv)}`,
       `  Shell-equivalent: ${argv.map(shellQuote).join(' ')}`,
       `  Task length     : ${task.length} chars`,
@@ -123,15 +126,16 @@ return {
     const tool = harness.defineTool({
       name: 'conductor_dispatch',
       description:
-        '派一件自包含的任务给外部 agent CLI（Codex、Claude Code、TraeCode、OpenCode、Gemini、Cursor、Kimi、Qwen、Copilot、WorkBuddy、Grok）在无头模式下执行，并把结果带回会话；支持 dryRun 先预览目标、工作目录和命令。CLI 未安装或未登录时会报错并附安装提示。适合：让另一家的编码代理做独立的研究、实现或分析。执行消耗对应 CLI 的登录额度。',
+        '派一件自包含的任务给外部 agent CLI（包括 Codex、Claude Code、Oh My Pi）在无头模式下执行，并把结果带回会话；支持 dryRun 先预览目标、工作目录和命令。CLI 未安装或未登录时会报错并附安装提示。适合：让另一家的编码代理做独立的研究、实现或分析。执行消耗对应 CLI 的登录额度。',
       parameters: {
         type: 'object',
         properties: {
           agent: {
             type: 'string',
-            description: '目标 CLI 的 id：codex / claude-code / trae / opencode / gemini / cursor / kimi / qwen / copilot / workbuddy / grok',
+            description: `目标 CLI 的 id：${AGENTS.map((e) => e.id).join(' / ')}`,
           },
           task: { type: 'string', description: '完整的自包含任务描述（对方看不到本会话上下文）。' },
+          timeoutMinutes: { type: 'integer', enum: dispatchTimeoutMinutes, description: '单次派遣时限（分钟），默认 30，长任务可指定 60 或 120。' },
           dryRun: { type: 'boolean', description: 'true 时只返回调度预览，不启动外部 CLI。' },
         },
         required: ['agent', 'task'],
@@ -140,7 +144,7 @@ return {
         schema: { type: 'string' },
         render(_args, value) { return [{ type: 'text', text: value }] },
       },
-      timeoutMs: 10 * 60 * 1000 + 30_000,
+      timeoutMs: Math.max(...dispatchTimeoutMinutes) * 60_000 + 30_000,
       isConcurrencySafe: () => true,
       presentCall: (args) => ({
         card: 'generic',
@@ -151,6 +155,10 @@ return {
       async execute(args, exec) {
         if (typeof args?.task !== 'string' || args.task.trim() === '') {
           throw new Error('conductor_dispatch 需要非空 "task"。')
+        }
+        const { timeoutMinutes = 30 } = args
+        if (!dispatchTimeoutMinutes.includes(timeoutMinutes)) {
+          throw new Error(`timeoutMinutes 可选：${dispatchTimeoutMinutes.join(', ')}。`)
         }
         const agent = AGENTS.find((e) => e.id === args.agent)
         if (!agent) {
@@ -168,7 +176,7 @@ return {
               previewArgv = await resolveArgv0(subprocess, agent, argv)
             } catch { /* preview keeps the template argv; real dispatch reports the install hint */ }
           }
-          return renderPlan({ agent, task: args.task, cwd: plannedCwd, argv: previewArgv })
+          return renderPlan({ agent, task: args.task, cwd: plannedCwd, argv: previewArgv, timeoutMinutes })
         }
         // Work directory: the current session's workspace first (Codex needs a
         // trusted git repo), then CONDUCTOR_CWD / harness cwd. No hardcoded path.
@@ -238,7 +246,7 @@ return {
         const kill = () => { try { child.terminate?.() } catch { /* 忽略 */ } }
         let timer
         const timedOut = new Promise((_, reject) => {
-          timer = setTimeout(() => { kill(); reject(new Error('TIMEOUT')) }, 10 * 60 * 1000)
+          timer = setTimeout(() => reject(new Error('TIMEOUT')), timeoutMinutes * 60_000)
         })
         let onAbort
         const aborted = new Promise((_, reject) => {
@@ -262,7 +270,15 @@ return {
           kill()
           const message = error instanceof Error ? error.message : String(error)
           if (message === '已取消') throw error
-          if (message === 'TIMEOUT') throw new Error(`${agent.name} 超时（10 分钟），进程已终止。`)
+          if (message === 'TIMEOUT') {
+            const stdout = clipOutput(out, tail, total)
+            const stderr = formatStderr(errHead, errTail, errTotal).trim()
+            throw new Error([
+              `${agent.name} 超时（${timeoutMinutes} 分钟），已请求终止进程。`,
+              stdout && `超时前 stdout：\n${stdout}`,
+              stderr && `超时前 stderr：\n${stderr}`,
+            ].filter(Boolean).join('\n\n'))
+          }
           if (/exitCode|退出码/.test(message)) throw error
           if (/ENOENT|not found/i.test(message)) {
             throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)

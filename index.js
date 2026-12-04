@@ -3,7 +3,7 @@
  *
  * Two surfaces share one package:
  *   1. the `conductor_dispatch` tool — dispatch a self-contained task to one of
- *      11 external agent CLIs and bring the result back into the conversation;
+ *      the supported external agent CLIs and bring the result back into the conversation;
  *   2. the 大肥鱼指挥官 panel (client.js) — a read-only view of live and recent
  *      dispatches, fed by this half's run registry over the same-origin
  *      `/conductor` prefix route.
@@ -41,9 +41,10 @@ const AGENTS = [
   { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
   { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
   { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
+  { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
 ]
 
-const DISPATCH_TIMEOUT_MS = 10 * 60 * 1000
+const DISPATCH_TIMEOUT_MINUTES = [30, 60, 120]
 /** Cap the result text handed back to the model so a chatty CLI can't blow up the context. */
 const MAX_OUTPUT_CHARS = 20_000
 /** Streaming buffer shape: keep the first MAX chars plus a rolling tail window. */
@@ -59,6 +60,8 @@ const ERROR_DETAIL_CHARS = 500
 
 const CONDUCTOR_PREFIX = '/conductor'
 const SETTINGS_FILE = 'conductor-crew.json'
+// Allow 200 retained records with both output tails, including JSON escaping.
+const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
   '/assets/captain.webp': 'captain.webp',
@@ -85,7 +88,7 @@ function settingsPath() {
 function readSettings() {
   try {
     const file = settingsPath()
-    if (statSync(file).size > 2_000_000) return {}
+    if (statSync(file).size > MAX_SETTINGS_BYTES) return {}
     const parsed = JSON.parse(readFileSync(file, 'utf8'))
     const historyLimit = normalizeHistoryLimit(parsed?.historyLimit)
     return {
@@ -270,11 +273,12 @@ function errorDetail(text) {
   return `${head} … ${tail}`
 }
 
-function renderPlan({ agent, task, cwd, argv }) {
+function renderPlan({ agent, task, cwd, argv, timeoutMinutes }) {
   return [
     'Conductor Dry-run · 调度预览（未执行）',
     `  Target agent    : ${agent.name}`,
     `  Working dir     : ${cwd}`,
+    `  Time limit      : ${timeoutMinutes} 分钟`,
     `  Arguments       : ${JSON.stringify(argv)}`,
     `  Shell-equivalent: ${argv.map(shellQuote).join(' ')}`,
     `  Task length     : ${task.length} chars`,
@@ -633,15 +637,16 @@ export function apply(ctx) {
   const tool = {
     name: 'conductor_dispatch',
     description:
-      '派一件自包含的任务给外部 agent CLI（Codex、Claude Code、TraeCode、OpenCode、Gemini、Cursor、Kimi、Qwen、Copilot、WorkBuddy、Grok）在无头模式下执行，并把结果带回会话；支持 dryRun 先预览目标、工作目录和命令。CLI 未安装或未登录时会报错并附安装提示。适合：让另一家的编码代理做独立的研究、实现或分析。执行消耗对应 CLI 的登录额度。',
+      '派一件自包含的任务给外部 agent CLI（包括 Codex、Claude Code、Oh My Pi）在无头模式下执行，并把结果带回会话；支持 dryRun 先预览目标、工作目录和命令。CLI 未安装或未登录时会报错并附安装提示。适合：让另一家的编码代理做独立的研究、实现或分析。执行消耗对应 CLI 的登录额度。',
     parameters: {
       type: 'object',
       properties: {
         agent: {
           type: 'string',
-          description: '目标 CLI 的 id：codex / claude-code / trae / opencode / gemini / cursor / kimi / qwen / copilot / workbuddy / grok',
+          description: `目标 CLI 的 id：${AGENTS.map((e) => e.id).join(' / ')}`,
         },
         task: { type: 'string', description: '完整的自包含任务描述（对方看不到本会话上下文）。' },
+        timeoutMinutes: { type: 'integer', enum: DISPATCH_TIMEOUT_MINUTES, description: '单次派遣时限（分钟），默认 30，长任务可指定 60 或 120。' },
         dryRun: { type: 'boolean', description: 'true 时只返回调度预览，不启动外部 CLI。' },
       },
       required: ['agent', 'task'],
@@ -650,7 +655,7 @@ export function apply(ctx) {
       schema: { type: 'string' },
       render(_args, value) { return [{ type: 'text', text: value }] },
     },
-    timeoutMs: DISPATCH_TIMEOUT_MS + 30_000,
+    timeoutMs: Math.max(...DISPATCH_TIMEOUT_MINUTES) * 60_000 + 30_000,
     isConcurrencySafe: () => true,
     presentCall: (args) => ({
       card: 'generic',
@@ -661,6 +666,10 @@ export function apply(ctx) {
     async execute(args, exec) {
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
+      }
+      const { timeoutMinutes = 30 } = args
+      if (!DISPATCH_TIMEOUT_MINUTES.includes(timeoutMinutes)) {
+        throw new Error(`timeoutMinutes 可选：${DISPATCH_TIMEOUT_MINUTES.join(', ')}。`)
       }
       const agent = AGENTS.find((e) => e.id === args.agent)
       if (!agent) {
@@ -676,7 +685,7 @@ export function apply(ctx) {
             previewArgv = await resolveArgv0(subprocess, agent, argv)
           } catch { /* preview keeps the template argv; real dispatch reports the install hint */ }
         }
-        return renderPlan({ agent, task: args.task, cwd, argv: previewArgv })
+        return renderPlan({ agent, task: args.task, cwd, argv: previewArgv, timeoutMinutes })
       }
 
       // Track every real dispatch for the 大肥鱼指挥官 panel; dry-runs are not runs.
@@ -754,13 +763,13 @@ export function apply(ctx) {
         store.noteOutput(run.id, 'stderr', text)
       })
       try { child.stdin?.end() } catch { /* 忽略 */ }
-      // Tear down the whole process tree on cancel or on the 10-minute budget
+      // Tear down the whole process tree on cancel or when the time limit expires
       // so a hung agent CLI cannot outlive the tool call.
       const kill = () => { try { child.terminate?.() } catch { /* 忽略 */ } }
       store.attachCancel(run.id, kill)
       let timer
       const timedOut = new Promise((_, reject) => {
-        timer = setTimeout(() => { kill(); reject(new Error('TIMEOUT')) }, DISPATCH_TIMEOUT_MS)
+        timer = setTimeout(() => reject(new Error('TIMEOUT')), timeoutMinutes * 60_000)
       })
       let onAbort
       const aborted = new Promise((_, reject) => {
@@ -803,8 +812,15 @@ export function apply(ctx) {
           throw error
         }
         if (message === 'TIMEOUT') {
-          store.finish(run.id, 'timeout')
-          throw new Error(`${agent.name} 超时（10 分钟），进程已终止。`)
+          const summary = `${agent.name} 超时（${timeoutMinutes} 分钟），已请求终止进程。`
+          const stdout = clipOutput(out, tail, total)
+          const stderr = formatStderr(errHead, errTail, errTotal).trim()
+          store.finish(run.id, 'timeout', { error: summary })
+          throw new Error([
+            summary,
+            stdout && `超时前 stdout：\n${stdout}`,
+            stderr && `超时前 stderr：\n${stderr}`,
+          ].filter(Boolean).join('\n\n'))
         }
         if (/exitCode|退出码/.test(message)) {
           // `child.done` itself may reject with an exit-code diagnostic. The

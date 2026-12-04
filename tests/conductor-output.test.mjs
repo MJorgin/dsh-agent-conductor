@@ -134,6 +134,57 @@ function assertLongTranscriptPreserved(output, payload) {
 }
 
 for (const [label, loader] of LOADERS) {
+  test(`${label}: dispatch honors the default and both long-task deadlines, returning partial output on timeout`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    for (const [option, minutes] of [[{}, 30], [{ timeoutMinutes: 60 }, 60], [{ timeoutMinutes: 120 }, 120]]) {
+      const { state, tool } = loader()
+      const stdout = new EventEmitter()
+      const stderr = new EventEmitter()
+      let terminated = false
+      state.subprocess = {
+        spawn: () => ({
+          stdout, stderr, done: new Promise(() => {}),
+          terminate() { terminated = true },
+        }),
+      }
+      assert.ok(tool.timeoutMs > 120 * 60_000)
+      const run = tool.execute({ agent: 'codex', task: 't', ...option }, EXEC)
+      const rejection = assert.rejects(run, (error) => {
+        assert.match(error.message, new RegExp(`超时（${minutes} 分钟）`))
+        assert.match(error.message, /partial stdout/)
+        assert.match(error.message, /partial stderr/)
+        return true
+      })
+      await new Promise((resolve) => setImmediate(resolve))
+      stdout.emit('data', 'partial stdout')
+      stderr.emit('data', 'partial stderr')
+      t.mock.timers.tick(minutes * 60_000 - 1)
+      assert.equal(terminated, false)
+      t.mock.timers.tick(1)
+      await rejection
+      assert.equal(terminated, true)
+    }
+  })
+
+  test(`${label}: invalid timeout is rejected before dispatch`, async () => {
+    const { state, tool } = loader()
+    state.subprocess = fakeSubprocess([])
+    await assert.rejects(tool.execute({ agent: 'codex', task: 't', timeoutMinutes: 45 }, EXEC), /timeoutMinutes/)
+    assert.equal(state.subprocess.spec, undefined)
+  })
+
+  test(`${label}: Oh My Pi dry-run and dispatch use print mode with a single prompt argument`, async () => {
+    const { state, tool } = loader()
+    state.subprocess = fakeSubprocess(['answer'], { resolveExecutable: '/fake/bin/omp' })
+    const args = { agent: 'omp', task: 'Review this patch\nand report findings', timeoutMinutes: 60 }
+    const plan = await tool.execute({ ...args, dryRun: true }, EXEC)
+    assert.match(plan, /Oh My Pi/)
+    assert.match(plan, /60 分钟/)
+    assert.equal(state.subprocess.spec, undefined)
+    assert.equal(await tool.execute(args, EXEC), 'answer')
+    assert.deepEqual(state.subprocess.spec.argv, ['/fake/bin/omp', '-p', args.task])
+  })
+
   test(`${label}: cancellation during executable resolution does not start a process`, async () => {
     const { state, tool } = loader()
     const controller = new AbortController()
