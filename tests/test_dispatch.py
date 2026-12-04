@@ -214,6 +214,39 @@ class RunAgentTests(unittest.TestCase):
 
 
 class MainErrorDetailTests(unittest.TestCase):
+    def test_timeout_keeps_partial_stdout_and_stderr_and_honors_each_budget(self):
+        out_buf = dispatch._OutputBuffer(100, 50)
+        err_buf = dispatch._OutputBuffer(100, 50)
+        out_buf.feed("partial stdout\n")
+        err_buf.feed("partial stderr\n")
+        for options, minutes in (([], 30), (["--timeout-minutes", "60"], 60), (["--timeout-minutes", "120"], 120)):
+            with self.subTest(minutes=minutes):
+                argv = ["dispatch.py", *options, "omp", "check --timeout-minutes 60"]
+                with (
+                    mock.patch.object(sys, "argv", argv),
+                    mock.patch.object(dispatch, "load_conf", return_value=None),
+                    mock.patch.object(dispatch, "resolve_binary", return_value="/fake/bin/omp"),
+                    mock.patch.object(dispatch, "run_agent", return_value=(-1, out_buf, err_buf, True)) as run,
+                    self.assertRaises(SystemExit) as raised,
+                ):
+                    dispatch.main()
+                run.assert_called_once_with(["/fake/bin/omp", "-p", "check --timeout-minutes 60"], os.getcwd(), timeout=minutes * 60)
+                diagnostic = str(raised.exception.code)
+                self.assertIn(f"超时（{minutes} 分钟）", diagnostic)
+                self.assertIn("partial stdout", diagnostic)
+                self.assertIn("partial stderr", diagnostic)
+
+    def test_invalid_timeout_is_rejected_before_dispatch(self):
+        argv = ["dispatch.py", "--timeout-minutes", "45", "codex", "check"]
+        with (
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(dispatch, "run_agent") as run,
+            self.assertRaises(SystemExit) as raised,
+        ):
+            dispatch.main()
+        run.assert_not_called()
+        self.assertIn("30, 60, 120", str(raised.exception.code))
+
     def test_whitespace_only_stderr_falls_back_to_stdout(self):
         out_buf = dispatch._OutputBuffer(dispatch.MAX_OUTPUT_CHARS, dispatch.TAIL_CHARS)
         out_buf.feed("REAL STDOUT ERROR: quota exhausted\n")

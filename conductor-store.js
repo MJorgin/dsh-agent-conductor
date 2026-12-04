@@ -29,14 +29,15 @@ const MAX_EVENTS = MAX_HISTORY_LIMIT * 2
 
 const FINAL_STATUSES = new Set(['done', 'failed', 'cancelled', 'timeout', 'terminated'])
 
-// Only the fields required to identify and summarize a completed run are
-// stored on disk. Full command arguments and output may contain credentials.
+// Store summaries and bounded tails for timed-out runs so interrupted work
+// can be recovered. Command arguments and full transcripts stay in memory.
 function persistable(run) {
   return {
     id: run.id, agentId: run.agentId, agentName: run.agentName,
     taskPreview: run.taskPreview, taskLength: run.taskLength, cwd: run.cwd.slice(0, 4096),
     status: run.status, startedAt: run.startedAt, endedAt: run.endedAt,
     exitCode: run.exitCode, outputChars: run.outputChars, error: run.error,
+    ...(run.status === 'timeout' ? { stdoutTail: run.stdout, stderrTail: run.stderr } : {}),
   }
 }
 
@@ -53,7 +54,10 @@ function restoreRun(value) {
     status: value.status, startedAt: value.startedAt, endedAt: value.endedAt,
     exitCode: Number.isSafeInteger(value.exitCode) ? value.exitCode : null,
     outputChars: count(value.outputChars), error: preview(value.error, ERROR_PREVIEW_CHARS) || null,
-    argv: [], stdout: '', stderr: '', cancelRequested: false, cancel: null, lastOutputAt: null,
+    argv: [],
+    stdout: value.status === 'timeout' ? tailText(value.stdoutTail, ROLLING_OUTPUT_CHARS) : '',
+    stderr: value.status === 'timeout' ? tailText(value.stderrTail, ROLLING_OUTPUT_CHARS) : '',
+    cancelRequested: false, cancel: null, lastOutputAt: null,
   }
 }
 

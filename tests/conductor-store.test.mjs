@@ -185,3 +185,20 @@ test('restored data is validated, limited, and cannot resurrect running processe
   assert.deepEqual(snapshot.events.map((event) => event.runId), ['crew-008', 'crew-007'])
   assert.equal(store.begin({ task: 'new' }).id, 'crew-009')
 })
+
+test('timed-out runs retain bounded stdout and stderr tails after restart', () => {
+  const store = createRunStore()
+  const run = store.begin({ task: 'review', argv: ['codex', 'exec', 'review'] })
+  store.noteOutput(run.id, 'stdout', 'x'.repeat(5000) + 'partial result')
+  store.noteOutput(run.id, 'stderr', 'y'.repeat(5000) + 'last warning')
+  store.finish(run.id, 'timeout')
+
+  const history = store.exportHistory()
+  const restored = createRunStore({ history })
+  const detail = restored.detail(run.id).run
+  assert.equal(detail.status, 'timeout')
+  assert.equal(detail.outputChars, 5014)
+  assert.equal(detail.outputTail, 'x'.repeat(4000 - 14) + 'partial result')
+  assert.equal(detail.stderrTail, 'y'.repeat(4000 - 12) + 'last warning')
+  assert.deepEqual(detail.argv, [])
+})

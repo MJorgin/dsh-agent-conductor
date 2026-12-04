@@ -89,11 +89,13 @@ window.__ModuleLoader__.load({
         'dispatch.title': '派遣给 {name}',
         'dispatch.intro': '先写清任务。打开对话后核对工作区，可修改示例，再自行发送。',
         'dispatch.task': '任务内容',
+        'dispatch.timeout': '任务时限',
+        'dispatch.minutes': '{n} 分钟',
         'dispatch.example': '请阅读当前工作区的 README，概括项目用途、主要功能和本地运行方式。只做分析，不修改文件。',
         'dispatch.note': '派遣会使用目标 CLI 的账号额度；目标无法看到本对话的上下文，请写明所需背景。',
         'chat.unavailable': '当前 DSH 版本无法打开对话，请在会话中使用 conductor 技能。',
         'chat.connectPrompt': '请使用 conductor 技能，帮我检查 {name} CLI 是否安装并已登录，说明连接步骤；如果未安装，请先向我说明安装方式并等待我确认，不要直接安装。',
-        'chat.dispatchPrompt': '请使用 conductor_dispatch 工具将以下任务派给 {name}（{id}），并在完成后汇总结果。请先确认工作区与所需权限。\n\n任务：{task}',
+        'chat.dispatchPrompt': '请使用 conductor_dispatch 工具将以下任务派给 {name}（{id}），设置 timeoutMinutes: {timeoutMinutes}，并汇总结果。若超时，请汇报已有输出。请先确认工作区与所需权限。\n\n任务：{task}',
         'btn.cancel': '终止',
         'btn.cancelling': '返航中…',
         'btn.close': '关闭',
@@ -195,11 +197,13 @@ window.__ModuleLoader__.load({
         'dispatch.title': 'Dispatch to {name}',
         'dispatch.intro': 'Describe the task. Check the workspace and edit the example in chat before sending it.',
         'dispatch.task': 'Task',
+        'dispatch.timeout': 'Time limit',
+        'dispatch.minutes': '{n} minutes',
         'dispatch.example': 'Read the README in the current workspace and summarize the project, its main features and how to run it locally. Analyze only; do not edit files.',
         'dispatch.note': 'Dispatch uses the target CLI account quota. The target cannot see this conversation, so include the necessary context.',
         'chat.unavailable': 'This DSH version cannot open a draft chat. Use the conductor skill in a conversation.',
         'chat.connectPrompt': 'Use the conductor skill to check whether {name} CLI is installed and signed in, and explain how to connect it. If installation is needed, explain the steps and wait for my confirmation; do not install it automatically.',
-        'chat.dispatchPrompt': 'Use the conductor_dispatch tool to delegate the task below to {name} ({id}) and summarize the result. First check the workspace and required permissions.\n\nTask: {task}',
+        'chat.dispatchPrompt': 'Use conductor_dispatch with timeoutMinutes: {timeoutMinutes} to delegate the task below to {name} ({id}) and summarize the result. If it times out, report the partial output. First check the workspace and required permissions.\n\nTask: {task}',
         'btn.cancel': 'Terminate',
         'btn.cancelling': 'Returning…',
         'btn.close': 'Close',
@@ -275,6 +279,7 @@ window.__ModuleLoader__.load({
       { id: 'copilot', name: 'Copilot CLI', skin: '#ffd9b8', hair: '#2f4a7a', suit: '#0d1b33', accent: '#7fd0ff', gear: 'helmet' },
       { id: 'workbuddy', name: 'WorkBuddy', skin: '#ffe0b0', hair: '#62a983', suit: '#16372e', accent: '#a6e1b9', gear: 'bolt' },
       { id: 'grok', name: 'Grok CLI', skin: '#e8c7a6', hair: '#262626', suit: '#0c0c10', accent: '#9aa0a6', gear: 'scarf' },
+      { id: 'omp', name: 'Oh My Pi', skin: '#ffdbbd', hair: '#824c7e', suit: '#392741', accent: '#f2ad62', gear: 'headset', hasAtlasPortrait: false },
     ]
 
     let localeCtx = null
@@ -691,6 +696,8 @@ window.__ModuleLoader__.load({
 .dshc-task-label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 600; }
 .dshc-task-input { box-sizing: border-box; width: 100%; resize: vertical; min-height: 120px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.15)); border-radius: 10px; padding: 12px; font: inherit; font-size: 13px; line-height: 1.6; background: var(--dsw-alias-bg-base, #fff); color: inherit; }
 .dshc-task-input:focus-visible { outline: 2px solid #51bda9; outline-offset: 2px; }
+.dshc-timeout-field { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; }
+.dshc-timeout-field select { min-height: 32px; padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.15)); border-radius: 8px; background: var(--dsw-alias-bg-base, #fff); font: inherit; color: inherit; }
 .dshc-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .dshc-log { border-radius: 14px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-2, #fff)); }
 .dshc-empty { padding: 30px 20px; }
@@ -882,7 +889,7 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M29.5 45c1.5 1.7 3.5 1.7 5 0', fill: 'none', stroke: '#8c4a3c', strokeWidth: 1.4, strokeLinecap: 'round' }),
           h('circle', { cx: 52, cy: 52, r: 7.6, fill: '#ffffff' }),
           h('circle', { cx: 52, cy: 52, r: 5.2, fill: STATUS_COLORS[status] ?? STATUS_COLORS.idle })),
-        h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '', style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` }, onError: (event) => { event.currentTarget.style.display = 'none' } })
+        crew.hasAtlasPortrait === false ? null : h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '', style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` }, onError: (event) => { event.currentTarget.style.display = 'none' } })
       )
     }
 
@@ -1085,7 +1092,7 @@ window.__ModuleLoader__.load({
               ]))
     }
 
-    function ActionDialog({ action, info, task, checking, onTask, onClose, onRecheck, onOpenChat }) {
+    function ActionDialog({ action, info, task, checking, onTask, onTimeout, onClose, onRecheck, onOpenChat }) {
       if (action === null) return null
       const { kind, crew } = action
       const connect = kind === 'connect'
@@ -1106,6 +1113,9 @@ window.__ModuleLoader__.load({
           ] : [
             h('label', { className: 'dshc-task-label', htmlFor: 'dshc-dispatch-task' }, t('dispatch.task')),
             h('textarea', { id: 'dshc-dispatch-task', className: 'dshc-task-input', value: task, onChange: (event) => onTask(event.target.value), rows: 5 }),
+            h('label', { className: 'dshc-timeout-field' }, t('dispatch.timeout'),
+              h('select', { value: action.timeoutMinutes, onChange: (event) => onTimeout(Number(event.target.value)) },
+                [30, 60, 120].map((n) => h('option', { key: n, value: n }, t('dispatch.minutes', { n }))))),
             h('p', { className: 'dshc-dialog-note' }, t('dispatch.note')),
           ],
           h('div', { className: 'dshc-dialog-actions' },
@@ -2233,14 +2243,14 @@ window.__ModuleLoader__.load({
 
       const openAction = (kind, crew) => {
         setTaskDraft(kind === 'dispatch' ? t('dispatch.example') : '')
-        setAction({ kind, crew })
+        setAction({ kind, crew, timeoutMinutes: 30 })
       }
       const openActionChat = () => {
         if (!action) return
         if (typeof startSession !== 'function') { setNotice(t('chat.unavailable')); setAction(null); return }
         const prompt = action.kind === 'connect'
           ? t('chat.connectPrompt', { name: action.crew.name })
-          : t('chat.dispatchPrompt', { name: action.crew.name, id: action.crew.id, task: taskDraft.trim() })
+          : t('chat.dispatchPrompt', { name: action.crew.name, id: action.crew.id, timeoutMinutes: action.timeoutMinutes, task: taskDraft.trim() })
         startSession(prompt)
         setAction(null)
       }
@@ -2395,7 +2405,11 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'dshc-foot' },
             [t('footer.note'), state?.version ? `v${state.version}` : null].filter(Boolean).join(' · '))),
-        h(ActionDialog, { action, info: action ? availability?.[action.crew.id] : null, task: taskDraft, checking, onTask: setTaskDraft, onClose: () => setAction(null), onRecheck: checkAvailability, onOpenChat: openActionChat }),
+        h(ActionDialog, {
+          action, info: action ? availability?.[action.crew.id] : null, task: taskDraft, checking,
+          onTask: setTaskDraft, onTimeout: (timeoutMinutes) => setAction({ ...action, timeoutMinutes }),
+          onClose: () => setAction(null), onRecheck: checkAvailability, onOpenChat: openActionChat,
+        }),
         h(DetailDrawer, {
           open: detailId !== null,
           run: detail,

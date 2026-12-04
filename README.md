@@ -50,9 +50,11 @@ Use **旧群升级** (Upgrade legacy groups) to migrate an old group. Its origin
 
 Open **舰队状态** (Fleet status) to see which CLIs DSH can find and follow runs started through `conductor_dispatch`. **连接** (Connect) and **派遣** (Dispatch) open editable DSH drafts. Review the workspace and task before sending.
 
-The bundle supports Codex, Claude Code, TraeCode, OpenCode, Gemini CLI, Cursor CLI, Kimi CLI, Qwen Code, Copilot CLI, WorkBuddy, and Grok CLI. Install and sign in to the tools you plan to use. Detecting an executable only confirms that DSH can find it. Runs use the target CLI account's quota.
+The bundle supports Codex, Claude Code, TraeCode, OpenCode, Gemini CLI, Cursor CLI, Kimi CLI, Qwen Code, Copilot CLI, WorkBuddy, Grok CLI, and Oh My Pi (`omp`). Install and sign in to the tools you plan to use. Detecting an executable only confirms that DSH can find it. Runs use the target CLI account's quota. [Oh My Pi installation](https://github.com/can1357/oh-my-pi#install)
 
-The fleet log shows recent runs and lets you inspect results or stop a running task. Completed-run summaries and the retention setting are saved locally. The standalone Skill below writes results to its calling session.
+Each dispatch defaults to **30 minutes**. For a long task, choose **60** or **120 minutes** in the Dispatch dialog, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` directly to `conductor_dispatch`. If the task times out, the tool returns the error along with bounded excerpts of stdout and stderr already received.
+
+The fleet log shows recent runs and lets you inspect results or stop a running task. Completed-run summaries, the last 4,000 characters per stream for timed-out runs, and the retention setting are saved locally. The standalone Skill below writes results to its calling session.
 
 ### Use the standalone Skill
 
@@ -68,6 +70,7 @@ In a DSH conversation, try “Ask Codex to review this README.” From the termi
 ```sh
 python3 skills/conductor/scripts/dispatch.py doctor
 python3 skills/conductor/scripts/dispatch.py --dry-run codex "Review this README for clarity."
+python3 skills/conductor/scripts/dispatch.py --timeout-minutes 60 omp "Review this README for clarity."
 ```
 
 The target CLI receives the task and a working directory. Include the relevant context, files, and acceptance criteria in the prompt.
