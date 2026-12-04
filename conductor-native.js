@@ -188,7 +188,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'direct') return openDirect(data.id)
     if (action === 'navigation') {
       return {
-        rooms: state.rooms.map(room => ({ id: room.id, title: room.title, leadId: room.leadId, members: roster(room).map(
+        rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
+          id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
+          members: roster(room).map(
           ({ id, name, mention, avatar, avatarUrl, modelName, role, logo }) => ({ id, name, mention, avatar, avatarUrl, modelName, role, logo })) })),
         directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],

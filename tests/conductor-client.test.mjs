@@ -129,6 +129,57 @@ test('apply registers the panel row above 更多 and its main page', () => {
   assert.equal(zh['chips.timeout'], '失联 {n}')
 })
 
+test('desktop mode reserves the 274 px Commander column beside the host sidebar', () => {
+  const registrations = []
+  const styles = new Map()
+  const attributes = new Set()
+  let fit
+  let dispose
+  const main = {
+    getBoundingClientRect: () => ({ left: 280, right: 1380, width: 1100 }),
+    style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) },
+    setAttribute: key => attributes.add(key),
+    removeAttribute: key => attributes.delete(key),
+  }
+  const frame = { querySelector: selector => selector === ':scope > [data-rightbar-col]' && { previousElementSibling: main } }
+  const overlay = { parentElement: frame, getBoundingClientRect: () => ({ left: 0, right: 1440 }) }
+  const seat = { style: {}, closest: selector => selector === '[data-shell-overlay]' && overlay }
+  const React = {
+    ...fakeReact(),
+    useRef: () => ({ current: seat }),
+    useSyncExternalStore: (subscribe, snapshot) => snapshot(),
+    useLayoutEffect: setup => { fit = setup },
+  }
+  const { ctx } = makeCtx()
+  ctx.get = key => key === 'layout' ? { panelInfo: { getSnapshot: () => ({ activePanelId: 'conductor' }) } } : undefined
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.slots.register = (spec, component) => { registrations.push({ spec, component }) }
+  makeExports(React).apply(ctx)
+  assert.deepEqual(registrations.filter(item => item.spec.name === 'sidebar.panellist').map(item => item.spec.id), ['conductor'])
+  const { component } = registrations.find(item => item.spec.id === 'conductor-dock')
+  const node = component({ host: ctx })
+  assert.equal(node.props.className, 'dshc-dock-seat')
+  assert.equal(node.props.popover, undefined)
+  const previousObserver = globalThis.ResizeObserver
+  const previousStyle = globalThis.getComputedStyle
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} }
+  globalThis.getComputedStyle = () => ({ direction: 'ltr' })
+  try {
+    dispose = fit()
+    assert.equal(styles.get('--dshc-conductor-width'), '274px')
+    assert.equal(seat.style.insetInlineStart, '280px')
+    assert.equal(seat.style.width, '274px')
+    assert.ok(attributes.has('data-dshc-main-with-dock'))
+    dispose()
+    assert.equal(attributes.size, 0)
+    assert.equal(styles.size, 0)
+  } finally {
+    globalThis.ResizeObserver = previousObserver
+    globalThis.getComputedStyle = previousStyle
+  }
+})
+
 test('the initial page render produces the war-room header and fleet', () => {
   // Minimal hook-aware renderer: enough to execute the component tree once and
   // catch render-time crashes (undefined helpers, bad hooks order, etc.).

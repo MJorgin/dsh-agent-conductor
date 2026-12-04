@@ -39,12 +39,12 @@ A small fleet for big tasks.
 
 ![Big Fat Fish Commander panel showing the captain and agent fleet in DeepSeek Harness](docs/images/commander-panel.png)
 
-Choose **舰队状态** from the Commander switcher to check CLI availability and track dispatches. Select **Connect** for an installation or sign-in guidance draft, or **Dispatch** to start with an editable task example. The draft is never sent automatically.
+Choose **舰队状态** from the Commander column to check CLI availability and track dispatches. Select **Connect** for an installation or sign-in guidance draft, or **Dispatch** to start with an editable task example. The draft is never sent automatically.
 
 ### Native DSH group chat
 
-1. Open **指挥官 · 群聊与 Bot** in the DSH sidebar. Search for a group or Bot without leaving the current conversation. Use **管理 Bot** to create or edit a Bot, choose a model connection, and set an avatar. The display name uses **nickname-model**, for example **小审-DeepSeek V4 Pro**.
-2. Select **创建群聊**, pick members, then confirm the supervisor and optional workspace. Groups have their own rows in the DSH sidebar.
+1. Open **指挥官 · 群聊与 Bot** in the DSH sidebar. Search for a group or Bot in the dedicated middle column, beside the DSH sidebar and native conversation. Use **管理 Bot** to create or edit a Bot, choose a model connection, and set an avatar. The display name uses **nickname-model**, for example **小审-DeepSeek V4 Pro**.
+2. Select **创建群聊**, pick members, then confirm the supervisor and optional workspace. Choose groups from the Commander column.
 3. Send text, images, and references using the DSH composer. Type `@` to pick specific group members or everyone. The supervisor receives unaddressed messages and can assign work in parallel, read the results, and summarize them.
 4. Open the avatar stack for group settings, members, assignments, delivery results, and archived groups. Click a message avatar to mention the sender or open a direct chat. A Bot can join multiple groups; each group and direct chat has its own history. Groups linked to a workspace read its explicitly saved rules.
 
@@ -212,7 +212,7 @@ python3 skills/conductor/scripts/dispatch.py doctor
 
 ## 🐟 The 大肥鱼指挥官 panel (0.4.1+)
 
-The bundle now ships a browser half too: a **指挥官 · 群聊与 Bot** row above **更多** and a fleet status page. The fleet page offers:
+The bundle now ships a browser half too: a **指挥官 · 群聊与 Bot** row above **更多** that opens the Commander column. The fleet page offers:
 
 - **Fleet** — a blue-haired whale captain and 11 AI-generated portraits inspired by the supplied character references. Cards show CLI availability and the latest dispatch; active cards animate subtly, respecting reduced-motion preferences;
 - **Connect and dispatch** — the panel checks whether each CLI executable can be resolved. Choose **Connect** for a guided sign-in/install draft, or **Dispatch** for an editable task example. Opening a draft never sends it or runs a CLI; review the selected workspace before sending;
