@@ -1456,6 +1456,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const inFlight = React.useRef(false)
+      const reload = React.useRef(null)
       React.useEffect(() => {
         if (!enabled) return
         let live = true
@@ -1469,11 +1470,17 @@ window.__ModuleLoader__.load({
             if (live && request === revision && !sessionId) setNotice(error.message)
           }
         }
+        reload.current = load
         load()
         if (includeCatalog) api('/catalog').then(result => { if (live) setModelData(result) }).catch(e => { if (live) setNotice(e.message) })
         roomChanges.add(load)
         const timer = sessionId && setInterval(() => { if (document.visibilityState !== 'hidden') load() }, POLL_MS)
-        return () => { live = false; if (timer) clearInterval(timer); roomChanges.delete(load) }
+        return () => {
+          live = false
+          reload.current = null
+          if (timer) clearInterval(timer)
+          roomChanges.delete(load)
+        }
       }, [sessionId, includeCatalog, enabled])
       const run = async (action, payload) => {
         if (inFlight.current) return null
@@ -1486,7 +1493,7 @@ window.__ModuleLoader__.load({
           return result
         } catch (e) { setNotice(e.message); return null } finally { inFlight.current = false; setBusy(false) }
       }
-      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run }
+      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run, reload }
     }
 
     function GroupDirectory({ host, view }) {
@@ -1845,7 +1852,7 @@ window.__ModuleLoader__.load({
     }
 
     function ConductorDock({ host, sessionId, activation }) {
-      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
+      const { data, catalog, current, notice, busy, run, reload } = useNativeData(undefined, true)
       const { hiddenWorkspaceIds, rooms: liveRooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const [query, setQuery] = React.useState('')
       const [cursor, setCursor] = React.useState(-1)
@@ -1868,8 +1875,9 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (creating || !field.current || !activation || activation === focusedActivation) return
         focusedActivation = activation
+        reload.current?.()
         field.current.focus({ preventScroll: true })
-      }, [activation, creating])
+      }, [activation, creating, reload])
 
       const beginCreate = () => { setError(''); setCreating(true) }
       const activate = async row => {
