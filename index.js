@@ -22,6 +22,7 @@ import { createRunStore, normalizeHistoryLimit } from './conductor-store.js'
 import { createGroupStore } from './conductor-groups.js'
 import { createLeadDelivery } from './conductor-lead.js'
 import { createBotFactory, getBotCatalog } from './conductor-bots.js'
+import { MODEL_PORTRAITS } from './conductor-portraits.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
 import { createNativeGroups } from './conductor-native.js'
 import { createGroupBridge } from './conductor-bridge.js'
@@ -66,6 +67,7 @@ const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
   '/assets/captain.webp': 'captain.webp',
+  ...Object.fromEntries(MODEL_PORTRAITS.map(id => ['/assets/models/' + id + '.webp', 'models/' + id + '.webp'])),
 })
 
 function readPackageVersion() {

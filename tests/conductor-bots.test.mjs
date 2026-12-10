@@ -31,6 +31,22 @@ test('reads the desktop picker catalog from each provider', async () => {
   assert.deepEqual(catalog.models.map(m => [m.provider, m.id, m.name]), [['a', 'base', '默认'], ['b', 'other', '可选']])
 })
 
+test('catalog portraits follow the actual model across aggregators and aliases', async () => {
+  const catalog = await getBotCatalog({ modelCatalog: async () => ({
+    groups: [
+      { id: 'opencode-go', models: [
+        { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' },
+        { id: 'google/gemma-3', name: 'Gemma 3' },
+        { id: 'preview-735', name: 'Step 5 Preview Free' },
+        { id: 'claude-sonnet-4-6', name: 'Claude Sonnet' },
+      ] },
+      { id: 'google', models: [{ id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash' }] },
+      { id: 'openrouter', models: [{ id: 'openai/gpt-5.4', name: 'GPT-5.4' }] },
+    ],
+  }) })
+  assert.deepEqual(catalog.models.map(model => model.portrait), ['deepseek', null, 'stepfun', 'claude', 'gemini', 'gpt'])
+})
+
 test('creates separate ordinary DSH sessions and selects only the Bot model', async () => {
   const { bots, current, selections, created } = desktop()
   const first = await bots.createBot({ cwd: '/tmp/project', preset: 'ignored' })

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
+import { modelPortrait } from './conductor-portraits.js'
 import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
 
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
@@ -81,6 +82,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const connection = bot.kind === 'cli' ? connectionOf(bot.connectionId) : undefined
     return { ...bot, ...(connection ? { agentId: connection.agentId } : {}),
       logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }),
+      portrait: bot.kind === 'cli' ? null : modelPortrait(bot.model, bot.modelName),
       avatarUrl: image ? '/conductor/bot-avatar?id=' + encodeURIComponent(bot.id) + '&v=' + bot.imageVersion : undefined }
   }
   function avatar(id) {
@@ -107,7 +109,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const work = room.rounds.flatMap(round => round.targets.flatMap(target => target.tasks || [])).slice(-24)
     const failedRound = room.rounds.findLast(round => round.targets.some(target =>
       target.error && room.members.some(member => member.id === target.id)))
-    return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error }) => ({ id, memberId, name, goal, status, reply, error })),
+    return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error, startedAt, endedAt }) =>
+      ({ id, memberId, name, goal, status, reply, error, startedAt, endedAt })),
       suggestions: room.suggestions || [], activity: room.activity || [],
       failed: Boolean(failedRound),
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
@@ -226,13 +229,15 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
           id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
           members: roster(room).map(
-          ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, kind, agentId }) => ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, kind, agentId })) })),
+          ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) =>
+            ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId })) })),
         directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
         hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
       }
     }
-    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName, kind, agentId }) => ({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName, kind, agentId })) : [] }
+    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, portrait, modelName, kind, agentId }) =>
+      ({ id, name, mention, role, provider, avatar, avatarUrl, logo, portrait, modelName, kind, agentId })) : [] }
     if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
     if (action === 'list') return { bots: state.bots.map(visibleBot), connections, cliAgents: cli?.agents || [],
@@ -595,6 +600,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (running.has(task.id)) return running.get(task.id)
       const work = (async () => {
         task.status = 'running'
+        task.startedAt = Date.now()
+        delete task.endedAt
         save()
         publish('[conductor-bot:' + task.memberId + ']: #\n\n**分工 · ' + task.name + '**\n\n' + task.goal)
         try {
@@ -606,6 +613,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           task.error = clean(error.summary || error.message, 300) || '执行中断'
           if (error.partialOutput) task.reply = error.partialOutput.slice(0, 12000)
         }
+        task.endedAt = Math.max(task.startedAt, Date.now())
         save()
         publish('[conductor-bot:' + task.memberId + ']: #\n\n**' + task.name + '**\n\n' +
           (task.status === 'done' ? task.reply : ['未完成：' + task.error, task.reply].filter(Boolean).join('\n\n')))

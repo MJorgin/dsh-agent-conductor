@@ -44,6 +44,8 @@ The Commander column stays in place while group details open on the right. The *
 
 Groups linked to the same workspace can share its saved project rules. Each group and direct chat has its own history. A Bot's general preferences can be edited in its profile. When a Bot suggests a new preference from a group conversation, you decide whether to save it for reuse.
 
+Default Bot portraits follow the model family. Uploaded and selected avatars take precedence. See the [portrait sources and usage terms](assets/models/NOTICE.md).
+
 Use **旧群升级** (Upgrade legacy groups) to migrate an old group. Its original messages and task cards are available under **群详情 → 旧群记录** (Group details → Archived records).
 
 ## Dispatch to external CLIs

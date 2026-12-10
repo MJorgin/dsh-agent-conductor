@@ -360,6 +360,8 @@ window.__ModuleLoader__.load({
 .dshc-bot-face {display:inline-grid;place-items:center;overflow:hidden;flex:none;border-radius:50%;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
 .dshc-bot-face img {object-fit:contain}
 .dshc-bot-face .dshc-avatar-photo {object-fit:cover}
+.dshc-bot-face .dshc-model-portrait {width:100%;height:100%;object-fit:cover;object-position:center 26%}
+.dshc-bot-face .dshc-model-portrait[data-portrait="stepfun"] {object-position:center top;transform:scale(2.45);transform-origin:center top}
 .dshc-bot-picks .dshc-bot-search {flex-basis:100%;color:inherit;font:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:6px 8px}
 .dshc-face-stack {display:inline-flex;align-items:center;padding:2px;flex:none}
 .dshc-face-stack .dshc-bot-face {outline:2px solid var(--dsw-alias-bg-base,#fff)}
@@ -414,9 +416,42 @@ window.__ModuleLoader__.load({
 .dshc-model-results button[aria-pressed=true] {background:color-mix(in srgb,#739cfa 19%,transparent)}
 .dshc-inline-create {justify-self:start}
 .dshc-room-header-button:hover {background:var(--dsw-alias-bg-layer-2,#f2f5f8)}
+.dshc-room-header-actions {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dshc-duty-trigger {padding-inline:8px}
+.dshc-duty-trigger[data-active=true] {
+  border-color:color-mix(in srgb,#307e9b 36%,transparent);
+  background:color-mix(in srgb,#2887a7 11%,var(--dsw-alias-bg-base,#fff))
+}
+.dshc-duty-trigger b {font-size:11px;font-variant-numeric:tabular-nums}
 .dshc-room-details {box-sizing:border-box;display:grid;align-content:start;gap:12px;padding:14px 12px;overflow:auto;width:100%;height:100%;min-width:0}
 .dshc-room-details-head {display:grid;justify-items:center;gap:4px;text-align:center;padding-bottom:4px}
 .dshc-room-details .dshc-directory-row {gap:8px;padding:8px}
+.dshc-duty {display:grid;gap:16px}
+.dshc-duty-board {border:1px solid var(--group-line);border-radius:12px;background:var(--group-sheet);overflow:hidden}
+.dshc-duty-title {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
+  padding:10px 12px;background:color-mix(in srgb,#2887a7 9%,var(--group-sheet))
+}
+.dshc-duty h3 {margin:0;font-size:14px;font-weight:650}
+.dshc-duty-board ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));list-style:none;margin:0;padding:0}
+.dshc-duty-board li {display:grid;align-content:start;gap:6px;min-width:0;padding:10px 9px;border-block-start:1px solid var(--group-line)}
+.dshc-duty-board li + li {border-inline-start:1px solid var(--group-line)}
+.dshc-duty-person {display:flex;align-items:center;gap:6px;min-width:0}
+.dshc-duty-person strong {font-size:12px;overflow-wrap:anywhere}
+.dshc-duty-person .dshc-row-copy small {white-space:normal;overflow-wrap:anywhere}
+.dshc-duty-status {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-variant-numeric:tabular-nums}
+.dshc-duty-state {padding:2px 6px;border-radius:5px;background:var(--group-well)}
+.dshc-duty-state[data-state=running] {background:color-mix(in srgb,#2887a7 14%,var(--group-sheet));color:var(--group-ink)}
+.dshc-duty-state[data-state=done] {background:color-mix(in srgb,#278869 12%,var(--group-sheet));color:var(--group-ink)}
+.dshc-duty-state[data-state=failed] {background:color-mix(in srgb,#d46b49 13%,var(--group-sheet));color:var(--group-ink)}
+.dshc-duty-receipts {display:grid;gap:8px;min-width:0}
+.dshc-duty-receipts > p {margin:2px 0;color:var(--group-muted)}
+.dshc-duty-receipt {min-width:0;padding:10px 11px;border:1px solid var(--group-line);border-radius:10px;background:var(--group-sheet)}
+.dshc-duty-receipt > header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px}
+.dshc-duty-receipt > p {margin:7px 0 0;overflow-wrap:anywhere}
+.dshc-duty-receipt details {margin-block-start:6px}
+.dshc-duty-receipt summary {cursor:pointer;color:var(--group-muted)}
+.dshc-duty-receipt details .dshc-text-btn {margin-block-start:6px}
 .dshc-archive-list {margin-top:10px;overflow-wrap:anywhere}
 .dshc-archive-list article {padding:8px 0;border-bottom:1px solid var(--group-line)}
 
@@ -1281,6 +1316,8 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dshc-bot-face', style: { width: size, height: size }, 'aria-hidden': true },
         bot.avatarUrl ? h('img', { className: 'dshc-avatar-photo', src: bot.avatarUrl, width: size, height: size, alt: '' })
           : custom || cliAvatar ? h(CrewAvatar, { crew: custom || cliAvatar, size })
+          : bot.portrait ? h('img', { className: 'dshc-model-portrait', 'data-portrait': bot.portrait,
+            src: '/conductor/assets/models/' + bot.portrait + '.webp', width: size, height: size, alt: '' })
           : bot.logo ? h('img', { src: '/conductor/logo/' + bot.logo, width: Math.round(size * .68), height: Math.round(size * .68), alt: '' })
           : (bot.modelName || bot.model || 'B').slice(0, 1).toUpperCase())
     }
@@ -1380,7 +1417,7 @@ window.__ModuleLoader__.load({
       } },
         h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': '模型与连接', 'aria-expanded': open,
           onClick: () => setOpen(!open) },
-          model && h(BotAvatar, { bot: { logo: model.logo, modelName: model.name }, size: 26 }),
+          model && h(BotAvatar, { bot: { logo: model.logo, portrait: model.portrait, modelName: model.name }, size: 26 }),
           h('span', { className: 'dshc-row-copy' },
             h('strong', null, model?.name || (selection ? '当前连接不可用' : '选择模型')),
             model && h('small', null, model.providerName || model.provider)),
@@ -1397,7 +1434,7 @@ window.__ModuleLoader__.load({
               h('h3', null, items[0].providerName || provider),
               ...items.map(item => h('button', { type: 'button', key: item.id, className: 'dshc-directory-row',
                 'aria-pressed': JSON.stringify([item.provider, item.id]) === selection, onClick: () => select(item) },
-                h(BotAvatar, { bot: { logo: item.logo, modelName: item.name }, size: 24 }),
+                h(BotAvatar, { bot: { logo: item.logo, portrait: item.portrait, modelName: item.name }, size: 24 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, item.name), item.name !== item.id && h('small', null, item.id)))))),
             matches.length === 0 && h('p', null, catalog.length ? '没有匹配的模型' : '请先在 DSH 设置中配置模型连接'),
             matches.length > 60 && h('p', null, '输入型号或连接名称可缩小范围'))))
@@ -1457,6 +1494,7 @@ window.__ModuleLoader__.load({
       const saved = bots.find(b => b.id === appearance.avatarFrom)
       const profile = { ...bot, kind, agentId: connection?.agentId, avatar: appearance.avatar, nickname, name: '',
         modelName: model?.name || cliAgent?.name || bot?.modelName, logo: model ? model.logo : bot?.logo,
+        portrait: model ? model.portrait : bot?.portrait,
         avatarUrl: saved?.avatarUrl || (appearance.image === undefined ? bot?.avatarUrl : appearance.image) }
       const save = async event => {
         event.preventDefault()
@@ -1818,14 +1856,7 @@ window.__ModuleLoader__.load({
             room.activity?.length > 0 && h('section', { className: 'dshc-archive-list', 'aria-label': '群记录' },
               h('h3', null, '群记录'), ...room.activity.slice().reverse().map(item => h('article', { key: item.id },
                 h('span', null, item.text), h('small', null, formatClock(item.at)))))),
-          panel === 'work' && h('div', { className: 'dshc-archive-list' },
-            room.work?.length ? room.work.slice().reverse().map(task => h('article', { key: task.id },
-              h('strong', null, task.name),
-              h('small', null, workLabels[task.status] || ''),
-              h('p', null, task.goal),
-              task.reply && h('details', null, h('summary', null, '查看结果'), h(MarkdownResult, { text: task.reply })),
-              task.error && h('p', { className: 'dshc-group-error' }, task.error)))
-              : h('p', null, '主管派出的任务会显示在这里。')),
+          panel === 'work' && h(RoomWork, { room, host }),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
               e.preventDefault(); update('title', { title: new FormData(e.currentTarget).get('title') })
@@ -1904,6 +1935,65 @@ window.__ModuleLoader__.load({
       return h(MarkdownText, { text, labels: groupMarkdownLabels, variant: 'compact' })
     }
 
+    const activeWork = task => task.status === 'queued' || task.status === 'running'
+
+    function RoomWork({ room, host }) {
+      const [error, setError] = React.useState('')
+      const [now, setNow] = React.useState(Date.now)
+      const tasks = [...(room.work || [])].reverse()
+      const active = tasks.filter(activeWork)
+      const running = active.some(task => task.status === 'running')
+      React.useEffect(() => {
+        if (!running) return
+        setNow(Date.now())
+        const ticker = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(ticker)
+      }, [running])
+      const followUp = async task => {
+        const excerpt = value => String(value).slice(0, 1400).replaceAll('@', '＠')
+        const quoted = excerpt(task.reply).split('\n').map(line => '> ' + line).join('\n')
+        const prompt = '请根据本群的这条分工回执继续分析，并给出下一步建议。\n\n分工：'
+          + excerpt(task.goal) + '\n\n回执摘录：\n' + quoted
+        try {
+          appendRoomDraft(host, room.id, prompt)
+          await openNativeRoom(host, room.id)
+        } catch (failure) { setError(failure.message) }
+      }
+      const status = (task, working = false) => {
+        const state = task?.status || (working ? 'running' : 'idle')
+        const caption = task ? workLabels[state] : working ? '正在回复' : '待分工'
+        const end = task && (state === 'running' ? Math.max(now, task.startedAt) : task.endedAt)
+        const elapsed = end - task?.startedAt
+        return h('span', { className: 'dshc-duty-status' },
+          h('small', { className: 'dshc-duty-state', 'data-state': state }, caption),
+          Number.isFinite(elapsed) && h('small', null, formatDuration(elapsed)))
+      }
+      return h('div', { className: 'dshc-duty' },
+        h('section', { className: 'dshc-duty-board', 'aria-label': '值班板' },
+          h('header', { className: 'dshc-duty-title' }, h('h3', null, '值班板'),
+            h('small', null, active.length ? active.length + ' 项进行中' : '暂无进行中的分工')),
+          h('ul', null, ...room.members.map(bot => {
+            const task = active.find(item => item.memberId === bot.id)
+              || (!bot.working ? tasks.find(item => item.memberId === bot.id) : null)
+            return h('li', { key: bot.id },
+              h('div', { className: 'dshc-duty-person' }, h(BotAvatar, { bot, size: 26 }),
+                h('span', { className: 'dshc-row-copy' }, h('strong', null, bot.nickname || botLabel(bot)),
+                  h('small', null, [bot.id === room.leadId && '主管', bot.role].filter(Boolean).join(' · ') || bot.modelName))),
+              status(task, bot.working))
+          }))),
+        h('section', { className: 'dshc-duty-receipts', 'aria-label': '分工回执' },
+          h('h3', null, '分工回执'),
+          !tasks.length && h('p', null, '主管派工后，可以在这里查看每位成员的任务和结果。'),
+          ...tasks.map(task => h('article', { className: 'dshc-duty-receipt', key: task.id },
+            h('header', null, h('strong', null, task.name), status(task)),
+            h('p', null, task.goal),
+            task.error && h('p', { className: 'dshc-group-error' }, task.error),
+            task.reply && h('details', null, h('summary', null, '查看结果'),
+              h(MarkdownResult, { text: task.reply }),
+              h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, '带回群里追问')))),
+          error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
+    }
+
     let roomDetailRequest
 
     function openRoomDetails(host, sessionId, panel = 'members') {
@@ -1938,11 +2028,16 @@ window.__ModuleLoader__.load({
       if (!room || room.id !== sessionId) return null
       const running = room.members.filter(bot => bot.working).length
       const label = running ? running + ' 位 Bot 正在回复' : room.members.length + ' 位成员'
-      return h('button', { type: 'button', className: 'dshc-room-header-button', 'aria-label': '群详情，' + label,
-        onClick: () => openRoomDetails(host, sessionId) },
-        h(AvatarStack, { members: room.members, leadId: room.leadId, size: 21 }),
-        showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
-        label)
+      const activeCount = (room.work || []).filter(activeWork).length
+      return h('div', { className: 'dshc-room-header-actions' },
+        h('button', { type: 'button', className: 'dshc-room-header-button', 'aria-label': '群详情，' + label,
+          onClick: () => openRoomDetails(host, sessionId) },
+          h(AvatarStack, { members: room.members, leadId: room.leadId, size: 21 }),
+          showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
+          label),
+        h('button', { type: 'button', className: 'dshc-room-header-button dshc-duty-trigger', 'data-active': activeCount > 0,
+          'aria-label': activeCount ? '值班板，' + activeCount + ' 项分工进行中' : '值班板',
+          onClick: () => openRoomDetails(host, sessionId, 'work') }, '值班板', activeCount > 0 && h('b', null, activeCount + ' 项进行中')))
     }
 
     function GroupHero({ host, sessionId }) {
@@ -1958,14 +2053,9 @@ window.__ModuleLoader__.load({
         ['⇄', 'guide.delegate', hasTeam ? 'guide.delegateHelp' : 'guide.delegateSingle'],
       ]
       const useExample = () => {
-        const binding = host.get?.('sessions')?.binding?.(sessionId)
-        const input = host.get?.('conversation')?.input
         try {
-          if (!binding || !input?.requestDraftInitialization) throw Error()
-          const outcome = input.requestDraftInitialization(binding, {
-            prompt: t(hasTeam ? 'guide.draft' : 'guide.singleDraft'), whenDraftExists: 'append',
-          })
-          setError(outcome === 'blocked' ? t('guide.draftError') : '')
+          appendRoomDraft(host, sessionId, t(hasTeam ? 'guide.draft' : 'guide.singleDraft'))
+          setError('')
         } catch { setError(t('guide.draftError')) }
       }
       return h('section', { className: 'dshc-group-guide', 'data-dshc-group-guide': true, 'aria-label': t('guide.title') },
@@ -2263,12 +2353,16 @@ window.__ModuleLoader__.load({
 
     const workLabels = { queued: '待开始', running: '执行中', done: '已交回', failed: '未完成', interrupted: '上次中断' }
 
-    function insertBotMention(host, sessionId, bot) {
+    function appendRoomDraft(host, sessionId, prompt) {
       const binding = host.get?.('sessions')?.binding?.(sessionId)
       const input = host.get?.('conversation')?.input
-      if (!binding || !input?.requestDraftInitialization) throw Error('请在发送栏输入 @ 选择这位 Bot')
-      const result = input.requestDraftInitialization(binding, { prompt: '@' + bot.mention + ' ', whenDraftExists: 'append' })
-      if (result === 'blocked') throw Error('发送栏暂时无法插入，请直接输入 @')
+      if (!binding || !input?.requestDraftInitialization) throw Error('当前无法打开群聊草稿。')
+      const result = input.requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' })
+      if (result === 'blocked') throw Error('发送栏暂时无法插入，请打开群聊后重试。')
+    }
+
+    function insertBotMention(host, sessionId, bot) {
+      appendRoomDraft(host, sessionId, '@' + bot.mention + ' ')
     }
 
     function ReplyAvatar({ bot, room, host, direct, lead }) {

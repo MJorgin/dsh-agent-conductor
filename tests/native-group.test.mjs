@@ -330,6 +330,7 @@ test('a supervisor sends two tasks in parallel and receives actual results befor
   assert.equal(chunks.filter(text => text.includes('**分工')).length, 2)
   const { room: details } = await native.command('view', { roomId: room.id })
   assert.deepEqual(details.work.map(task => task.status), ['done', 'done'])
+  assert.ok(details.work.every(task => Number.isFinite(task.startedAt) && task.endedAt >= task.startedAt))
   const navigation = await native.command('navigation')
   assert.equal(navigation.hiddenSessionIds.length, 4)
 

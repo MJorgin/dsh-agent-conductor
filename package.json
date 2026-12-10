@@ -19,6 +19,7 @@
     "conductor-groups.js",
     "conductor-lead.js",
     "conductor-bots.js",
+    "conductor-portraits.js",
     "conductor-bridge.js",
     "conductor-dynamic.js",
     "client.js",

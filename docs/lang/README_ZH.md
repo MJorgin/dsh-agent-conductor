@@ -44,6 +44,8 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 
 同一工作区内的群可以共享明确保存的项目规则，群聊与私聊分别保留自己的历史。Bot 的通用偏好可以手动编辑。Bot 从群聊提出新偏好时，由你确认是否同步。
 
+Bot 默认按模型家族显示头像，上传或手选的头像优先。[头像来源与使用条件](../../assets/models/NOTICE.md)
+
 已有旧群可以从「旧群升级」迁移。原消息和任务卡可以在「群详情」里的「旧群记录」查看。
 
 ## 外部 CLI 派遣
