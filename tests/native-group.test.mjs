@@ -399,7 +399,7 @@ test('a supervisor sends two tasks in parallel and receives actual results befor
   assert.match(secondReply.at(-1), /数字已核实.*failed/)
 })
 
-test('direct chats reuse a single isolated conversation and only include the Bot’s own preferences', async t => {
+test('direct chats reuse an isolated conversation and follow the Bot’s current model binding', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-direct-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const agents = new Map()
@@ -408,12 +408,13 @@ test('direct chats reuse a single isolated conversation and only include the Bot
   const controller = () => ({
     async create({ sessionId, cwd }) {
       const context = []
+      let selection
       agents.set(sessionId, {
         session: { header: { cwd: cwd || dir }, snapshotEvents: () => [] },
-        model: { select() {} },
+        model: { select(value) { selection = value } },
         inject(message) { context.push(message.content[0].text) },
         followup(message) {
-          deliveries.push({ sessionId, context: context.at(-1), text: message.content[0].text })
+          deliveries.push({ sessionId, selection, context: context.at(-1), text: message.content[0].text })
           native.event(sessionId, { type: 'user/message', data: message })
           native.event(sessionId, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '收到' }] } } })
           native.event(sessionId, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
@@ -425,7 +426,7 @@ test('direct chats reuse a single isolated conversation and only include the Bot
     async resolveAgent(id) { return { agent: agents.get(id) } },
   })
   const config = { file: join(dir, 'groups.json'), controller,
-    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Pro' }] }),
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Pro' }, { id: 'next', provider: 'test', name: 'New model' }] }),
     projectWorkspace: () => ({ path: dir }) }
   native = createNativeGroups(config)
   const { bot } = await native.command('bot', { model: 'm', provider: 'p', nickname: '小审', preference: '先写结论' })
@@ -446,11 +447,17 @@ test('direct chats reuse a single isolated conversation and only include the Bot
   assert.notEqual(sessionId, room.id)
   native = createNativeGroups(config)
   assert.equal((await native.command('direct', { id: bot.id })).sessionId, sessionId)
+  agents.get(sessionId).model.select({ provider: 'test', model: 'next' })
   await send(sessionId, 'dm', '@所有人 是这条私聊里的字样')
   assert.notEqual(deliveries[0].sessionId, deliveries[1].sessionId)
   assert.match(deliveries[0].context, /本项目保密稿件规则/)
   assert.match(deliveries[1].context, /先写结论/)
   assert.doesNotMatch(deliveries[1].context, /秘密稿件|保密稿件规则|conductor_delegate/)
+  assert.deepEqual(deliveries[1].selection, { provider: 'p', model: 'm' })
+  await native.command('bot', { id: bot.id, provider: 'test', model: 'next', nickname: '小审', preference: '先写结论' })
+  await send(sessionId, 'dm-after-edit', '用更新后的资料继续')
+  assert.equal(deliveries[2].sessionId, deliveries[1].sessionId)
+  assert.deepEqual(deliveries[2].selection, { provider: 'test', model: 'next' })
   assert.equal(native.canDelegate(deliveries[1].sessionId), false)
   assert.deepEqual(await native.command('roster', { roomId: sessionId }), { members: [] })
   assert.equal((await native.command('list')).rooms.length, 1)
