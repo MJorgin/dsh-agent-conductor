@@ -298,20 +298,19 @@ window.__ModuleLoader__.load({
       },
     }
 
-    /** Placeholder chibi crew. `gear` picks the head accessory drawn on the avatar. */
     const CREW = [
-      { id: 'codex', name: 'Codex', skin: '#ffd9b8', hair: '#2f6f4f', suit: '#0f2a1e', accent: '#9fe3b5', gear: 'goggles' },
-      { id: 'claude-code', name: 'Claude Code', skin: '#ffe0c2', hair: '#c96a3a', suit: '#2b1710', accent: '#ffb27a', gear: 'headset' },
-      { id: 'trae', name: 'TraeCode', skin: '#ffd9b8', hair: '#b23b34', suit: '#2a1212', accent: '#ff8f8a', gear: 'cap' },
-      { id: 'opencode', name: 'OpenCode', skin: '#f2c9a4', hair: '#1f2933', suit: '#0b1220', accent: '#7fb3ff', gear: 'visor' },
-      { id: 'gemini', name: 'Gemini CLI', skin: '#ffe3c8', hair: '#3d6bd8', suit: '#101a3a', accent: '#9fc2ff', gear: 'antenna' },
-      { id: 'cursor', name: 'Cursor CLI', skin: '#f6d2b3', hair: '#5b6472', suit: '#1a1d24', accent: '#c9d3e3', gear: 'star' },
-      { id: 'kimi', name: 'Kimi CLI', skin: '#ffd9c9', hair: '#d65f8f', suit: '#2b1120', accent: '#ffb3d1', gear: 'crown' },
-      { id: 'qwen', name: 'Qwen Code', skin: '#ffdcc0', hair: '#7a4bd0', suit: '#1b1130', accent: '#c9b3ff', gear: 'horns' },
-      { id: 'copilot', name: 'Copilot CLI', skin: '#ffd9b8', hair: '#2f4a7a', suit: '#0d1b33', accent: '#7fd0ff', gear: 'helmet' },
-      { id: 'workbuddy', name: 'WorkBuddy', skin: '#ffe0b0', hair: '#62a983', suit: '#16372e', accent: '#a6e1b9', gear: 'bolt' },
-      { id: 'grok', name: 'Grok CLI', skin: '#e8c7a6', hair: '#262626', suit: '#0c0c10', accent: '#9aa0a6', gear: 'scarf' },
-      { id: 'omp', name: 'Oh My Pi', skin: '#ffdbbd', hair: '#824c7e', suit: '#392741', accent: '#f2ad62', gear: 'headset', hasAtlasPortrait: false },
+      { id: 'codex', name: 'Codex', accent: '#9fe3b5' },
+      { id: 'claude-code', name: 'Claude Code', accent: '#ffb27a' },
+      { id: 'trae', name: 'TraeCode', accent: '#ff8f8a' },
+      { id: 'opencode', name: 'OpenCode', accent: '#7fb3ff' },
+      { id: 'gemini', name: 'Gemini CLI', accent: '#9fc2ff' },
+      { id: 'cursor', name: 'Cursor CLI', accent: '#c9d3e3' },
+      { id: 'kimi', name: 'Kimi CLI', accent: '#ffb3d1' },
+      { id: 'qwen', name: 'Qwen Code', accent: '#c9b3ff' },
+      { id: 'copilot', name: 'Copilot CLI', accent: '#7fd0ff' },
+      { id: 'workbuddy', name: 'WorkBuddy', accent: '#a6e1b9' },
+      { id: 'grok', name: 'Grok CLI', accent: '#9aa0a6' },
+      { id: 'omp', name: 'Oh My Pi', accent: '#f2ad62', hasAtlasPortrait: false },
     ]
 
     let localeCtx = null
@@ -817,7 +816,7 @@ window.__ModuleLoader__.load({
 .dshc-cardhead { gap: 12px; }
 .dshc-name { font-size: 14px; }
 .dshc-callsign { margin-top: 4px; font-size: 10px; letter-spacing: .04em; }
-.dshc-avatar { position: relative; border-radius: 50%; overflow: hidden; background: var(--dsw-alias-bg-layer-2, #d5edf7); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
+.dshc-avatar { position: relative; align-items:center; justify-content:center; color:var(--dsw-alias-label-secondary,#536077); font-weight:650; border-radius: 50%; overflow: hidden; background: var(--dsw-alias-bg-layer-2, #d5edf7); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
 .dshc-avatar-atlas { position: absolute; width: 400%; height: 300%; max-width: none; object-fit: fill; }
 .dshc-task { min-height: 0; line-height: 1.55; }
 .dshc-card[data-status="idle"] .dshc-meta { display: none; }
@@ -930,118 +929,16 @@ window.__ModuleLoader__.load({
         h('circle', { cx: 80, cy: 17, r: 2.1, fill: '#d9f0ff', opacity: 0.4 })))
     }
 
-    function avatarEyes(offsetY, gear) {
-      if (gear === 'visor') {
-        return [
-          h('rect', { x: 22, y: 33, width: 20, height: 9, rx: 4, fill: '#7fd0ff', opacity: 0.55 }),
-          h('rect', { x: 22, y: 33, width: 20, height: 9, rx: 4, fill: 'none', stroke: '#153847', strokeWidth: 1.4 }),
-          h('path', { d: 'M25 37h6', stroke: '#fff', strokeWidth: 1.4, strokeLinecap: 'round', opacity: 0.8 }),
-        ]
-      }
-      const eye = (cx) => [
-        h('ellipse', { cx, cy: 36 + offsetY, rx: 3.6, ry: 4.4, fill: '#fff' }),
-        h('ellipse', { cx: cx + 0.6, cy: 36.3 + offsetY, rx: 2.4, ry: 3.1, fill: '#24313d' }),
-        h('circle', { cx: cx + 1.5, cy: 34.9 + offsetY, r: 0.9, fill: '#fff' }),
-      ]
-      return [...eye(26), ...eye(38)]
-    }
-
-    function avatarGear(gear) {
-      switch (gear) {
-        case 'goggles':
-          return [
-            h('rect', { x: 19.5, y: 31.5, width: 13, height: 9.5, rx: 4, fill: '#2bd4a0', opacity: 0.32 }),
-            h('rect', { x: 31.5, y: 31.5, width: 13, height: 9.5, rx: 4, fill: '#2bd4a0', opacity: 0.32 }),
-            h('rect', { x: 19.5, y: 31.5, width: 13, height: 9.5, rx: 4, fill: 'none', stroke: '#0f2a1e', strokeWidth: 1.6 }),
-            h('rect', { x: 31.5, y: 31.5, width: 13, height: 9.5, rx: 4, fill: 'none', stroke: '#0f2a1e', strokeWidth: 1.6 }),
-            h('path', { d: 'M32.5 36h-1', stroke: '#0f2a1e', strokeWidth: 1.6 }),
-          ]
-        case 'headset':
-          return [
-            h('path', { d: 'M20 34c0-9 5.5-14 12-14s12 5 12 14', fill: 'none', stroke: '#c96a3a', strokeWidth: 2.6, strokeLinecap: 'round' }),
-            h('circle', { cx: 19.5, cy: 38, r: 4, fill: '#c96a3a' }),
-            h('circle', { cx: 44.5, cy: 38, r: 4, fill: '#c96a3a' }),
-            h('path', { d: 'M44 45c3 1 4 3 4 6', fill: 'none', stroke: '#c96a3a', strokeWidth: 2, strokeLinecap: 'round' }),
-          ]
-        case 'cap':
-          return [
-            h('path', { d: 'M22 28c4-9 16-11 21-2 1 2 1 4 1 6H21c0-2 0-3 1-4Z', fill: '#b23b34' }),
-            h('path', { d: 'M20 22h20c2 0 3 2 3 4H19c-1-2 0-4 1-4Z', fill: '#ff8f8a' }),
-          ]
-        case 'visor':
-          return avatarEyes(2, 'visor')
-        case 'antenna':
-          return [
-            h('path', { d: 'M36 16c0-6 3-9 8-9', fill: 'none', stroke: '#3d6bd8', strokeWidth: 2.2, strokeLinecap: 'round' }),
-            h('circle', { cx: 44, cy: 7.5, r: 2.6, fill: '#9fc2ff' }),
-          ]
-        case 'star':
-          return [
-            h('path', { d: 'M47 12l1.8 4 4.2.4-3.2 3 .9 4.2-3.7-2.3-3.7 2.3.9-4.2-3.2-3 4.2-.4Z', fill: '#ffd76a', stroke: '#c9a227', strokeWidth: 0.8 }),
-          ]
-        case 'crown':
-          return [
-            h('path', { d: 'M28 22l3-8 5 5 4-8 4 8 5-5 3 8Z', fill: '#ffd76a', stroke: '#c9a227', strokeWidth: 1.2, strokeLinejoin: 'round' }),
-            h('circle', { cx: 32, cy: 15, r: 1.3, fill: '#fff' }),
-            h('circle', { cx: 40, cy: 12, r: 1.3, fill: '#fff' }),
-            h('circle', { cx: 48, cy: 15, r: 1.3, fill: '#fff' }),
-          ]
-        case 'horns':
-          return [
-            h('path', { d: 'M25 20c-2-6 0-10 2-12 2 3 3 7 3 11Z', fill: '#e7d6ff', stroke: '#7a4bd0', strokeWidth: 1.2 }),
-            h('path', { d: 'M39 20c2-6 0-10-2-12-2 3-3 7-3 11Z', fill: '#e7d6ff', stroke: '#7a4bd0', strokeWidth: 1.2 }),
-          ]
-        case 'helmet':
-          return [
-            h('path', { d: 'M19 36c0-10 6-17 13-17s13 7 13 17', fill: 'none', stroke: '#2f4a7a', strokeWidth: 3, strokeLinecap: 'round' }),
-            h('path', { d: 'M31 19c1 3 3 4 1 7', fill: 'none', stroke: '#7fd0ff', strokeWidth: 1.6, strokeLinecap: 'round' }),
-          ]
-        case 'bolt':
-          return [
-            h('path', { d: 'M42 11l-6 9h4l-2 7 7-9h-4Z', fill: '#ffd76a', stroke: '#c9a227', strokeWidth: 1 }),
-          ]
-        case 'scarf':
-          return [
-            h('path', { d: 'M20 45c6 4 14 4 20 0 1 4-1 7-3 9-5 3-11 3-15 0-2-2-3-5-2-9Z', fill: '#8b949e', opacity: 0.85 }),
-          ]
-        default:
-          return []
-      }
-    }
-
-    function CrewAvatar({ crew, size = 46, status = 'idle' }) {
-      const gear = avatarGear(crew.gear)
-      const showEyes = true
+    function CrewAvatar({ crew, size = 46 }) {
       // The OpenCode and Cursor portraits occupy each other's atlas cells.
       const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
       const index = Math.max(0, CREW.findIndex((item) => item.id === atlasId))
-      return h('span', { className: 'dshc-avatar', style: { width: size, height: size }, role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
-        h('svg', {
-          viewBox: '0 0 64 64', width: size, height: size, 'aria-hidden': 'true',
-        },
-          h('circle', { cx: 32, cy: 34, r: 29, fill: crew.suit }),
-          h('path', { d: 'M6 44c8-4 14-4 22 0s14 4 22 0 8-3 8-3v17H6Z', fill: crew.accent, opacity: 0.14 }),
-          h('path', { d: 'M9 34c-5-6-4-15 2-20 3 5 4 12 3 20Z', fill: crew.hair }),
-          h('path', { d: 'M55 34c5-6 4-15-2-20-3 5-4 12-3 20Z', fill: crew.hair }),
-          h('circle', { cx: 32, cy: 36, r: 17.5, fill: crew.skin }),
-          h('path', { d: 'M17 36c-1-12 7-19 15-19s16 7 15 19c-4-5-9-7-15-7s-11 2-15 7Z', fill: crew.hair }),
-          h('path', { d: 'M18 33c-2-11 6-18 14-18s16 7 14 18l-4-3c1-8-4-11-10-11s-11 3-10 11Z', fill: crew.hair, opacity: 0.75 }),
-          ...gear,
-          showEyes ? [
-            h('ellipse', { cx: 26, cy: 36, rx: 3.6, ry: 4.4, fill: '#fff' }),
-            h('ellipse', { cx: 26.6, cy: 36.3, rx: 2.4, ry: 3.1, fill: '#24313d' }),
-            h('circle', { cx: 27.5, cy: 34.9, r: 0.9, fill: '#fff' }),
-            h('ellipse', { cx: 38, cy: 36, rx: 3.6, ry: 4.4, fill: '#fff' }),
-            h('ellipse', { cx: 38.6, cy: 36.3, rx: 2.4, ry: 3.1, fill: '#24313d' }),
-            h('circle', { cx: 39.5, cy: 34.9, r: 0.9, fill: '#fff' }),
-          ] : null,
-          h('ellipse', { cx: 22.5, cy: 42, rx: 3.2, ry: 1.8, fill: '#ff9eb0', opacity: 0.5 }),
-          h('ellipse', { cx: 41.5, cy: 42, rx: 3.2, ry: 1.8, fill: '#ff9eb0', opacity: 0.5 }),
-          h('path', { d: 'M29.5 45c1.5 1.7 3.5 1.7 5 0', fill: 'none', stroke: '#8c4a3c', strokeWidth: 1.4, strokeLinecap: 'round' }),
-          h('circle', { cx: 52, cy: 52, r: 7.6, fill: '#ffffff' }),
-          h('circle', { cx: 52, cy: 52, r: 5.2, fill: STATUS_COLORS[status] ?? STATUS_COLORS.idle })),
-        crew.hasAtlasPortrait === false ? null : h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '', style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` }, onError: (event) => { event.currentTarget.style.display = 'none' } })
-      )
+      return h('span', { className: 'dshc-avatar', style: { width: size, height: size, fontSize: Math.round(size * .46) },
+        role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
+        h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
+        crew.hasAtlasPortrait !== false && h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
+          style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` },
+          onError: event => { event.currentTarget.style.display = 'none' } }))
     }
 
     /* ------------------------------ helpers ------------------------------ */
@@ -1135,7 +1032,7 @@ window.__ModuleLoader__.load({
       const elapsed = elapsedOf(run, nowMs)
       return h('div', { className: 'dshc-card', 'data-status': status === 'idle' ? 'idle' : status, style: { '--crew-accent': crew.accent } },
         h('div', { className: 'dshc-cardhead' },
-          h(CrewAvatar, { crew, size: 62, status: status === 'idle' ? 'idle' : status }),
+          h(CrewAvatar, { crew, size: 62 }),
           h('div', { className: 'dshc-id' },
             h('div', { className: 'dshc-name' }, crew.name),
             h('div', { className: 'dshc-callsign' }, crew.id)),
@@ -1191,13 +1088,12 @@ window.__ModuleLoader__.load({
 
     function DetailDrawer({ open, run, error, busyId, onClose, onCancel }) {
       if (!open) return null
-      const status = run === null ? 'failed' : statusKey(run)
       return h('div', { className: 'dshc-mask', onClick: onClose },
         h('div', { className: 'dshc-drawer', onClick: (event) => event.stopPropagation() },
           h('div', { className: 'dshc-drawer-head' },
             run === null
               ? h('h3', null, t('detail.title'))
-              : h(CrewAvatar, { crew: CREW.find((crew) => crew.id === run.agentId) ?? CREW[0], size: 42, status }),
+              : h(CrewAvatar, { crew: CREW.find((crew) => crew.id === run.agentId) ?? CREW[0], size: 42 }),
             run === null ? null : h('h3', null, `${run.agentName || run.agentId} · ${statusLabel(run)}`),
             h('button', { type: 'button', className: 'dshc-btn', onClick: onClose }, t('btn.close'))),
           error !== null
@@ -1295,7 +1191,7 @@ window.__ModuleLoader__.load({
 
     function PortraitChoices({ value, onChoose, disabled }) {
       return h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': '角色头像' },
-        CREW.map((crew, index) => h('button', {
+        CREW.map((crew, index) => crew.hasAtlasPortrait !== false && h('button', {
           key: crew.id, type: 'button', disabled, title: crew.name,
           'aria-label': crew.name + ' 头像', 'aria-pressed': value === index,
           onClick: () => onChoose(index),
