@@ -16,6 +16,93 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNativeGroups } from '../conductor-native.js'
 
+test('CLI Bot mentions and supervisor work use only the active conversation', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-cli-room-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const agents = new Map()
+  const runs = []
+  let native, cliBot
+  let fail = false
+  const controller = () => ({
+    async create({ sessionId, cwd }) {
+      agents.set(sessionId, {
+        session: { header: { cwd }, snapshotEvents: () => [] },
+        model: { select() {} }, inject() {},
+        followup(message) {
+          const emit = (type, data) => native.event(sessionId, { type, data })
+          emit('user/message', message)
+          void (async () => {
+            const [result] = JSON.parse(await native.delegate(sessionId, [{ memberId: cliBot.id, goal: '复核数据' }]))
+            emit('assistant/message', { message: { content: [{ type: 'text', text: '主管汇总：' + result.status + ' ' + result.reply }] } })
+            emit('turn/end', { reason: { kind: 'completed' } })
+          })().catch(error => emit('turn/end', { reason: { kind: 'error', error } }))
+        },
+      })
+      return { sessionId }
+    },
+    async rename() {}, async resolveAgent(id) { return { agent: agents.get(id) } },
+  })
+  const config = {
+    file: join(dir, 'groups.json'), controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }], current: { model: 'm', provider: 'p' } }),
+    cli: {
+      agents: [{ id: 'omp', name: 'Oh My Pi', bin: 'omp' }],
+      timeouts: [30, 60, 120],
+      async check(connection) { return { status: connection.executable ? 'available' : 'missing' } },
+      async run(input) {
+        runs.push(input)
+        if (fail) throw Object.assign(Error('CLI 超时'), { summary: 'CLI 超时', partialOutput: '超时前已有结果' })
+        return 'CLI 结果 ' + runs.length
+      },
+    },
+  }
+  native = createNativeGroups(config)
+  await assert.rejects(native.command('cli-save', { agentId: 'omp', executable: 'relative/omp' }), /绝对路径/)
+  const { connection } = await native.command('cli-save', { agentId: 'omp', name: '审稿连接', executable: '/cli/omp', timeoutMinutes: 60 })
+  assert.equal((await native.command('cli-check', { id: connection.id })).availability.status, 'available')
+  const lead = (await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })).bot
+  cliBot = (await native.command('bot', { kind: 'cli', connectionId: connection.id, nickname: '核查鱼', preference: '先写结论' })).bot
+  assert.equal(displayName(cliBot), '核查鱼-Oh My Pi')
+  await assert.rejects(native.command('create', { title: '不允许', leadId: cliBot.id }), /模型 Bot/)
+  const makeRoom = async title => (await native.command('create', { title, leadId: lead.id, memberIds: [cliBot.id] })).room
+  const room = await makeRoom('甲群')
+  const other = await makeRoom('乙群')
+  await assert.rejects(native.command('lead', { roomId: room.id, id: cliBot.id }), /模型 Bot/)
+  await native.command('rules', { roomId: room.id, rules: '甲群专用规则' })
+  const { sessionId } = await native.command('direct', { id: cliBot.id })
+  native = createNativeGroups(config)
+  assert.equal((await native.command('list')).connections[0].id, connection.id)
+  const send = async (id, key, text) => {
+    const messages = [{ id: key, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }]
+    let result = ''
+    for await (const chunk of native.stream({ sessionId: id, messages, signal: AbortSignal.timeout(2000) }, () => { throw Error('unexpected model stream') })) {
+      if (chunk.type === 'text-delta') result += chunk.text + '\n'
+    }
+    return result
+  }
+  assert.match(await send(room.id, 'a', '@核查鱼 甲群机密任务'), /核查鱼-Oh My Pi.*\n\nCLI 结果 1/)
+  assert.match(await send(sessionId, 'd', '私聊机密任务'), /CLI 结果 2/)
+  assert.match(await send(other.id, 'b', '@核查鱼 乙群任务'), /CLI 结果 3/)
+  const summary = await send(room.id, 's', '请主管安排核查')
+  assert.match(summary, /分工.*核查鱼/)
+  assert.match(summary, /主管汇总：done CLI 结果 4/)
+  assert.match(runs[3].task, /复核数据/)
+  assert.match(runs[3].task, /甲群机密任务|CLI 结果 1/)
+  assert.equal(runs[3].connection.timeoutMinutes, 60)
+  assert.match(runs[0].task, /甲群专用规则/)
+  assert.notEqual(runs[0].cwd, runs[1].cwd)
+  assert.notEqual(runs[0].cwd, runs[2].cwd)
+  for (const run of [runs[1], runs[2]]) {
+    assert.match(run.task, /先写结论/)
+    assert.doesNotMatch(run.task, /甲群(专用规则|机密任务)|CLI 结果 1/)
+  }
+  assert.doesNotMatch(runs[3].task, /私聊机密任务|乙群任务/)
+  fail = true
+  assert.match(await send(room.id, 'timeout', '再请主管安排核查'), /主管汇总：failed 超时前已有结果/)
+  assert.match(await send(room.id, 'direct-timeout', '@核查鱼 再核查'), /投递失败：CLI 超时\n\n超时前已有结果/)
+  assert.equal((await native.command('view', { roomId: room.id })).room.deliveries[0].partial, '超时前已有结果')
+})
+
 test('group deliveries retain attachments, isolate rules and recover named replies after a reload', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

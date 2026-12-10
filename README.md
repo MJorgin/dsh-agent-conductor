@@ -48,6 +48,14 @@ Use **旧群升级** (Upgrade legacy groups) to migrate an old group. Its origin
 
 ## Dispatch to external CLIs
 
+### Add a CLI Bot to a group
+
+Open **CLI 连接** (CLI connections) in Commander. Add and check a local CLI connection, with an optional absolute executable path and a 30-, 60-, or 120-minute default. Several Bots can share one connection. Sign-in and tool permissions are managed by the CLI. A Codex connection can also select a Codex model.
+
+In **管理 Bot** (Manage Bots), choose **CLI Bot** and bind a connection when creating the Bot. Add it as a group member and select a model Bot as the supervisor. You can mention the CLI Bot directly or have the supervisor delegate and summarize its result. CLI Bots accept text tasks, including paths to files in the group's workspace. Each dispatch uses context from the current conversation, applicable project rules, and the Bot's general preferences.
+
+### Dispatch a separate task
+
 Open **舰队状态** (Fleet status) to see which CLIs DSH can find and follow runs started through `conductor_dispatch`. **连接** (Connect) and **派遣** (Dispatch) open editable DSH drafts. Review the workspace and task before sending.
 
 The bundle supports Codex, Claude Code, TraeCode, OpenCode, Gemini CLI, Cursor CLI, Kimi CLI, Qwen Code, Copilot CLI, WorkBuddy, Grok CLI, and Oh My Pi (`omp`). Install and sign in to the tools you plan to use. Detecting an executable only confirms that DSH can find it. Runs use the target CLI account's quota. [Oh My Pi installation](https://github.com/can1357/oh-my-pi#install)
