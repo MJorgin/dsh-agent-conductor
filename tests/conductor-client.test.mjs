@@ -180,6 +180,36 @@ test('desktop mode reserves the 274 px Commander column beside the host sidebar'
   }
 })
 
+test('only the empty group hero shows the guide and examples append an editable draft', () => {
+  const calls = []
+  const binding = {}
+  const lead = { id: 'one', nickname: '小审', modelName: 'DeepSeek V4 Pro' }
+  const worker = { id: 'two', nickname: '核查鱼', modelName: 'OpenCode', kind: 'cli' }
+  const room = { id: 'group', title: '稿件审校', leadId: lead.id, members: [lead, worker] }
+  const React = { ...fakeReact(), useRef: value => ({ current: value }), useSyncExternalStore: () => ({ rooms: [room], directs: [] }) }
+  const { ctx, registrations } = makeCtx()
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.get = key => key === 'sessions' ? { binding: () => binding } : key === 'conversation'
+    ? { input: { requestDraftInitialization: (...args) => calls.push(args) } } : undefined
+  makeExports(React).apply(ctx)
+  const hero = registrations.find(item => item.spec.name === 'conversation.hero.options')
+  const regular = hero.component(hero.spec.inject('regular'))
+  assert.notEqual(regular?.props?.['data-dshc-group-guide'], true)
+  const guide = hero.component(hero.spec.inject('group'))
+  assert.equal(guide.props['data-dshc-group-guide'], true)
+  const nodes = value => Array.isArray(value) ? value.flatMap(nodes)
+    : typeof value === 'object' && value !== null ? [value, ...nodes(value.children)] : []
+  const button = nodes(guide).find(node => node.type === 'button' && node.children.includes('填入示例'))
+  assert.ok(button)
+  assert.equal(calls.length, 0)
+  button.props.onClick()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], binding)
+  assert.equal(calls[0][1].whenDraftExists, 'append')
+  assert.match(calls[0][1].prompt, /分工/)
+})
+
 test('the initial page render produces the war-room header and fleet', () => {
   // Minimal hook-aware renderer: enough to execute the component tree once and
   // catch render-time crashes (undefined helpers, bad hooks order, etc.).

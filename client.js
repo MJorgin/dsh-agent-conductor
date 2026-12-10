@@ -89,6 +89,22 @@ window.__ModuleLoader__.load({
         'dispatch.title': '派遣给 {name}',
         'dispatch.intro': '先写清任务。打开对话后核对工作区，可修改示例，再自行发送。',
         'dispatch.task': '任务内容',
+        'guide.title': '群聊上手指南',
+        'guide.members': '{n} 位成员',
+        'guide.lead': '主管 · {name}',
+        'guide.details': '查看群详情',
+        'guide.ask': '直接问主管',
+        'guide.askHelp': '直接发送消息，主管会先接手。',
+        'guide.mention': '@ 指定成员',
+        'guide.mentionHelp': '在发送栏输入 @，选择要回复的 Bot。',
+        'guide.delegate': '请主管分工',
+        'guide.delegateHelp': '告诉主管任务和目标，等成员交回结果后，由主管汇总。',
+        'guide.delegateSingle': '加入更多成员后，主管可以派工和汇总。',
+        'guide.privacy': '群聊与私聊各自保留。',
+        'guide.try': '填入示例',
+        'guide.draft': '请为周报做一份审校清单。安排群成员分工，从结构和措辞两个角度给出建议，再汇总他们的结果。',
+        'guide.singleDraft': '我准备写一份周报。请给我一个简短的提纲，再告诉我该先准备哪些信息。',
+        'guide.draftError': '请直接在下方发送栏输入消息。',
         'dispatch.timeout': '任务时限',
         'dispatch.minutes': '{n} 分钟',
         'dispatch.example': '请阅读当前工作区的 README，概括项目用途、主要功能和本地运行方式。只做分析，不修改文件。',
@@ -197,6 +213,22 @@ window.__ModuleLoader__.load({
         'dispatch.title': 'Dispatch to {name}',
         'dispatch.intro': 'Describe the task. Check the workspace and edit the example in chat before sending it.',
         'dispatch.task': 'Task',
+        'guide.title': 'Group chat quick start',
+        'guide.members': '{n} members',
+        'guide.lead': 'Supervisor · {name}',
+        'guide.details': 'Open group details',
+        'guide.ask': 'Ask the supervisor',
+        'guide.askHelp': 'Send a message and the supervisor will pick it up.',
+        'guide.mention': '@ a member',
+        'guide.mentionHelp': 'Type @ in the composer and choose the Bot you want to answer.',
+        'guide.delegate': 'Delegate a task',
+        'guide.delegateHelp': 'Give the supervisor a goal. It can assign work and summarize the replies.',
+        'guide.delegateSingle': 'Invite more Bots so the supervisor can assign work and summarize the replies.',
+        'guide.privacy': 'Group and direct chats keep separate histories.',
+        'guide.try': 'Use an example',
+        'guide.draft': 'Build a checklist for reviewing a weekly report. Delegate structure and word choice to the group members, then summarize their recommendations.',
+        'guide.singleDraft': 'I’m writing a weekly report. Please suggest a short outline and tell me what information to gather first.',
+        'guide.draftError': 'You can type the message in the composer below.',
         'dispatch.timeout': 'Time limit',
         'dispatch.minutes': '{n} minutes',
         'dispatch.example': 'Read the README in the current workspace and summarize the project, its main features and how to run it locally. Analyze only; do not edit files.',
@@ -387,6 +419,90 @@ window.__ModuleLoader__.load({
 .dshc-room-details .dshc-directory-row {gap:8px;padding:8px}
 .dshc-archive-list {margin-top:10px;overflow-wrap:anywhere}
 .dshc-archive-list article {padding:8px 0;border-bottom:1px solid var(--group-line)}
+
+/* The group guide occupies the empty conversation's options seat. The native
+   composer stays mounted and its draft survives the first message. */
+[data-slot="conversation.hero.frame"]:has([data-dshc-group-guide]) [data-home-whale] {display:none}
+[data-conversation-scroll]:has([data-dshc-group-guide]) {display:flex;flex-direction:column}
+[data-composer-seat]:has([data-dshc-group-guide]) {
+  flex:1 0 auto;display:flex;flex-direction:column;justify-content:stretch;position:relative;min-block-size:100%
+}
+[data-composer-seat]:has([data-dshc-group-guide]) :is(
+  [data-slot="conversation.composer"],[data-chain-overlay-fallback="conversation.composer"]
+) {display:flex;flex:1 0 auto;flex-direction:column}
+[data-chain-overlay-fallback="conversation.composer"]:has([data-dshc-group-guide]) > div {
+  display:flex;flex:1 0 auto;flex-direction:column;max-inline-size:760px;inline-size:100%;
+  box-sizing:border-box;margin-inline:auto;padding:16px clamp(12px,3vw,26px) 16px;transform:none
+}
+[data-chain-overlay-fallback="conversation.composer"]:has([data-dshc-group-guide]) > div > :has([data-slot="conversation.hero.brand.mark"]),
+[data-composer-seat]:has([data-dshc-group-guide]) :has(> [data-slot="conversation.hero.workspace"]) > :not(:has([data-dshc-group-guide])) {display:none}
+[data-composer-seat]:has([data-dshc-group-guide]) :is([data-slot="conversation.hero.workspace"],[data-slot="conversation.hero.agentPreset"]) > * {display:none}
+[data-composer-seat]:has([data-dshc-group-guide]) :has(> [data-slot="conversation.hero.workspace"]) {
+  display:grid;flex:1 0 auto;place-items:center;inline-size:100%;margin:0;padding-block:22px
+}
+[data-composer-seat]:has([data-dshc-group-guide]) :has(> [data-slot="conversation.hero.options"]),
+[data-composer-seat]:has([data-dshc-group-guide]) [data-slot="conversation.hero.options"] {display:block;inline-size:100%;margin:0}
+.dshc-group-guide {
+  --guide-base:var(--dsw-alias-bg-base,#fcfdff);
+  --guide-ink:var(--dsw-alias-label-primary,#142d3b);
+  --guide-muted:var(--dsw-alias-label-secondary,#4a626c);
+  --guide-line:var(--dsw-alias-border-l1,#d4e1e8);
+  --guide-tint:color-mix(in srgb,#2887a7 9%,var(--guide-base));
+  box-sizing:border-box;container-type:inline-size;inline-size:min(100%,640px);min-inline-size:0;margin-inline:auto;color:var(--guide-ink);
+  font-size:13px;line-height:1.55;text-align:start;white-space:normal
+}
+.dshc-guide-cover {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:144px;
+  box-sizing:border-box;padding:18px clamp(14px,3vw,24px);border:1px solid var(--guide-line);
+  border-radius:15px 15px 0 0;background:var(--guide-tint);overflow:hidden
+}
+.dshc-guide-cover > div:first-child {min-inline-size:0;position:relative;z-index:1}
+.dshc-guide-eyebrow {margin:0 0 5px;font-size:11px;letter-spacing:.08em;font-weight:650;color:var(--guide-muted)}
+.dshc-guide-cover h2 {margin:0;font-size:clamp(20px,3vw,31px);font-weight:720;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}
+.dshc-guide-roster {
+  display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-block-start:11px;padding:4px 7px;
+  border:1px solid var(--guide-line);border-radius:8px;background:var(--guide-base);color:var(--guide-ink);
+  font:inherit;font-size:11px;cursor:pointer;text-align:start
+}
+.dshc-guide-roster:hover {border-color:var(--dsw-alias-label-info,#3776a2)}
+.dshc-guide-roster small {color:var(--guide-muted);font-size:11px}
+.dshc-guide-figure {
+  flex:none;position:relative;display:grid;place-items:center;inline-size:clamp(70px,13vw,150px);min-block-size:106px;
+  background:radial-gradient(circle at center,transparent 39%,#2887a72b 40%,transparent 41%,transparent 59%,#2887a724 60%,transparent 61%);
+  margin-block:-10px
+}
+.dshc-guide-figure .dshc-captain-wrap {max-inline-size:100%;max-block-size:100%;aspect-ratio:1}
+.dshc-guide-figure .dshc-captain {object-fit:contain}
+.dshc-guide-routes {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,162px),1fr));list-style:none;margin:0;
+  padding:0;border-inline:1px solid var(--guide-line);border-block-end:1px solid var(--guide-line);background:var(--guide-base)
+}
+.dshc-guide-routes li {padding:13px 14px;min-inline-size:0;border-inline-end:1px solid var(--guide-line)}
+.dshc-guide-routes li:last-child {border-inline-end:0}
+.dshc-guide-route-head {display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650}
+.dshc-guide-icon {
+  inline-size:23px;block-size:23px;display:inline-grid;place-items:center;flex:none;
+  border-radius:6px;background:var(--guide-tint);color:var(--guide-ink);font-size:14px;line-height:1
+}
+.dshc-guide-routes p {margin:7px 0 0;color:var(--guide-muted);font-size:12px}
+.dshc-guide-footer {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 12px;
+  border:1px solid var(--guide-line);border-block-start:0;border-radius:0 0 15px 15px;background:var(--guide-base)
+}
+.dshc-guide-footer small,.dshc-guide-error {margin:0;color:var(--guide-muted);font-size:11px}
+.dshc-guide-error {margin-block-start:6px}
+.dshc-guide-action {
+  padding:4px 10px;border-radius:7px;border:1px solid var(--guide-line);background:var(--guide-tint);
+  color:var(--guide-ink);font:inherit;font-weight:650;cursor:pointer
+}
+.dshc-guide-action:hover {border-color:var(--dsw-alias-label-info,#3776a2)}
+.dshc-group-guide button:focus-visible {outline:2px solid var(--dsw-alias-label-info,#3776a2);outline-offset:2px}
+@container (max-width:500px) {
+  .dshc-guide-routes {grid-template-columns:minmax(0,1fr)}
+  .dshc-guide-routes li {padding:9px 12px;border-inline-end:0}
+  .dshc-guide-routes li + li {border-block-start:1px solid var(--guide-line)}
+  .dshc-guide-routes p {margin-block-start:4px;margin-inline-start:30px}
+}
 .dshc-archive-list article small {display:block}
 .dshc-archive-text {white-space:pre-wrap}
 .dshc-chat-mention {border-radius:5px;padding:1px 4px;box-decoration-break:clone}
@@ -1829,6 +1945,49 @@ window.__ModuleLoader__.load({
         label)
     }
 
+    function GroupHero({ host, sessionId }) {
+      const { rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const [error, setError] = React.useState('')
+      const room = rooms.find(item => item.id === sessionId)
+      if (!room) return h(RoomHeader, { host, sessionId, showTitle: true })
+      const lead = room.members.find(bot => bot.id === room.leadId)
+      const hasTeam = room.members.length > 1
+      const rules = [
+        ['↳', 'guide.ask', 'guide.askHelp'],
+        ['@', 'guide.mention', 'guide.mentionHelp'],
+        ['⇄', 'guide.delegate', hasTeam ? 'guide.delegateHelp' : 'guide.delegateSingle'],
+      ]
+      const useExample = () => {
+        const binding = host.get?.('sessions')?.binding?.(sessionId)
+        const input = host.get?.('conversation')?.input
+        try {
+          if (!binding || !input?.requestDraftInitialization) throw Error()
+          const outcome = input.requestDraftInitialization(binding, {
+            prompt: t(hasTeam ? 'guide.draft' : 'guide.singleDraft'), whenDraftExists: 'append',
+          })
+          setError(outcome === 'blocked' ? t('guide.draftError') : '')
+        } catch { setError(t('guide.draftError')) }
+      }
+      return h('section', { className: 'dshc-group-guide', 'data-dshc-group-guide': true, 'aria-label': t('guide.title') },
+        h('div', { className: 'dshc-guide-cover' },
+          h('div', null, h('p', { className: 'dshc-guide-eyebrow' }, t('guide.title')),
+            h('h2', null, room.title),
+            h('button', { type: 'button', className: 'dshc-guide-roster', 'aria-label': t('guide.details'),
+              onClick: () => openRoomDetails(host, sessionId) },
+              h(AvatarStack, { members: room.members.slice(0, 4), leadId: room.leadId, size: 18 }),
+              lead && h('strong', null, t('guide.lead', { name: lead.nickname || botLabel(lead) })),
+              h('small', null, t('guide.members', { n: room.members.length })),
+              h('span', { 'aria-hidden': 'true' }, '›'))),
+          h('div', { className: 'dshc-guide-figure', 'aria-hidden': 'true' }, h(CommanderMascot, { size: 104 }))),
+        h('ul', { className: 'dshc-guide-routes' }, ...rules.map(([icon, title, help]) =>
+          h('li', { key: title },
+            h('div', { className: 'dshc-guide-route-head' }, h('span', { className: 'dshc-guide-icon', 'aria-hidden': 'true' }, icon), t(title)),
+            h('p', null, t(help))))),
+        h('div', { className: 'dshc-guide-footer' }, h('small', null, t('guide.privacy')),
+          h('button', { type: 'button', className: 'dshc-guide-action', onClick: useExample }, t('guide.try'))),
+        error && h('p', { className: 'dshc-guide-error', role: 'status' }, error))
+    }
+
     function MentionChip({ node }) {
       return h('span', { className: 'dshc-chat-mention' }, '@' + node.data.label)
     }
@@ -2550,8 +2709,8 @@ window.__ModuleLoader__.load({
         }, RoomHeader))
         ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
           name: 'conversation.hero.options', id: 'conductor-new-room', order: 60,
-          inject: sessionId => ({ host: ctx, sessionId, showTitle: true }),
-        }, RoomHeader))
+          inject: sessionId => ({ host: ctx, sessionId }),
+        }, GroupHero))
       }
       if (typeof document !== 'undefined') ctx.effect(installGroupNavigation, 'conductor: hide internal session rows')
       if (ctx.inject) {
