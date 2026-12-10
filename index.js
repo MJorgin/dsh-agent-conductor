@@ -45,6 +45,7 @@ const AGENTS = [
 ]
 
 const DISPATCH_TIMEOUT_MINUTES = [30, 60, 120]
+const MAX_DISPATCH_MS = Math.max(...DISPATCH_TIMEOUT_MINUTES) * 60_000
 /** Cap the result text handed back to the model so a chatty CLI can't blow up the context. */
 const MAX_OUTPUT_CHARS = 20_000
 /** Streaming buffer shape: keep the first MAX chars plus a rolling tail window. */
@@ -607,6 +608,18 @@ export function apply(ctx) {
 
   const native = createNativeGroups({
     file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
+    cli: {
+      agents: AGENTS.map(({ id, name, argv, install }) => ({ id, name, bin: argv[0], install })),
+      timeouts: DISPATCH_TIMEOUT_MINUTES,
+      check(connection) {
+        const agent = AGENTS.find(entry => entry.id === connection.agentId)
+        return probeAgentAvailability({ ...agent, argv: [connection.executable || agent.argv[0]] }, ctx.get('subprocess'))
+      },
+      run({ connection, cwd, task, signal }) {
+        if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')
+        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd })
+      },
+    },
     projectWorkspace: id => ctx.get('workspaceRegistry')?.get(id),
     async teamWorkspace(path) {
       const registry = ctx.get('workspaceRegistry')
@@ -655,7 +668,7 @@ export function apply(ctx) {
       schema: { type: 'string' },
       render(_args, value) { return [{ type: 'text', text: value }] },
     },
-    timeoutMs: Math.max(...DISPATCH_TIMEOUT_MINUTES) * 60_000 + 30_000,
+    timeoutMs: MAX_DISPATCH_MS + 30_000,
     isConcurrencySafe: () => true,
     presentCall: (args) => ({
       card: 'generic',
@@ -663,7 +676,7 @@ export function apply(ctx) {
       kind: args?.dryRun === true ? 'read' : 'execute',
       rawInput: args,
     }),
-    async execute(args, exec) {
+    async execute(args, exec, { connection, cwd: workingDirectory } = {}) {
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
       }
@@ -675,8 +688,11 @@ export function apply(ctx) {
       if (!agent) {
         throw new Error(`未知 agent "${args.agent}"；可用：${AGENTS.map((e) => e.id).join(', ')}`)
       }
-      const argv = buildArgv(agent, args.task)
-      const cwd = resolveCwd(exec)
+      let argv = buildArgv(agent, args.task, connection ? { CONDUCTOR_CODEX_MODEL: connection.model } : undefined)
+      if (connection?.executable) argv[0] = connection.executable
+      // Enabling a Bot in chat does not grant Copilot unattended tool approval.
+      if (connection && agent.id === 'copilot') argv = argv.slice(0, -1)
+      const cwd = workingDirectory || resolveCwd(exec)
       if (args.dryRun === true) {
         const subprocess = ctx.get('subprocess')
         let previewArgv = argv
@@ -689,7 +705,8 @@ export function apply(ctx) {
       }
 
       // Track every real dispatch for the 大肥鱼指挥官 panel; dry-runs are not runs.
-      const run = store.begin({ agentId: agent.id, agentName: agent.name, task: args.task, cwd, argv })
+      const run = store.begin({ agentId: agent.id, agentName: agent.name,
+        task: connection ? 'CLI Bot 对话任务' : args.task, cwd, argv: connection ? [] : argv })
       const subprocess = ctx.get('subprocess')
       if (!subprocess) {
         store.finish(run.id, 'failed', { error: '宿主 subprocess 服务不可用' })
@@ -713,7 +730,7 @@ export function apply(ctx) {
         store.finish(run.id, 'cancelled')
         throw new Error(run.cancelRequested ? `${agent.name} 已被指挥官面板终止。` : '已取消')
       }
-      store.setArgv(run.id, spawnArgv)
+      if (!connection) store.setArgv(run.id, spawnArgv)
       let child
       try {
         child = subprocess.spawn({
@@ -816,11 +833,11 @@ export function apply(ctx) {
           const stdout = clipOutput(out, tail, total)
           const stderr = formatStderr(errHead, errTail, errTotal).trim()
           store.finish(run.id, 'timeout', { error: summary })
-          throw new Error([
-            summary,
+          const partialOutput = [
             stdout && `超时前 stdout：\n${stdout}`,
             stderr && `超时前 stderr：\n${stderr}`,
-          ].filter(Boolean).join('\n\n'))
+          ].filter(Boolean).join('\n\n')
+          throw Object.assign(new Error([summary, partialOutput].filter(Boolean).join('\n\n')), { summary, partialOutput })
         }
         if (/exitCode|退出码/.test(message)) {
           // `child.done` itself may reject with an exit-code diagnostic. The
@@ -875,7 +892,7 @@ export function apply(ctx) {
       },
     },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-    timeoutMs: 8 * 60_000,
+    timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
     execute: (args, exec) => native.delegate(exec.agent?.id, args.assignments, exec.signal),
   }, { when: ({ agent }) => native.canDelegate(agent.id) })
 

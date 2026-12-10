@@ -48,6 +48,16 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 
 ## 外部 CLI 派遣
 
+### 让 CLI 加入群聊
+
+在指挥官中栏打开「CLI 连接」，添加连接并检测。可以留空可执行路径让 DSH 从 PATH 查找，也可以填写绝对路径。连接可设定 30、60 或 120 分钟的默认时限，由多个 Bot 共用。CLI 登录和工具权限由各自的程序管理。Codex 可在连接里指定模型。
+
+在「管理 Bot」创建 Bot 时选择「CLI Bot」，绑定连接后即可加入群聊。群主管由模型 Bot 担任。你可以 `@` CLI Bot，也可以让主管派工，CLI 回执会出现在群里，主管收到结果后再汇总。CLI Bot 支持文字任务。需要处理工作区文件时，可以在任务中提供路径。
+
+CLI Bot 的私聊、不同群的消息和分工分别保留。派工只带入当前会话的相关文字、适用的项目规则和 Bot 的通用偏好。
+
+### 单独派遣
+
 在指挥官中栏底部打开「舰队状态」，查看本机能找到哪些 CLI，以及通过 `conductor_dispatch` 发出的任务进度。「连接」和「派遣」会打开一条可编辑的 DSH 草稿，核对工作区和任务后再发送。
 
 支持 Codex、Claude Code、TraeCode、OpenCode、Gemini CLI、Cursor CLI、Kimi CLI、Qwen Code、Copilot CLI、WorkBuddy、Grok CLI 和 Oh My Pi（`omp`）。使用哪个 CLI，就安装并登录哪个。舰队页能检测可执行程序，登录状态由各 CLI 自己管理，任务消耗目标 CLI 的账号额度。[Oh My Pi 安装说明](https://github.com/can1357/oh-my-pi#install)
