@@ -435,6 +435,8 @@ window.__ModuleLoader__.load({
 .dshc-duty-board ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));list-style:none;margin:0;padding:0}
 .dshc-duty-board li {display:grid;align-content:start;gap:6px;min-width:0;padding:10px 9px;border-block-start:1px solid var(--group-line)}
 .dshc-duty-board li + li {border-inline-start:1px solid var(--group-line)}
+.dshc-duty-goal {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshc-duty-board .dshc-fleet-filters {margin:0;padding:9px;border-top:1px solid var(--group-line)}
 .dshc-duty-person {display:flex;align-items:center;gap:6px;min-width:0}
 .dshc-duty-person strong {font-size:12px;overflow-wrap:anywhere}
 .dshc-duty-person .dshc-row-copy small {white-space:normal;overflow-wrap:anywhere}
@@ -550,6 +552,47 @@ window.__ModuleLoader__.load({
 .dshc-dock-head h2 {margin:0;font-size:15px;line-height:1.45}
 .dshc-dock-head span,.dshc-dock-head button {color:var(--group-muted);font-size:12px}
 .dshc-dock-head button {margin-inline-start:auto}
+.dshc-dock-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:2px;margin:0 8px 12px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--group-ink) 6%,var(--group-sheet))}
+.dshc-dock-tabs button {min-height:33px;padding:4px 0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--group-muted);font:inherit;cursor:pointer}
+.dshc-dock-tabs button:hover {color:var(--group-ink)}
+.dshc-dock-tabs [aria-selected=true] {border-color:var(--group-line);background:var(--group-sheet);color:var(--group-ink);font-weight:650;box-shadow:0 1px 2px #0001}
+.dshc-dock-panel {display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}
+.dshc-dock-panel[hidden] {display:none}
+.dshc-mention-menu {position:absolute;inset-inline-start:0;bottom:calc(100% + 8px);z-index:100;box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,430px);max-height:min(260px,38dvh);padding:7px;border:1px solid var(--dsw-alias-border-l2,#d7deea);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#181e28);box-shadow:0 8px 28px #111a3322}
+.dshc-mention-tabs {display:flex;gap:4px;padding:0 0 6px;border-bottom:1px solid var(--dsw-alias-border-l1,#e9edf4)}
+.dshc-mention-tabs button {border:0;border-radius:7px;background:none;color:var(--dsw-alias-label-secondary,#5d687a);padding:5px 10px;font:inherit;cursor:pointer}
+.dshc-mention-tabs button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 15%,transparent);font-weight:650}
+.dshc-mention-viewport {flex:1;min-height:0;overflow:auto;padding-block:3px;overscroll-behavior:contain}
+.dshc-mention-viewport p,.dshc-mention-menu footer {margin:0;padding:6px;font-size:11px;color:var(--dsw-alias-label-secondary,#5d687a)}
+.dshc-mention-menu footer {border-top:1px solid var(--dsw-alias-border-l1,#e9edf4)}
+.dshc-mention-option {display:flex;align-items:center;gap:7px;min-height:38px;padding-inline:6px;border-radius:7px}
+.dshc-mention-option[aria-selected=true] {background:color-mix(in srgb,#6a8bff 15%,transparent)}
+.dshc-mention-option>button:first-child {display:flex;align-items:center;gap:8px;min-width:0;flex:1;padding:4px 0;border:0;background:none;text-align:start;color:inherit;font:inherit;cursor:pointer}
+.dshc-mention-option small {color:var(--dsw-alias-label-secondary,#5d687a);font-size:11px}
+.dshc-mention-option .dshc-row-copy {min-width:0}
+.dshc-mention-option strong,.dshc-mention-option small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshc-mention-icon {flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--dsw-alias-bg-layer-2,#eef2f7);color:var(--dsw-alias-label-secondary,#5d687a)}
+[data-composer-card]:has(.dshc-mention-menu) {margin-block-start:var(--dshc-mention-space,0px)}
+.dshc-room-page .dshc-room-details:has(.dshc-review) {width:min(100%,1040px);max-width:1040px;box-sizing:border-box}
+.dshc-review {display:grid;gap:14px;container-type:inline-size}
+.dshc-review-head,.dshc-review-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dshc-review-head label {display:flex;align-items:center;gap:8px;min-width:0}
+.dshc-review-head select,.dshc-review-tools select {min-width:0;max-width:100%;padding:5px;border:1px solid var(--group-line);border-radius:7px;color:inherit;background:var(--group-sheet);font:inherit}
+.dshc-review-grid {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,1fr);gap:14px}
+.dshc-review-grid>section {min-width:0;border:1px solid var(--group-line);border-radius:10px;padding:12px}
+.dshc-review-grid h3 {margin:0 0 12px}
+.dshc-review-paragraph {display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;width:100%;padding:10px 8px;border:1px solid transparent;border-radius:8px;text-align:start;background:none;color:inherit;font:inherit;cursor:pointer}
+.dshc-review-paragraph[aria-pressed=true] {border-color:color-mix(in srgb,#7095ef 52%,transparent);background:var(--group-well)}
+.dshc-review-paragraph span:last-child,.dshc-review-text {overflow-wrap:anywhere;white-space:pre-wrap}
+.dshc-review-notes {display:grid;gap:8px;margin:0 0 13px}
+.dshc-review-note {border:1px solid var(--group-line);border-radius:8px;padding:9px}
+.dshc-review-note header {display:flex;align-items:center;gap:6px}
+.dshc-review-note p {margin:5px 0}
+.dshc-review-note .dshc-tag {margin-inline-start:auto}
+.dshc-review-note[data-accepted] .dshc-tag {color:var(--dsw-alias-state-success-primary,#186945)}
+.dshc-review-note blockquote {margin:7px 0;padding:6px 8px;border-inline-start:2px solid var(--group-line);background:var(--group-well)}
+.dshc-review-form {margin-top:12px}
+@container(max-width:560px) {.dshc-review-grid {grid-template-columns:1fr}}
 .dshc-dock-chief {display:flex;align-items:center;gap:8px;min-height:70px;padding:9px;margin:2px 8px 12px;box-sizing:border-box;border:1px solid var(--group-line);border-radius:10px;background:var(--group-well)}
 .dshc-chief-label {display:flex;align-items:center;gap:6px;min-width:0}
 .dshc-dock-chief small,.dshc-dock-footer small {color:var(--group-muted);font-size:11px}
@@ -569,6 +612,12 @@ window.__ModuleLoader__.load({
 .dshc-dock-results small {color:var(--group-muted);font-size:11px}
 .dshc-dock-results [aria-current=page] {background:color-mix(in srgb,#739cfa 17%,transparent)}
 .dshc-dock-results [data-highlight],.dshc-dock-create[data-highlight] {background:var(--group-well);box-shadow:inset 0 0 0 1px color-mix(in srgb,#658bf2 56%,transparent)}
+.dshc-dock-bot-row {display:flex;align-items:center;gap:2px}
+.dshc-dock-bot-row .dshc-directory-row {flex:1;min-width:0}
+.dshc-dock-bot-row>.dshc-text-btn {min-height:36px;padding-inline:6px;white-space:nowrap}
+.dshc-dock-legacy {display:flex;justify-content:space-between;width:100%;margin-top:6px;padding:9px 8px;border-radius:0;border-top:1px solid var(--group-line);text-align:start}
+.dshc-fleet-filters {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.dshc-fleet-filters button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 13%,transparent)}
 .dshc-dock-footer {flex:none;padding:7px 5px 0;border-top:1px solid var(--group-line)}
 .dshc-dock-footer nav {display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap;margin-bottom:5px}
 .dshc-dock-footer .dshc-text-btn {color:var(--dsw-alias-label-info,#375bbc)}
@@ -594,7 +643,7 @@ window.__ModuleLoader__.load({
 .dshc-create-steps [data-active=true] {color:var(--group-ink);font-weight:660}
 .dshc-profile-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .dshc-avatar-dialog-choices {display:flex;gap:8px;flex-wrap:wrap}
-.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:2}
+.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:1/span 2}
 .dshc-reply-avatar {display:grid;place-items:center;width:32px;height:32px;border:0;padding:0;background:none;border-radius:50%;cursor:pointer}
 .dshc-reply-avatar:hover,.dshc-reply-avatar:focus-visible {outline:2px solid #7095ef;outline-offset:2px}
 .dshc-group-reply-name {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -934,7 +983,7 @@ window.__ModuleLoader__.load({
       const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
       const index = Math.max(0, CREW.findIndex((item) => item.id === atlasId))
       return h('span', { className: 'dshc-avatar', style: { width: size, height: size, fontSize: Math.round(size * .46) },
-        role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
+        role: 'img', 'aria-label': crew.hasAtlasPortrait === false ? crew.name : t('avatar.alt', { name: crew.name }) },
         h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
         crew.hasAtlasPortrait !== false && h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
           style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` },
@@ -1030,7 +1079,8 @@ window.__ModuleLoader__.load({
             : availability.status === 'unsupported' ? 'unsupported' : 'unknown'
       const pillLabel = run !== null ? statusLabel(run) : t(`status.${pillStatus}`)
       const elapsed = elapsedOf(run, nowMs)
-      return h('div', { className: 'dshc-card', 'data-status': status === 'idle' ? 'idle' : status, style: { '--crew-accent': crew.accent } },
+      return h('div', { className: 'dshc-card', 'data-fleet-agent': crew.id, tabIndex: -1,
+        'data-status': status === 'idle' ? 'idle' : status, style: { '--crew-accent': crew.accent } },
         h('div', { className: 'dshc-cardhead' },
           h(CrewAvatar, { crew, size: 62 }),
           h('div', { className: 'dshc-id' },
@@ -1527,7 +1577,7 @@ window.__ModuleLoader__.load({
               : h(MarkdownText, { text: message.text, labels, variant: 'compact' }))) : h('p', null, '旧群没有聊天记录')))
     }
 
-    function useNativeData(sessionId, includeCatalog, enabled = true) {
+    function useNativeData(sessionId, includeCatalog, enabled = true, view = 'view') {
       const [data, setData] = React.useState(null)
       const [modelData, setModelData] = React.useState(null)
       const [notice, setNotice] = React.useState('')
@@ -1541,10 +1591,10 @@ window.__ModuleLoader__.load({
         const load = async () => {
           const request = ++revision
           try {
-            const result = sessionId ? await nativePost('view', { roomId: sessionId }) : await api('/native/list')
+            const result = sessionId ? await nativePost(view, { roomId: sessionId }) : await api('/native/list')
             if (live && request === revision) setData(result)
           } catch (error) {
-            if (live && request === revision && !sessionId) setNotice(error.message)
+            if (live && request === revision && (!sessionId || view !== 'view')) setNotice(error.message)
           }
         }
         reload.current = load
@@ -1558,7 +1608,7 @@ window.__ModuleLoader__.load({
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
         }
-      }, [sessionId, includeCatalog, enabled])
+      }, [sessionId, includeCatalog, enabled, view])
       const run = async (action, payload) => {
         if (inFlight.current) return null
         inFlight.current = true
@@ -1705,7 +1755,99 @@ window.__ModuleLoader__.load({
             notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
-    function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members' }) {
+    function RoomReview({ room, host, draftSource }) {
+      const { data, busy, notice, run } = useNativeData(room.id, false, true, 'review-view')
+      const [draftId, setDraftId] = React.useState('')
+      const [paragraphId, setParagraphId] = React.useState('')
+      const [addingDraft, setAddingDraft] = React.useState(Boolean(draftSource))
+      const [noteRevision, setNoteRevision] = React.useState(null)
+      const [replyTo, setReplyTo] = React.useState(null)
+      const [reviewerId, setReviewer] = React.useState(room.leadId)
+      const [error, setError] = React.useState('')
+      const reviews = data?.room.reviews || []
+      const draft = reviews.find(item => item.id === draftId) || reviews.at(-1)
+      const selected = draft?.paragraphs.find(item => item.id === paragraphId) || draft?.paragraphs[0]
+      const index = draft?.paragraphs.indexOf(selected)
+      const reviewers = room.members.filter(bot => bot.kind !== 'cli')
+      const reviewer = reviewers.find(bot => bot.id === reviewerId) || reviewers[0]
+      const changeParagraph = id => { setParagraphId(id); setReplyTo(null); setNoteRevision(null) }
+      const update = (action, fields) => run(action, { roomId: room.id, ...fields })
+      const submit = (event, action, fields, done) => {
+        event.preventDefault()
+        return update(action, { ...Object.fromEntries(new FormData(event.currentTarget)), ...fields }).then(result => {
+          if (result) done(result)
+        })
+      }
+      const askForReview = async () => {
+        if (!reviewer || !selected) return
+        setError('')
+        try {
+          const prompt = '@' + reviewer.mention + ' 请审校本群稿件第 ' + (index + 1) + ' 段。'
+            + '先用 conductor_review_paragraph 读取该段落（paragraphId: ' + selected.id
+            + '），再用 conductor_review_note 写入具体意见。可以附上完整的替换段落，最后只在群里确认批注已留下。'
+          appendRoomDraft(host, room.id, prompt)
+          await openNativeRoom(host, room.id)
+        } catch (failure) { setError(failure.message) }
+      }
+      const source = draftSource || ''
+      return h('section', { className: 'dshc-review', 'aria-label': '稿件批点' },
+        h('header', { className: 'dshc-review-head' },
+          draft && h('label', null, '审校稿', h('select', { value: draft.id, onChange: event => { setDraftId(event.target.value); changeParagraph('') } },
+            ...reviews.map(item => option(item.id, item.title)))),
+          h('button', { type: 'button', className: 'dshc-btn', onClick: () => setAddingDraft(true) }, '＋ 添加审校稿')),
+        !data && h('p', { role: 'status' }, notice || '正在读取稿件…'),
+        data && !draft && h('p', null, '粘贴一份稿件，或从 Bot 的长回复中选稿。按空行分段，批注会附在对应段落。'),
+        addingDraft && h(Dialog, { title: '添加审校稿', close: () => setAddingDraft(false) },
+          h('form', { className: 'dshc-profile-form', onSubmit: event => submit(event, 'review-create', {}, result => {
+            setDraftId(result.reviewId); changeParagraph(''); setAddingDraft(false)
+          }) },
+          h('label', null, '稿件名称', h('input', { name: 'title', maxLength: 80 })),
+          h('label', null, '稿件正文', h('textarea', { name: 'text', maxLength: 24000, rows: 9, required: true, defaultValue: source,
+            placeholder: '粘贴正文，用空行分段' })),
+          notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
+          h('footer', { className: 'dshc-dialog-actions' }, h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, '保存审校稿')))),
+        selected && h('div', { className: 'dshc-review-grid' },
+          h('section', { 'aria-label': '稿件正文' }, h('h3', null, draft.title),
+            ...draft.paragraphs.map((item, position) => h('button', { key: item.id, type: 'button',
+              className: 'dshc-review-paragraph', 'aria-pressed': item.id === selected.id,
+              'aria-label': '第 ' + (position + 1) + ' 段' + (item.revision ? '，已改' : ''),
+              onClick: () => changeParagraph(item.id) }, h('span', { className: 'dshc-tag' }, position + 1), h('span', null, item.text)))),
+          h('section', { 'aria-label': '当前段落批注' }, h('h3', null, '第 ' + (index + 1) + ' 段批注'),
+            !selected.notes.length && h('p', null, '本段还没有批注。'),
+            h('div', { className: 'dshc-review-notes' }, ...selected.notes.map(note => {
+              const bot = room.members.find(item => item.id === note.botId)
+              const status = note.accepted ? '已改' : note.revision !== selected.revision ? '旧版本' : note.replacement ? '待确认' : '建议'
+              return h('article', { key: note.id, className: 'dshc-review-note', 'data-accepted': note.accepted || undefined },
+                h('header', null, bot && h(BotAvatar, { bot, size: 22 }),
+                  h('strong', null, bot ? botLabel(bot) : note.botId ? '已离群的 Bot' : '你'), h('small', { className: 'dshc-tag' }, status)),
+                h('p', { className: 'dshc-review-text' }, note.text),
+                note.replacement && h('blockquote', { className: 'dshc-review-text' }, note.replacement),
+                ...note.replies.map(reply => h('p', { key: reply.id, className: 'dshc-review-text' }, h('strong', null, '你 '), reply.text)),
+                note.replacement && status === '待确认' && h('button', { type: 'button', className: 'dshc-btn', disabled: busy,
+                  onClick: () => update('review-accept', { paragraphId: selected.id, noteId: note.id }) }, '采纳'),
+                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setNoteRevision(null); setReplyTo(note.id) } }, '回复'),
+                replyTo === note.id && h('form', { className: 'dshc-profile-form dshc-review-form',
+                  onSubmit: event => submit(event, 'review-reply', { paragraphId: selected.id, noteId: note.id }, () => setReplyTo(null)) },
+                  h('label', null, '续批', h('textarea', { name: 'text', maxLength: 2000, required: true, rows: 2, autoFocus: true })),
+                  h('button', { className: 'dshc-btn', disabled: busy }, '保存回复')))
+            })),
+            h('div', { className: 'dshc-review-tools' },
+              h('button', { type: 'button', className: 'dshc-btn', onClick: () => { setReplyTo(null); setNoteRevision(selected.revision) } }, '新增批注'),
+              reviewer && h('div', { className: 'dshc-review-tools' },
+                h('select', { 'aria-label': '选择审校 Bot', value: reviewer.id, onChange: event => setReviewer(event.target.value) },
+                  ...reviewers.map(bot => option(bot.id, botLabel(bot)))),
+                h('button', { type: 'button', className: 'dshc-text-btn', onClick: askForReview }, '请 Bot 批注'))),
+            noteRevision !== null && h('form', { key: selected.id, className: 'dshc-profile-form dshc-review-form',
+              onSubmit: event => submit(event, 'review-note', { paragraphId: selected.id, revision: noteRevision }, () => setNoteRevision(null)) },
+              h('label', null, '批注意见', h('textarea', { name: 'text', maxLength: 2000, required: true, rows: 2, autoFocus: true })),
+              h('label', null, '建议改文（可选）', h('textarea', { name: 'replacement', maxLength: 4000, rows: 2 })),
+              h('footer', { className: 'dshc-dialog-actions' },
+                h('button', { type: 'button', className: 'dshc-btn', onClick: () => setNoteRevision(null) }, '取消'),
+                h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, '保存批注'))))),
+        !addingDraft && (notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice))
+    }
+
+    function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource }) {
       const { data, catalog } = useNativeData(undefined, true)
       const [panel, setPanel] = React.useState(initialPanel)
       const [selected, setSelected] = React.useState(null)
@@ -1716,11 +1858,13 @@ window.__ModuleLoader__.load({
       const [leadId, setLead] = React.useState(null)
       const update = (action, fields) => run(action, { roomId: room.id, ...fields })
       const member = room.members.find(m => m.id === selected)
+      const suggestion = (room.suggestions || []).find(item => item.id === confirming)
+      const suggestingBot = room.members.find(bot => bot.id === suggestion?.botId)
       const choices = data?.bots.filter(b => !room.members.some(m => m.id === b.id)) || []
       const { hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const spaces = (host?.get?.('workspaces')?.list?.getSnapshot()?.items || [])
         .filter(workspace => !hiddenWorkspaceIds.includes(workspace.workspaceId))
-      const tabs = [['members', '成员'], ['work', '分工'], ['settings', '设置'],
+      const tabs = [['members', '成员'], ['work', '分工'], ['review', '批点'], ['settings', '设置'],
         ...(room.failed || panel === 'deliveries' ? [['deliveries', '投递']] : []), ...(room.archive ? [['archive', '旧群记录']] : [])]
       return h('section', { className: 'dshc-room-details' },
         h('header', { className: 'dshc-room-details-head' },
@@ -1753,6 +1897,7 @@ window.__ModuleLoader__.load({
               h('h3', null, '群记录'), ...room.activity.slice().reverse().map(item => h('article', { key: item.id },
                 h('span', null, item.text), h('small', null, formatClock(item.at)))))),
           panel === 'work' && h(RoomWork, { room, host }),
+          panel === 'review' && h(RoomReview, { room, host, draftSource }),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
               e.preventDefault(); update('title', { title: new FormData(e.currentTarget).get('title') })
@@ -1791,16 +1936,21 @@ window.__ModuleLoader__.load({
               if (await update('rules', { rules: new FormData(e.currentTarget).get('rules') })) setEditingRules(false)
             } },
               h('p', null, room.workspaceId ? (workspaceLabel(spaces.find(item => item.workspaceId === room.workspaceId)) || '当前工作区') + ' · 适用于此工作区内关联的群聊' : '适用于当前群聊'),
+              h('small', null, '这些规则优先于 Bot 的通用偏好。'),
               h('label', null, room.workspaceId ? '工作区共享的项目规则' : '规则正文',
                 h('textarea', { name: 'rules', defaultValue: room.rules, maxLength: 4000, rows: 5 })),
               room.workspaceId && h('div', { className: 'dshc-settings-block' }, h('h3', null, '适用群聊'),
                 ...(data?.rooms || []).filter(other => other.workspaceId === room.workspaceId).map(other => h('p', { key: other.id }, other.title))),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
-              h('footer', { className: 'dshc-dialog-actions' }, h('button', { className: 'dshc-btn dshc-btn-primary' }, '保存规则')))),
-          confirming && (room.suggestions || []).some(item => item.id === confirming) &&
+              h('footer', { className: 'dshc-dialog-actions' },
+                h('button', { type: 'button', className: 'dshc-btn', onClick: () => setEditingRules(false) }, '取消'),
+                h('button', { className: 'dshc-btn dshc-btn-primary' }, '保存规则')))),
+          suggestion &&
             h(Dialog, { title: '确认通用偏好', close: () => setConfirming(null) },
               h('p', null, '来源 · ' + room.title),
-              h('p', null, room.suggestions.find(item => item.id === confirming)?.rule),
+              suggestingBot && h('div', { className: 'dshc-profile-hero' }, h(BotAvatar, { bot: suggestingBot, size: 35 }), h('strong', null, botLabel(suggestingBot))),
+              h('p', null, suggestion.rule),
+              h('small', null, '确认后，只同步这条偏好文字。'),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
               h('footer', { className: 'dshc-dialog-actions' }, ...[false, true].map(accept =>
                 h('button', { key: String(accept), type: 'button', className: 'dshc-btn' + (accept ? ' dshc-btn-primary' : ''),
@@ -1845,16 +1995,25 @@ window.__ModuleLoader__.load({
         const ticker = setInterval(() => setNow(Date.now()), 1000)
         return () => clearInterval(ticker)
       }, [running])
-      const followUp = async task => {
-        const excerpt = value => String(value).slice(0, 1400).replaceAll('@', '＠')
-        const quoted = excerpt(task.reply).split('\n').map(line => '> ' + line).join('\n')
-        const prompt = '请根据本群的这条分工回执继续分析，并给出下一步建议。\n\n分工：'
-          + excerpt(task.goal) + '\n\n回执摘录：\n' + quoted
+      const draftPrompt = async prompt => {
         try {
           appendRoomDraft(host, room.id, prompt)
           await openNativeRoom(host, room.id)
         } catch (failure) { setError(failure.message) }
       }
+      const followUp = task => {
+        const excerpt = value => String(value).slice(0, 1400).replaceAll('@', '＠')
+        const quoted = excerpt(task.reply).split('\n').map(line => '> ' + line).join('\n')
+        const prompt = '请根据本群的这条分工回执继续分析，并给出下一步建议。\n\n分工：'
+          + excerpt(task.goal) + '\n\n回执摘录：\n' + quoted
+        return draftPrompt(prompt)
+      }
+      const member = room.members.find(item => item.id !== room.leadId)
+      const shortcuts = [
+        ...(member ? [['派工给 ' + (member.nickname || botLabel(member)), '请主管把以下任务分配给「' + botLabel(member) + '」，收到回执后汇总。\n\n任务：']] : []),
+        ['整理待核实项', '请列出本轮仍待核实的结论及需要补齐的依据。'],
+        ['起草收工总结', '请汇总本轮已完成事项、未解决问题和当前能交付的结果。'],
+      ]
       const status = (task, working = false) => {
         const state = task?.status || (working ? 'running' : 'idle')
         const caption = task ? workLabels[state] : working ? '正在回复' : '待分工'
@@ -1875,8 +2034,11 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dshc-duty-person' }, h(BotAvatar, { bot, size: 26 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, bot.nickname || botLabel(bot)),
                   h('small', null, [bot.id === room.leadId && '主管', bot.role].filter(Boolean).join(' · ') || bot.modelName))),
+              task && h('small', { className: 'dshc-duty-goal', title: task.goal }, task.goal),
               status(task, bot.working))
-          }))),
+          })),
+          h('div', { className: 'dshc-fleet-filters', 'aria-label': '准备群聊指令' }, ...shortcuts.map(([label, prompt]) =>
+            h('button', { key: label, type: 'button', className: 'dshc-btn', onClick: () => draftPrompt(prompt) }, label)))),
         h('section', { className: 'dshc-duty-receipts', 'aria-label': '分工回执' },
           h('h3', null, '分工回执'),
           !tasks.length && h('p', null, '主管派工后，可以在这里查看每位成员的任务和结果。'),
@@ -1892,13 +2054,13 @@ window.__ModuleLoader__.load({
 
     let roomDetailRequest
 
-    function openRoomDetails(host, sessionId, panel = 'members') {
-      roomDetailRequest = { sessionId, panel }
+    function openRoomDetails(host, sessionId, panel = 'members', draftSource) {
+      roomDetailRequest = { sessionId, panel, draftSource }
       host.get('layout').selectPanel(DETAILS_PANEL_ID)
     }
 
     function RoomPage({ host }) {
-      const { sessionId, panel } = roomDetailRequest || {}
+      const { sessionId, panel, draftSource } = roomDetailRequest || {}
       const { data, busy, notice, run } = useNativeData(sessionId, false, Boolean(sessionId))
       const [error, setError] = React.useState('')
       const close = () => sessionId
@@ -1910,7 +2072,7 @@ window.__ModuleLoader__.load({
           h('span', null, '群详情',
             h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': '关闭群详情', onClick: close }, '×'))),
         error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
-        data?.room ? h(RoomDetails, { key: sessionId + '/' + panel, room: data.room, busy, notice, run, host, initialPanel: panel })
+        data?.room ? h(RoomDetails, { key: sessionId + '/' + panel, room: data.room, busy, notice, run, host, initialPanel: panel, draftSource })
           : h('p', { role: 'status' }, '正在加载群详情…'))
     }
 
@@ -1933,7 +2095,11 @@ window.__ModuleLoader__.load({
           label),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-duty-trigger', 'data-active': activeCount > 0,
           'aria-label': activeCount ? '值班板，' + activeCount + ' 项分工进行中' : '值班板',
-          onClick: () => openRoomDetails(host, sessionId, 'work') }, '值班板', activeCount > 0 && h('b', null, activeCount + ' 项进行中')))
+          onClick: () => openRoomDetails(host, sessionId, 'work') }, '值班板', activeCount > 0 && h('b', null, activeCount + ' 项进行中')),
+        h('button', { type: 'button', className: 'dshc-room-header-button',
+          onClick: () => openRoomDetails(host, sessionId, 'review') }, '批点'),
+        room.suggestions?.length > 0 && h('button', { type: 'button', className: 'dshc-room-header-button',
+          onClick: () => openRoomDetails(host, sessionId, 'settings') }, '待确认偏好'))
     }
 
     function GroupHero({ host, sessionId }) {
@@ -2086,62 +2252,117 @@ window.__ModuleLoader__.load({
       }, [visible])
 
       return visible && h('div', { ref: seat, className: 'dshc-dock-seat' },
-        h(ConductorDock, { host, sessionId, activation }))
+        h(ConductorDock, { host, sessionId, activation, activePanel: panel }))
     }
 
-    function ConductorDock({ host, sessionId, activation }) {
+    const DOCK_TABS = [['rooms', '群聊'], ['bots', 'Bot'], ['fleet', '舰队']]
+    const fleetJumps = new Set()
+
+    function ConductorDock({ host, sessionId, activation, activePanel }) {
       const { data, catalog, current, notice, busy, run, reload } = useNativeData(undefined, true)
       const { hiddenWorkspaceIds, rooms: liveRooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const [query, setQuery] = React.useState('')
+      const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
+      const directBot = directs.find(item => item.id === sessionId)?.bot.id
+      const [conversationTab, setConversationTab] = React.useState('rooms')
+      const tab = activePanel === FLEET_PANEL_ID ? 'fleet'
+        : activePanel === GROUP_PANEL_ID ? (view === 'legacy' ? 'rooms' : 'bots')
+          : !activePanel && directBot ? conversationTab : 'rooms'
+      const [queries, setQueries] = React.useState({ rooms: '', bots: '' })
       const [cursor, setCursor] = React.useState(-1)
       const [creating, setCreating] = React.useState(false)
+      const [botEditor, setBotEditor] = React.useState(null)
       const [opening, setOpening] = React.useState(false)
       const [error, setError] = React.useState('')
       const dock = React.useRef(null)
       const field = React.useRef(null)
-      const closeCreate = () => setCreating(false)
+      const tabs = React.useRef(null)
+      const previousRoom = React.useRef(null)
+      const dockId = React.useId()
+      const tabId = id => dockId + '-' + id + '-tab'
+      const panelId = id => dockId + '-' + id + '-panel'
+      const query = queries[tab] || ''
       const needle = query.trim().toLowerCase()
       const matches = (...values) => !needle || values.some(value => value?.toLowerCase().includes(needle))
       const rooms = liveRooms.filter(room => matches(room.title, ...room.members.map(botLabel)))
       const bots = (data?.bots || []).filter(bot => matches(botLabel(bot), bot.role, bot.model, bot.provider))
-      const rows = [...rooms.map(room => ({ type: 'room', value: room })), ...bots.map(bot => ({ type: 'bot', value: bot }))]
-      const activeRoom = liveRooms.find(room => room.id === sessionId)
+      const botRows = bots.map(bot => ({ type: 'bot', value: bot }))
+      const rows = tab === 'rooms' ? [...rooms.map(room => ({ type: 'room', value: room })), ...botRows] : botRows
+      const currentRoomId = activePanel === DETAILS_PANEL_ID ? roomDetailRequest?.sessionId : sessionId
+      const activeRoom = liveRooms.find(room => room.id === currentRoomId)
       const chiefId = activeRoom?.leadId || liveRooms[0]?.leadId
       const chief = data?.bots.find(bot => bot.id === chiefId)
-      const directBot = directs.find(item => item.id === sessionId)?.bot.id
+      React.useEffect(() => { if (activeRoom) previousRoom.current = activeRoom.id }, [activeRoom])
 
       React.useEffect(() => {
-        if (creating || !field.current || !activation || activation === focusedActivation) return
+        if (!activation || activation === focusedActivation) return
         focusedActivation = activation
+        setConversationTab('rooms')
         reload.current?.()
-        field.current.focus({ preventScroll: true })
-      }, [activation, creating, reload])
+        const target = field.current || tabs.current?.querySelector('[aria-selected="true"]')
+        target?.focus({ preventScroll: true })
+      }, [activation, reload])
 
-      const beginCreate = () => { setError(''); setCreating(true) }
-      const activate = async row => {
+      const changeQuery = (value, view = tab) => {
+        setQueries(previous => ({ ...previous, [view]: value }))
+        setCursor(-1)
+      }
+      const changeTab = id => {
+        setCursor(-1)
+        setError('')
+        if (id === 'bots') openDirectory(host, 'bots')
+        else if (id === 'fleet') host.get('layout').selectPanel(FLEET_PANEL_ID)
+        else {
+          setConversationTab('rooms')
+          if (!activeRoom && (directBot || !sessionId) && previousRoom.current) {
+            openNativeRoom(host, previousRoom.current).catch(failure => setError(failure.message))
+          } else host.get('layout').selectPanel(null)
+        }
+      }
+      const onTabKey = event => {
+        const index = DOCK_TABS.findIndex(([id]) => id === tab)
+        const indices = { Home: 0, End: DOCK_TABS.length - 1,
+          ArrowLeft: (index + DOCK_TABS.length - 1) % DOCK_TABS.length,
+          ArrowRight: (index + 1) % DOCK_TABS.length }
+        const next = indices[event.key]
+        if (typeof next !== 'number') return
+        event.preventDefault()
+        changeTab(DOCK_TABS[next][0])
+        tabs.current?.children[next]?.focus()
+      }
+      const closeCreate = () => setCreating(false)
+      const closeBot = () => setBotEditor(null)
+      const beginCreate = () => {
+        if (!data) return
+        setError('')
+        if (tab === 'rooms') setCreating(true)
+        else setBotEditor({})
+      }
+      const activate = async (row, view = tab) => {
         if (opening) return
-        if (!row) {
-          if (data) beginCreate()
+        if (!row) { beginCreate(); return }
+        if (view === 'bots' && row.type === 'bot') {
+          setBotEditor({ bot: row.value })
           return
         }
         setOpening(true)
         setError('')
         try {
           if (row.type === 'room') await openNativeRoom(host, row.value.id)
-          else await openBotChat(host, row.value.id)
-          setQuery('')
-          setCursor(-1)
+          else {
+            setConversationTab(view === 'direct' ? 'bots' : 'rooms')
+            await openBotChat(host, row.value.id)
+          }
+          if (view === 'rooms') changeQuery('', 'rooms')
         } catch (failure) {
           setError(failure.message)
         } finally { setOpening(false) }
       }
       const onSearchKey = event => {
         if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape' && needle) {
+        if (event.key === 'Escape' && query) {
           event.preventDefault()
           event.stopPropagation()
-          setQuery('')
-          setCursor(-1)
+          changeQuery('')
         } else if (event.key === 'Enter') {
           event.preventDefault()
           activate(cursor === 0 ? undefined : rows[Math.max(0, cursor - 1)])
@@ -2151,67 +2372,86 @@ window.__ModuleLoader__.load({
           const next = cursor < 0 ? (event.key === 'ArrowDown' ? 0 : count - 1)
             : (cursor + (event.key === 'ArrowDown' ? 1 : count - 1)) % count
           setCursor(next)
-          dock.current?.querySelector('[data-dshc-result="' + next + '"]')?.scrollIntoView({ block: 'nearest' })
+          dock.current?.querySelector('[role="tabpanel"]:not([hidden]) [data-dshc-result="' + next + '"]')
+            ?.scrollIntoView({ block: 'nearest' })
         }
       }
-      const result = (row, index) => {
+      const search = (view, label) => h('label', { className: 'dshc-dock-search' },
+        h('span', { 'aria-hidden': true }, '⌕'),
+        h('input', { ref: tab === view ? field : null, value: queries[view], type: 'search', placeholder: label, 'aria-label': label,
+          onChange: event => changeQuery(event.target.value, view), onKeyDown: onSearchKey }))
+      const create = label => h('button', { type: 'button', className: 'dshc-dock-create', 'data-dshc-result': 0,
+        'data-highlight': cursor === 0 || undefined, disabled: !data, onClick: beginCreate },
+        h('span', { 'aria-hidden': true }, '＋'), h('strong', null, label))
+      const result = (row, index, view = 'rooms') => {
         const { type, value } = row
         const isRoom = type === 'room'
-        const selected = isRoom ? value.id === sessionId : value.id === directBot
+        const selected = isRoom ? value.id === currentRoomId : value.id === directBot
         return h('button', { key: type + value.id, 'data-dshc-result': index + 1, type: 'button', className: 'dshc-directory-row',
-          'aria-current': selected ? 'page' : undefined, 'data-highlight': cursor === index + 1 || undefined, disabled: opening,
-          onClick: () => activate(row) },
+          'aria-current': selected ? 'page' : undefined, 'data-highlight': tab === view && cursor === index + 1 || undefined, disabled: opening,
+          'aria-label': view === 'bots' ? '编辑 ' + botLabel(value) : undefined,
+          onClick: () => activate(row, view) },
           isRoom ? h(AvatarStack, { members: value.members, leadId: value.leadId, size: 23 })
             : h(BotAvatar, { bot: value, size: 26 }),
           h('span', { className: 'dshc-row-copy' }, h('strong', null, isRoom ? value.title : botLabel(value)),
             h('small', null, isRoom ? value.preview || value.members.length + ' 位成员' : value.role || value.modelName)),
-          !isRoom && h('span', { className: 'dshc-tag' }, 'Bot'))
+          !isRoom && h('span', { className: 'dshc-tag' }, value.kind === 'cli' ? 'CLI Bot' : 'Bot'))
       }
+      const panel = (id, children) => h('div', { id: panelId(id), role: 'tabpanel', 'aria-labelledby': tabId(id),
+        className: 'dshc-dock-panel', hidden: tab !== id }, children)
+      const loading = !data && h('p', { role: 'status' }, notice || '正在载入…')
+      const footer = h('footer', { className: 'dshc-dock-footer' }, h('small', null, '↑↓ 选择 · Enter 打开 · Esc 清空'))
       return h('aside', { ref: dock, className: 'dshc-conductor-dock', 'aria-label': '指挥官列' },
-        h('header', { className: 'dshc-dock-head' },
-          h('h2', null, creating ? '新建群聊' : '指挥官'),
-          creating ? h('button', { type: 'button', className: 'dshc-text-btn', onClick: closeCreate }, '返回')
-            : h('span', null, '群聊与 Bot')),
-        creating ? h('fieldset', { disabled: busy, className: 'dshc-dock-wizard' },
+        h('header', { className: 'dshc-dock-head' }, h('h2', null, '指挥官'),
+        tab === 'rooms' && creating && h('button', { type: 'button', className: 'dshc-text-btn', onClick: closeCreate }, '返回群聊')),
+        h('div', { ref: tabs, className: 'dshc-dock-tabs', role: 'tablist', 'aria-label': '指挥官视图', onKeyDown: onTabKey },
+          ...DOCK_TABS.map(([id, label]) => h('button', { key: id, id: tabId(id), type: 'button', role: 'tab',
+            'aria-controls': panelId(id), 'aria-selected': tab === id, tabIndex: tab === id ? 0 : -1, onClick: () => changeTab(id) }, label))),
+        panel('rooms', creating ? h('fieldset', { disabled: busy, className: 'dshc-dock-wizard' },
           h(CreateRoom, { spaces: projectSpaces(host, hiddenWorkspaceIds), bots: data.bots, catalog, current,
-            connections: data.connections, cliAgents: data.cliAgents,
-            initialTitle: query.trim(), run: async (action, payload) => {
+            connections: data.connections, cliAgents: data.cliAgents, initialTitle: queries.rooms.trim(), run: async (action, payload) => {
               const created = await run(action, payload)
-              if (created?.room) {
-                await activate({ type: 'room', value: created.room })
-                setQuery('')
-                setCursor(-1)
-              }
+              if (created?.room) await activate({ type: 'room', value: created.room }, 'rooms')
               return created
             }, saveBot: run, close: closeCreate, notice }),
           notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
-          : h(React.Fragment, null,
+          : tab === 'rooms' && h(React.Fragment, null,
             h('div', { className: 'dshc-dock-chief' },
               chief ? h(BotAvatar, { bot: chief, size: 39 }) : h(CommanderMascot, { size: 39 }),
               h('div', { className: 'dshc-row-copy' },
                 h('div', { className: 'dshc-chief-label' }, h('strong', null, chief?.nickname || chief?.modelName || '群主管'),
                   chief && h('span', { className: 'dshc-lead-tag' }, '主管')),
                 h('small', null, '不点名时由主管接手'))),
-            h('label', { className: 'dshc-dock-search' },
-              h('span', { 'aria-hidden': true }, '⌕'),
-              h('input', { ref: field, value: query, type: 'search', placeholder: '搜索群聊或成员', 'aria-label': '搜索群聊或成员',
-                onChange: event => { setQuery(event.target.value); setCursor(-1) }, onKeyDown: onSearchKey })),
-            h('button', { type: 'button', className: 'dshc-dock-create', 'data-dshc-result': 0,
-              'data-highlight': cursor === 0 || undefined, disabled: !data, onClick: beginCreate },
-              h('span', { 'aria-hidden': true }, '＋'), h('strong', null, needle ? '创建群聊「' + query.trim() + '」' : '创建群聊')),
-            h('div', { className: 'dshc-dock-results' },
-              !data && h('p', { role: 'status' }, notice || '正在载入…'),
-              data && !rows.length && h('p', { role: 'status' }, needle ? '没有匹配的群聊或 Bot。按回车创建同名群聊。' : '创建群聊，或先在 Bot 列表添加成员。'),
-              rooms.length > 0 && h('section', { 'aria-label': '群聊列表' }, h('h3', null, '群聊'), ...rows.slice(0, rooms.length).map(result)),
-              bots.length > 0 && h('section', { 'aria-label': '成员列表' }, h('h3', null, '成员'), ...rows.slice(rooms.length).map((row, i) => result(row, rooms.length + i)))),
-            (notice || error) && data && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice),
-            h('footer', { className: 'dshc-dock-footer' },
-              h('nav', { 'aria-label': '指挥官管理' },
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'bots') }, '管理 Bot'),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'cli') }, 'CLI 连接'),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => host.get('layout').selectPanel(FLEET_PANEL_ID) }, '舰队状态'),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'legacy') }, '旧群升级')),
-              h('small', null, '↑↓ 选择 · Enter 打开 · Esc 清空'))))
+            search('rooms', '搜索群聊或成员'),
+            create(needle ? '创建群聊「' + query.trim() + '」' : '创建群聊'),
+            h('div', { className: 'dshc-dock-results' }, loading,
+              data && !rows.length && h('p', { role: 'status' }, needle ? '没有匹配的群聊或 Bot。按回车创建同名群聊。' : '创建群聊，或先在 Bot 页添加成员。'),
+              rooms.length > 0 && h('section', { 'aria-label': '群聊列表' }, h('h3', null, '群聊'), ...rows.slice(0, rooms.length).map((row, index) => result(row, index))),
+              bots.length > 0 && h('section', { 'aria-label': '成员列表' }, h('h3', null, '成员'), ...rows.slice(rooms.length).map((row, index) => result(row, rooms.length + index))),
+              data?.legacy?.length > 0 && h('button', { type: 'button', className: 'dshc-text-btn dshc-dock-legacy',
+                onClick: () => openDirectory(host, 'legacy') }, '待升级的旧群', h('small', null, data.legacy.length + ' 个'))),
+            footer)),
+        panel('bots', tab === 'bots' && h(React.Fragment, null,
+          search('bots', '搜索 Bot'), create('创建 Bot'),
+          h('div', { className: 'dshc-dock-results' }, loading,
+            data && !bots.length && h('p', { role: 'status' }, needle ? '没有匹配的 Bot' : '创建 Bot 后，可以和它私聊或把它加入群聊。'),
+            ...botRows.map((row, index) => h('div', { key: row.value.id, className: 'dshc-dock-bot-row' },
+              result(row, index, 'bots'),
+              h('button', { type: 'button', className: 'dshc-text-btn', disabled: opening,
+                'aria-label': '私聊 ' + botLabel(row.value), onClick: () => activate(row, 'direct') }, '私聊')))),
+          h('footer', { className: 'dshc-dock-footer' }, h('nav', { 'aria-label': 'Bot 管理' },
+            h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'cli') }, 'CLI 连接'))))),
+        panel('fleet', tab === 'fleet' && h('div', { className: 'dshc-dock-results' },
+          h('section', { 'aria-label': '舰队成员' }, h('h3', null, 'CLI'),
+            ...CREW.map(crew => h('button', { key: crew.id, type: 'button', className: 'dshc-directory-row', onClick: () => {
+              for (const jump of fleetJumps) jump(crew.id)
+            } }, h(CrewAvatar, { crew, size: 26 }), h('span', { className: 'dshc-row-copy' }, h('strong', null, crew.name))))))),
+        tab !== 'fleet' && (notice || error) && data && !creating && !botEditor && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice),
+        botEditor && h(Dialog, { close: closeBot, title: botEditor.bot ? '编辑 Bot' : '创建 Bot' },
+          h('fieldset', { disabled: busy }, h(BotForm, { bot: botEditor.bot, catalog, current, bots: data.bots,
+            connections: data.connections, cliAgents: data.cliAgents, run, close: closeBot,
+            openCli: () => { closeBot(); openDirectory(host, 'cli') } }),
+          notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
     function GroupsHome({ host }) {
@@ -2342,8 +2582,128 @@ window.__ModuleLoader__.load({
             body && h('div', { className: 'dshc-group-bubble' }, failure
               ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, '投递失败'), h('p', null, failure),
                 h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, '查看投递与重试'))
-              : h(MarkdownText, { text: body, labels: groupMarkdownLabels, streaming: props.node.data.status === 'running' }))))
+              : h(React.Fragment, null,
+                h(MarkdownText, { text: body, labels: groupMarkdownLabels, streaming: props.node.data.status === 'running' }),
+                room && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
+                  && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'review', body) },
+                    '审校此稿')))))
       }))
+    }
+
+    const MENTION_TABS = [['members', '成员'], ['files', '文件'], ['sessions', '对话']]
+    const NO_MEMBER_MATCH = 'conductor:no-member-match'
+
+    function MentionPopover({ state, headers, onPick, onCrumb, onHover, onDismiss }) {
+      const [tab, setTab] = React.useState(state.hit?.quoted ? 'files' : 'members')
+      const root = React.useRef(null)
+      const groups = state.groups || []
+      const rows = groups.filter(group => group.status === 'ready')
+        .flatMap(group => group.items.flatMap((item, index) => item.value === NO_MEMBER_MATCH ? [] : [{ item, index, source: group.source }]))
+        .filter(row => (row.source === 'conductor-members' ? 'members' : row.item.icon === 'session' ? 'sessions' : 'files') === tab)
+      const highlight = rows.findIndex(row => row.source === state.highlight?.source && row.index === state.highlight?.index)
+      const selected = Math.max(0, highlight)
+      const first = rows[0]
+      const pending = groups.some(group => group.status === 'pending' && (tab === 'members') === (group.source === 'conductor-members'))
+      const crumbs = tab === 'files' ? headers?.getSnapshot().get('reference') : null
+      const focus = index => {
+        const row = rows[index]
+        if (row) onHover?.(row.source, row.index)
+      }
+      const pick = (row, action) => {
+        if (row) onPick(row.source, row.index, action)
+      }
+      React.useLayoutEffect(() => {
+        const element = root.current
+        const card = element?.closest('[data-composer-card]')
+        if (!card) return
+        const reserve = () => card.style.setProperty('--dshc-mention-space', element.offsetHeight + 8 + 'px')
+        const observer = new ResizeObserver(reserve)
+        reserve()
+        observer.observe(element)
+        return () => { observer.disconnect(); card.style.removeProperty('--dshc-mention-space') }
+      }, [])
+      React.useEffect(() => {
+        if (highlight < 0 && first) onHover?.(first.source, first.index)
+        root.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+      }, [highlight, tab, first?.source, first?.index, onHover])
+      React.useEffect(() => {
+        if (state.hit?.quoted) setTab('files')
+      }, [state.hit?.quoted])
+      React.useEffect(() => {
+        const card = root.current?.closest('[data-composer-card]')
+        if (!card) return
+        const press = event => {
+          if (event.isComposing || event.keyCode === 229 || !(event.target instanceof Element)
+            || !card.contains(event.target) || !event.target.closest('[contenteditable=true],textarea')) return
+          const { key } = event
+          if ((key === 'ArrowLeft' || key === 'ArrowRight') && event.altKey) {
+            const current = MENTION_TABS.findIndex(([id]) => id === tab)
+            const next = (current + (key === 'ArrowLeft' ? 2 : 1)) % MENTION_TABS.length
+            setTab(MENTION_TABS[next][0])
+          } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+            if (rows.length) focus((selected + (key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length)
+          } else if (key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) pick(rows[selected])
+          else if (key === 'Tab' && !event.shiftKey && rows[selected]?.item.drill) pick(rows[selected], 'drill')
+          else if (key === 'Escape') onDismiss()
+          else return
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        const outside = event => {
+          if (event.target instanceof Node && !card.contains(event.target)) onDismiss()
+        }
+        document.addEventListener('keydown', press, true)
+        document.addEventListener('pointerdown', outside, true)
+        return () => {
+          document.removeEventListener('keydown', press, true)
+          document.removeEventListener('pointerdown', outside, true)
+        }
+      })
+      return h('div', { ref: root, className: 'dshc-mention-menu', 'data-trigger-menu': '', 'aria-label': '群聊提及' },
+        h('div', { className: 'dshc-mention-tabs', role: 'group', 'aria-label': '提及类型' },
+          ...MENTION_TABS.map(([id, label]) => h('button', { key: id, type: 'button', 'aria-pressed': tab === id,
+            onMouseDown: event => event.preventDefault(), onClick: () => setTab(id) }, label))),
+        crumbs?.length > 0 && h('nav', { className: 'dshc-mention-tabs', 'aria-label': '文件路径' }, ...crumbs.map((crumb, index) =>
+          h('button', { key: crumb.value, type: 'button', disabled: crumb.current, onMouseDown: event => event.preventDefault(),
+            onClick: () => onCrumb?.('reference', index) }, crumb.label))),
+        h('div', { className: 'dshc-mention-viewport', role: 'listbox', 'aria-label': '提及候选' },
+          !rows.length && h('p', { role: 'status' }, pending ? '正在查找…' : '没有匹配的' + (tab === 'members' ? '群成员' : tab === 'files' ? '文件' : '对话')),
+          ...rows.map((row, index) => h('div', { key: row.source + '/' + row.index, role: 'option',
+            id: 'dsh-slash-option-' + row.source + '-' + row.index, 'aria-selected': index === selected,
+            className: 'dshc-mention-option', onMouseMove: () => focus(index) },
+            h('button', { type: 'button', tabIndex: -1, onMouseDown: event => event.preventDefault(), onClick: () => pick(row) },
+              typeof row.item.icon === 'function' ? h(row.item.icon) : h('span', { className: 'dshc-mention-icon', 'aria-hidden': true },
+                tab === 'members' ? '@' : tab === 'sessions' ? '▤' : row.item.icon === 'folder' ? '▱' : '▧'),
+              h('span', { className: 'dshc-row-copy' }, h('strong', null, row.item.name), row.item.description && h('small', null, row.item.description)),
+              tab === 'members' && row.item.value !== '所有人' && h('span', { className: 'dshc-tag' }, 'Bot')),
+            row.item.drill && h('button', { type: 'button', tabIndex: -1, className: 'dshc-text-btn', 'aria-label': '打开文件夹',
+              onMouseDown: event => event.preventDefault(), onClick: () => pick(row, 'drill') }, '›')))),
+        h('footer', null, '↑↓ 选择 · Enter 插入 · Esc 收起'))
+    }
+
+    function GroupInputMenu({ sessionId, original, ...props }) {
+      const { rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const state = React.useSyncExternalStore(fn => props.menu.subscribe(fn), () => props.menu.getSnapshot())
+      if (!state.open || state.hit?.trigger !== '@' || !rooms.some(room => room.id === sessionId)) return h(original, props)
+      return h(MentionPopover, { ...props, state })
+    }
+
+    function installGroupInputMenu(ctx) {
+      if (!ctx.slots.subscribe || !ctx.slots.entries) return
+      const name = 'conversation.input.overlay'
+      let unregister
+      let disposed = false
+      const sync = () => {
+        if (disposed || unregister) return
+        const original = ctx.slots.entries(name).find(entry => entry.options.id === 'slash-menu' && (entry.options.priority ?? 0) === 0)
+        if (!original) return
+        unregister = ctx.slots.register({ ...original.options, name, priority: -5, locale: original.locale,
+          inject: (...args) => ({ ...original.inject?.(...args), sessionId: args[0] }),
+        }, props => h(GroupInputMenu, { ...props, original: original.component }))
+      }
+      const off = ctx.slots.subscribe(name, () => queueMicrotask(sync))
+      queueMicrotask(sync)
+      return () => { disposed = true; off(); unregister?.() }
     }
 
     function installGroupReplies(ctx) {
@@ -2423,6 +2783,23 @@ window.__ModuleLoader__.load({
       const [checking, setChecking] = React.useState(false)
       const [action, setAction] = React.useState(null)
       const [taskDraft, setTaskDraft] = React.useState('')
+      const [filter, setFilter] = React.useState('all')
+      const page = React.useRef(null)
+
+      React.useEffect(() => {
+        let frame
+        const jump = id => {
+          setFilter('all')
+          cancelAnimationFrame(frame)
+          frame = requestAnimationFrame(() => {
+            const card = page.current?.querySelector('[data-fleet-agent="' + id + '"]')
+            card?.scrollIntoView({ block: 'nearest' })
+            card?.focus({ preventScroll: true })
+          })
+        }
+        fleetJumps.add(jump)
+        return () => { fleetJumps.delete(jump); cancelAnimationFrame(frame) }
+      }, [])
 
       React.useEffect(() => {
         const id = setInterval(() => setNowMs(Date.now()), 1000)
@@ -2566,6 +2943,14 @@ window.__ModuleLoader__.load({
       }
 
       const runs = crewState(state)
+      const fleetFilters = [
+        ['all', '全部', () => true],
+        ['active', '执行中', status => status === 'running' || status === 'cancelling'],
+        ['ready', '已完成', status => status === 'success'],
+        ['attention', '需处理', status => ['failed', 'timeout', 'terminated'].includes(status)],
+      ]
+      const matchesStatus = fleetFilters.find(([id]) => filter === id)[2]
+      const visibleCrew = CREW.filter(crew => matchesStatus(statusKey(runs.get(crew.id) ?? null)))
       const historyLimit = Number(state?.settings?.historyLimit) || 50
       // One row per run: do not count both the start and completion as two logs.
       const events = [...(Array.isArray(state?.active) ? state.active : []),
@@ -2576,7 +2961,7 @@ window.__ModuleLoader__.load({
           agentName: run.agentName, taskPreview: run.taskPreview,
           at: run.endedAt ?? run.startedAt, durationMs: run.durationMs }))
 
-      return h('div', { className: 'dshc-page' },
+      return h('div', { ref: page, className: 'dshc-page' },
         h('div', { className: 'dshc-inner' },
           h('header', { className: 'dshc-bar' },
             h('div', { className: 'dshc-brand' }, h(CommanderMascot, { size: 38 }), h('h1', null, t('title'))),
@@ -2592,8 +2977,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshc-view' },
           h('div', { className: 'dshc-section-title' },
             h('h2', null, t('section.fleet'))),
+          host?.get?.('layout') && h('div', { className: 'dshc-fleet-filters', role: 'group', 'aria-label': '筛选舰队状态' },
+            ...fleetFilters.map(([id, label]) => h('button', { key: id, type: 'button', className: 'dshc-btn',
+              'aria-pressed': filter === id, onClick: () => setFilter(id) }, label))),
+          !visibleCrew.length && h('p', { role: 'status', className: 'dshc-empty' }, '没有处于此状态的 CLI。'),
           h('div', { className: 'dshc-fleet' },
-            CREW.map((crew) => h(FleetCard, {
+            visibleCrew.map((crew) => h(FleetCard, {
               key: crew.id,
               crew,
               run: runs.get(crew.id) ?? null,
@@ -2675,9 +3064,11 @@ window.__ModuleLoader__.load({
             section: '群成员 · Bot', value: m.mention }))
           rows.push({ name: '所有人', section: '群成员 · Bot', value: '所有人' })
           const needle = query.trim().toLowerCase()
-          return rows.filter(row => (row.label || row.name).toLowerCase().includes(needle))
+          const matches = rows.filter(row => (row.label || row.name).toLowerCase().includes(needle))
+          // The host closes a fully empty picker, which makes Enter submit the draft.
+          return matches.length ? matches : [{ name: '没有匹配的群成员', section: '群成员 · Bot', value: NO_MEMBER_MATCH }]
         },
-        onPick: ({ candidate }) => ({
+        onPick: ({ candidate }) => candidate.value === NO_MEMBER_MATCH ? undefined : ({
           insert: { source: 'conductor-members', ref: candidate.value, label: '@' + (candidate.label || candidate.name),
             clipboardText: '@' + candidate.value + ' ' },
         }),
@@ -2705,6 +3096,7 @@ window.__ModuleLoader__.load({
       if (typeof document !== 'undefined') ctx.effect(installGroupNavigation, 'conductor: hide internal session rows')
       if (ctx.inject) {
         ctx.effect(() => installGroupReplies(ctx), 'conductor: group reply renderer')
+        ctx.effect(() => installGroupInputMenu(ctx), 'conductor: group mention categories')
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay', id: 'conductor-dock', inject: () => ({ host: ctx }),
         }, ConductorShell))

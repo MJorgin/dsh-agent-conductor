@@ -6,6 +6,7 @@ import { modelPortrait } from './conductor-portraits.js'
 import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
 
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
+const REVIEW_LIMIT = 24_000
 export const displayName = bot => [bot.nickname, bot.modelName || bot.model].filter(Boolean).join('-')
 const selectedLabel = bot => displayName(bot) + '〔' + bot.id + '〕'
 export function recipients(text, bots, leadId, references = []) {
@@ -116,6 +117,79 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
         .map(({ id, name, reply, error, partial }) => ({ id, name, delivered: Boolean(reply), error, partial })),
       archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined }
+  }
+
+  function reviewParagraph(room, id) {
+    for (const review of room.reviews || []) {
+      const paragraph = review.paragraphs.find(item => item.id === id)
+      if (paragraph) return paragraph
+    }
+    throw Error('这个群里找不到该段落')
+  }
+
+  function addReviewNote(paragraph, data, botId) {
+    if (data.revision !== paragraph.revision) throw Error('段落已修改，请先重新读取')
+    const text = clean(data.text, 2000)
+    const replacement = clean(data.replacement, 4000)
+    if (!text) throw Error('请填写批注')
+    if (paragraph.notes.length >= 24) throw Error('这个段落的批注已满')
+    const note = { id: randomUUID(), ...(botId && { botId }), text, replacement,
+      revision: paragraph.revision, at: Date.now(), replies: [] }
+    paragraph.notes.push(note)
+    return note
+  }
+
+  function reviewCommand(room, action, data) {
+    if (action === 'review-create') {
+      const text = typeof data.text === 'string' ? data.text.trim() : ''
+      if (!text || text.length > REVIEW_LIMIT) throw Error('请填写 1 至 24000 字的稿件正文')
+      const drafts = room.reviews ??= []
+      if (drafts.length >= 12) throw Error('本群最多保存 12 份审校稿件')
+      const sections = text.split(/\n[\t \r]*\n+/).map(part => part.trim())
+      if (sections.length > 60) throw Error('一份稿件最多包含 60 段')
+      const review = { id: randomUUID(), title: clean(data.title, 80) || '未命名稿件',
+        paragraphs: sections.map(section => ({ id: randomUUID(), text: section, revision: 0, notes: [] })) }
+      drafts.push(review)
+      save()
+      return { reviewId: review.id }
+    }
+    const paragraph = reviewParagraph(room, data.paragraphId)
+    if (action === 'review-note') addReviewNote(paragraph, data)
+    else {
+      const note = paragraph.notes.find(item => item.id === data.noteId)
+      if (!note) throw Error('找不到这条批注')
+      if (action === 'review-reply') {
+        const text = clean(data.text, 2000)
+        if (!text) throw Error('请填写回复')
+        if (note.replies.length >= 24) throw Error('这条批注的回复已满')
+        note.replies.push({ id: randomUUID(), text, at: Date.now() })
+      } else {
+        if (note.accepted) return { id: note.id }
+        if (!note.replacement || note.revision !== paragraph.revision) throw Error('改文缺失或段落已更新，请重新复核')
+        const total = room.reviews.find(review => review.paragraphs.includes(paragraph)).paragraphs
+          .reduce((sum, item) => sum + (item === paragraph ? note.replacement.length : item.text.length), 0)
+        if (total > REVIEW_LIMIT) throw Error('采纳后稿件将超过 24000 字')
+        paragraph.text = note.replacement
+        paragraph.revision += 1
+        note.accepted = true
+      }
+    }
+    save()
+    return { id: paragraph.id }
+  }
+
+  const reviewingRoom = sessionId => pending.has(sessionId)
+    ? state.rooms.find(item => item.members.some(member => member.sessionId === sessionId))
+    : undefined
+  function reviewTool(sessionId, data, write = false) {
+    const room = reviewingRoom(sessionId)
+    if (!room) throw Error('审校工具仅供群成员在本群执行时使用')
+    const paragraph = reviewParagraph(room, data.paragraphId)
+    if (!write) return JSON.stringify({ text: paragraph.text, revision: paragraph.revision })
+    const member = room.members.find(item => item.sessionId === sessionId)
+    addReviewNote(paragraph, data, member.id)
+    save()
+    return '批注已保存至本群对应段落，由用户决定是否采纳。'
   }
 
   async function teamWorkspaceId() {
@@ -240,6 +314,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       ({ id, name, mention, role, provider, avatar, avatarUrl, logo, portrait, modelName, kind, agentId })) : [] }
     if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
+    if (action === 'review-view' && room) return { room: { id: room.id, reviews: room.reviews || [] } }
     if (action === 'list') return { bots: state.bots.map(visibleBot), connections, cliAgents: cli?.agents || [],
       rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
         .map(room => ({ ...view(room), preview: room.rounds.at(-1)?.text.slice(0, 110) })),
@@ -313,6 +388,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (!room) throw Error('群不存在')
+    if (['review-create', 'review-note', 'review-reply', 'review-accept'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
       const failed = room.rounds.findLast(round => round.targets.some(t => t.error && room.members.some(m => m.id === t.id)))
       if (!failed) throw Error('这个群没有待重试的投递')
@@ -749,5 +825,5 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
   }
-  return { command, event, stream, suggest, avatar, delegate, canDelegate }
+  return { command, event, stream, suggest, avatar, delegate, canDelegate, reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
 }

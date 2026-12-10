@@ -16,6 +16,60 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNativeGroups } from '../conductor-native.js'
 
+test('review comments are anchored within a group and stale replacements cannot overwrite the manuscript', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-review-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const agents = new Map()
+  let native, paragraph
+  const controller = () => ({
+    async create({ sessionId, cwd }) {
+      agents.set(sessionId, {
+        session: { header: { cwd }, snapshotEvents: () => [] }, model: { select() {} }, inject() {},
+        followup(message) {
+          const emit = (type, data) => native.event(sessionId, { type, data })
+          emit('user/message', message)
+          const read = JSON.parse(native.reviewTool(sessionId, { paragraphId: paragraph.id }))
+          assert.equal(read.text, '原文甲')
+          native.reviewTool(sessionId, { paragraphId: paragraph.id, revision: read.revision,
+            text: 'Bot 建议确认数据', replacement: 'Bot 改文' }, true)
+          emit('assistant/message', { message: { content: [{ type: 'text', text: '已批注' }] } })
+          emit('turn/end', { reason: { kind: 'completed' } })
+        },
+      })
+      return { sessionId }
+    },
+    async rename() {}, async resolveAgent(id) { return { agent: agents.get(id) } },
+  })
+  const options = { file: join(dir, 'review.json'), controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) }
+  native = createNativeGroups(options)
+  const lead = (await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })).bot
+  const makeRoom = async title => (await native.command('create', { title, leadId: lead.id })).room
+  const room = await makeRoom('审校甲')
+  const other = await makeRoom('审校乙')
+  const command = (action, data = {}) => native.command(action, { roomId: room.id, ...data })
+  await command('review-create', { title: '周报', text: '原文甲\n\n原文乙' })
+  const readDraft = async () => (await command('review-view')).room.reviews[0]
+  paragraph = (await readDraft()).paragraphs[0]
+  await command('review-note', { paragraphId: paragraph.id, revision: 0, text: '手动修正', replacement: '修订甲' })
+  const messages = [{ id: 'review-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '请审校' }] }]
+  for await (const _ of native.stream({ sessionId: room.id, messages, signal: AbortSignal.timeout(2000) }, () => {})) { /* drain the relay */ }
+  const [manual, botNote] = (await readDraft()).paragraphs[0].notes
+  assert.equal(botNote.botId, lead.id)
+  await command('review-reply', { paragraphId: paragraph.id, noteId: manual.id, text: '数字我核对过了' })
+  await command('review-accept', { paragraphId: paragraph.id, noteId: manual.id })
+  await assert.rejects(command('review-accept', { paragraphId: paragraph.id, noteId: botNote.id }), /段落已更新/)
+  await assert.rejects(native.command('review-note', { roomId: other.id, paragraphId: paragraph.id, revision: 1, text: '越界' }), /这个群/)
+  const { sessionId } = await native.command('direct', { id: lead.id })
+  await assert.rejects(native.command('review-view', { roomId: sessionId }), /群不存在/)
+  assert.throws(() => native.reviewTool(sessionId, { paragraphId: paragraph.id }), /仅供群成员/)
+  native = createNativeGroups(options)
+  const [updated, untouched] = (await readDraft()).paragraphs
+  assert.equal(updated.text, '修订甲')
+  assert.equal(updated.notes[0].replies[0].text, '数字我核对过了')
+  assert.equal(untouched.text, '原文乙')
+})
+
 test('CLI Bot mentions and supervisor work use only the active conversation', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-cli-room-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

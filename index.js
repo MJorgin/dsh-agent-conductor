@@ -878,6 +878,24 @@ export function apply(ctx) {
   })
 
   if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_review_paragraph',
+    description: '读取当前群审校稿中由用户点名的段落。仅在用户给出段落编号时使用。',
+    parameters: { type: 'object', properties: { paragraphId: { type: 'string' } }, required: ['paragraphId'] },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: (args, exec) => native.reviewTool(exec.agent?.id, args),
+  }, { when: ({ agent }) => native.canReview(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_review_note',
+    description: '把意见写入本群审校稿指定段落的旁批。revision 使用读取段落时的版本，replacement 是可选的完整替换段落。',
+    parameters: { type: 'object',
+      properties: { paragraphId: { type: 'string' }, revision: { type: 'integer' }, text: { type: 'string' }, replacement: { type: 'string' } },
+      required: ['paragraphId', 'revision', 'text'] },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: (args, exec) => native.reviewTool(exec.agent?.id, args, true),
+  }, { when: ({ agent }) => native.canReview(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
     name: 'conductor_delegate',
     description: '主管在当前群指派一批明确的子任务。成员并行完成，工具返回每人的结果或失败原因。随后向用户汇总。',
     parameters: {
