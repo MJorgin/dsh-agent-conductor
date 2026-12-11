@@ -2249,14 +2249,20 @@ window.__ModuleLoader__.load({
     }
 
     let dockActivation = 0
+    let dockOpening = null
     let focusedActivation = 0
     const dockListeners = new Set()
     const subscribeDock = callback => {
       dockListeners.add(callback)
       return () => dockListeners.delete(callback)
     }
-    function revealDock() {
-      dockActivation += 1
+    function revealDock(sessionId) {
+      dockOpening = { sessionId, activation: ++dockActivation }
+      for (const notify of dockListeners) notify()
+    }
+    function concealDock() {
+      if (!dockOpening) return
+      dockOpening = null
       for (const notify of dockListeners) notify()
     }
 
@@ -2264,7 +2270,11 @@ window.__ModuleLoader__.load({
       const list = host.get?.('sessions')?.list
       return React.useSyncExternalStore(
         callback => list?.subscribe(callback) || (() => {}),
-        () => Object.values(list?.getSnapshot()?.byId || {}).find(session => session?.retainedBy?.mainView > 0)?.id,
+        () => {
+          const snapshot = list?.getSnapshot()
+          return snapshot?.current
+            ?? Object.values(snapshot?.byId || {}).find(session => session?.retainedBy?.mainView > 0)?.id
+        },
       )
     }
 
@@ -2295,15 +2305,16 @@ window.__ModuleLoader__.load({
     }
 
     function EnterConductor({ host }) {
+      const sessionId = useActiveSession(host)
       React.useLayoutEffect(() => {
-        revealDock()
+        revealDock(sessionId)
         host.get('layout').selectPanel(null)
       }, [host])
       return null
     }
 
     function ConductorShell({ host }) {
-      const activation = React.useSyncExternalStore(subscribeDock, () => dockActivation)
+      const opening = React.useSyncExternalStore(subscribeDock, () => dockOpening)
       const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const sessionId = useActiveSession(host)
       const layout = host.get?.('layout')?.panelInfo
@@ -2312,9 +2323,13 @@ window.__ModuleLoader__.load({
         () => layout?.getSnapshot()?.activePanelId || null,
       )
       const commanderPanel = [PANEL_ID, GROUP_PANEL_ID, FLEET_PANEL_ID, DETAILS_PANEL_ID].includes(panel)
-      const visible = commanderPanel || (!panel && (activation > 0 ||
-        rooms.some(room => room.id === sessionId) || directs.some(item => item.id === sessionId)))
+      const managed = rooms.some(room => room.id === sessionId) || directs.some(item => item.id === sessionId)
+      const visible = commanderPanel || (!panel && (managed || (opening && opening.sessionId === sessionId)))
       const seat = React.useRef(null)
+
+      React.useLayoutEffect(() => {
+        if (!panel && opening && opening.sessionId !== sessionId) concealDock()
+      }, [opening, panel, sessionId])
 
       React.useLayoutEffect(() => {
         if (!visible) return
@@ -2345,14 +2360,18 @@ window.__ModuleLoader__.load({
         }
       }, [visible])
 
+      const close = managed ? undefined : () => {
+        concealDock()
+        if (panel) host.get('layout').selectPanel(null)
+      }
       return visible && h('div', { ref: seat, className: 'dshc-dock-seat' },
-        h(ConductorDock, { host, sessionId, activation, activePanel: panel }))
+        h(ConductorDock, { host, sessionId, activation: opening?.activation, activePanel: panel, close }))
     }
 
     const DOCK_TABS = [['rooms', '群聊'], ['bots', 'Bot'], ['fleet', '舰队']]
     const fleetJumps = new Set()
 
-    function ConductorDock({ host, sessionId, activation, activePanel }) {
+    function ConductorDock({ host, sessionId, activation, activePanel, close }) {
       const { data, catalog, current, notice, busy, run, reload } = useNativeData(undefined, true)
       const { hiddenWorkspaceIds, rooms: liveRooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
@@ -2497,7 +2516,8 @@ window.__ModuleLoader__.load({
       const footer = h('footer', { className: 'dshc-dock-footer' }, h('small', null, '↑↓ 选择 · Enter 打开 · Esc 清空'))
       return h('aside', { ref: dock, className: 'dshc-conductor-dock', 'aria-label': '指挥官列' },
         h('header', { className: 'dshc-dock-head' }, h('h2', null, '指挥官'),
-        tab === 'rooms' && creating && h('button', { type: 'button', className: 'dshc-text-btn', onClick: closeCreate }, '返回群聊')),
+          tab === 'rooms' && creating && h('button', { type: 'button', className: 'dshc-text-btn', onClick: closeCreate }, '返回群聊'),
+          close && h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': '收起指挥官', onClick: close }, '收起')),
         h('div', { ref: tabs, className: 'dshc-dock-tabs', role: 'tablist', 'aria-label': '指挥官视图', onKeyDown: onTabKey },
           ...DOCK_TABS.map(([id, label]) => h('button', { key: id, id: tabId(id), type: 'button', role: 'tab',
             'aria-controls': panelId(id), 'aria-selected': tab === id, tabIndex: tab === id ? 0 : -1, onClick: () => changeTab(id) }, label))),
