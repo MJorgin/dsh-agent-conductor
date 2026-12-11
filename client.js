@@ -570,6 +570,15 @@ window.__ModuleLoader__.load({
 :is(.dshc-direct-binding,.dshc-group-recipients) strong {overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary,#181e28)}
 .dshc-group-recipients .dshc-face-stack {flex:none}
 .dshc-group-recipients[data-error] {color:var(--dsw-alias-label-danger,#b73535)}
+.dshc-group-questions {display:grid;gap:8px;margin-block-end:8px}
+.dshc-group-question {border:1px solid var(--group-line);border-radius:10px;background:var(--group-sheet);padding:12px;max-block-size:36vh;overflow:auto}
+.dshc-group-question p {margin:4px 0;color:var(--group-muted)}
+.dshc-group-question form {display:grid;gap:7px}
+.dshc-group-question fieldset {display:grid;gap:4px;min-width:0;margin:0;padding:6px 0;border:0}
+.dshc-group-question fieldset label {display:flex;align-items:baseline;gap:6px}
+.dshc-group-question fieldset small {color:var(--group-muted)}
+.dshc-group-question textarea {width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--group-line);border-radius:7px;color:inherit;background:var(--group-sheet);font:inherit}
+.dshc-group-question button {justify-self:start}
 @media(max-width:800px) {.dshc-group-recipients .dshc-face-stack {display:none}}
 .dshc-group-guide button:focus-visible {outline:2px solid var(--dsw-alias-label-info,#3776a2);outline-offset:2px}
 @container (max-width:500px) {
@@ -2582,6 +2591,37 @@ window.__ModuleLoader__.load({
       if (result === 'blocked') throw Error('发送栏暂时无法插入，请打开群聊后重试。')
     }
 
+    function GroupQuestions({ sessionId }) {
+      const { data, busy, notice, run } = useNativeData(sessionId, false, true, 'questions')
+      if (!data?.questions.length) return null
+      return h('section', { className: 'dshc-group-questions dshc-directory', 'aria-label': '群内待回答的问题' },
+        ...data.questions.map(entry => h('article', { className: 'dshc-group-question', key: entry.id },
+          h('strong', null, entry.botName + ' 有问题需要你确认'),
+          h('form', { onSubmit: event => {
+            event.preventDefault()
+            const form = new FormData(event.currentTarget)
+            const answers = entry.questions.map((question, index) => {
+              const custom = form.get('custom-' + index).trim()
+              return { id: question.id, custom, selected: custom && !question.multiSelect ? [] : form.getAll('option-' + index) }
+            })
+            run('answer-question', { roomId: sessionId, questionId: entry.id, answers })
+          } }, ...entry.questions.map((question, index) => h('fieldset', { key: index, disabled: busy },
+            h('legend', null, question.question),
+            question.detail && h('p', null, question.detail),
+            ...((question.options || []).map((option, optionIndex) => h('label', { key: optionIndex },
+              h('input', { type: question.multiSelect ? 'checkbox' : 'radio', name: 'option-' + index, value: option.label }),
+              h('span', null, option.label, option.description && h('small', null, ' · ' + option.description))))),
+            h('textarea', { 'aria-label': question.question, name: 'custom-' + index, maxLength: 4000, rows: 2,
+              placeholder: question.options?.length ? '或输入自己的答案' : '输入你的答案' }))),
+          h('button', { type: 'submit', className: 'dshc-btn dshc-btn-primary', disabled: busy }, '回答 Bot')))),
+        notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
+    }
+
+    function GroupQuestionDock({ sessionId }) {
+      const { rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      return rooms.some(room => room.id === sessionId) && h(GroupQuestions, { key: sessionId, sessionId })
+    }
+
     function insertBotMention(host, sessionId, bot) {
       appendRoomDraft(host, sessionId, '@' + bot.mention + ' ')
     }
@@ -3245,6 +3285,10 @@ window.__ModuleLoader__.load({
           name: 'conversation.hero.options', id: 'conductor-new-room', order: 60,
           inject: sessionId => ({ host: ctx, sessionId }),
         }, GroupHero))
+        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+          name: 'conversation.input.dock', id: 'conductor-questions', order: 0,
+          inject: sessionId => ({ sessionId }),
+        }, GroupQuestionDock))
       }
       if (typeof document !== 'undefined') ctx.effect(installGroupNavigation, 'conductor: hide internal session rows')
       if (ctx.inject) {

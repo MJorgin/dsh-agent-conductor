@@ -46,6 +46,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const migrating = new Set()
   const creating = new Set()
   const pending = new Map()
+  const groupQuestions = new Map()
   const active = new Map()
   const deliveryIdleMs = delivery.idleMs ?? DELIVERY_IDLE_MS
   const deliveryMaxMs = delivery.maxMs ?? DELIVERY_MAX_MS
@@ -186,6 +187,43 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     addReviewNote(paragraph, data, member.id)
     save()
     return '批注已保存至本群对应段落，由用户决定是否采纳。'
+  }
+
+  async function askGroupQuestion(request, next) {
+    const wait = pending.get(request.agent?.id)
+    if (!wait?.group || wait.finished || request.questions.some(question => question.intent)) return next()
+    const signal = request.signal ? AbortSignal.any([wait.group.signal, request.signal]) : wait.group.signal
+    signal.throwIfAborted()
+    const id = randomUUID()
+    const entry = { id, roomId: wait.group.roomId, botName: wait.group.botName, questions: request.questions }
+    const answer = Promise.withResolvers()
+    const abort = () => answer.reject(signal.reason)
+    groupQuestions.set(id, { ...entry, resolve: answer.resolve })
+    signal.addEventListener('abort', abort, { once: true })
+    try {
+      return await answer.promise
+    } finally {
+      signal.removeEventListener('abort', abort)
+      groupQuestions.delete(id)
+    }
+  }
+
+  function answerGroupQuestion(room, data) {
+    const entry = groupQuestions.get(data.questionId)
+    if (!entry || entry.roomId !== room.id) throw Error('这条提问已结束或不属于本群')
+    const given = Array.isArray(data.answers) ? data.answers : []
+    const answers = entry.questions.map(question => {
+      const item = given.find(value => value?.id === question.id)
+      const selected = Array.isArray(item?.selected) ? [...new Set(item.selected)] : []
+      if (selected.some(label => !question.options?.some(option => option.label === label)) ||
+          (!question.multiSelect && selected.length > 1)) throw Error('请选择有效选项')
+      const custom = typeof item?.custom === 'string' ? clean(item.custom, 4000) : ''
+      if ((!custom && !selected.length) || (custom && selected.length && !question.multiSelect)) throw Error('请回答每一个问题')
+      return { id: question.id, selected, ...(custom ? { custom } : {}) }
+    })
+    groupQuestions.delete(entry.id)
+    entry.resolve({ answers })
+    return {}
   }
 
   async function teamWorkspaceId() {
@@ -384,6 +422,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (!room) throw Error('群不存在')
+    if (action === 'questions') return { questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id)
+      .map(({ id, botName, questions }) => ({ id, botName, questions })) }
+    if (action === 'answer-question') return answerGroupQuestion(room, data)
     if (['review-create', 'review-note', 'review-reply', 'review-accept'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
       const failed = room.rounds.findLast(round => round.targets.some(t => t.error && room.members.some(m => m.id === t.id)))
@@ -625,6 +666,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       : reason === 'max' ? `投递超时：超过 ${span(maxMs)}仍未结束`
         : reason === 'parent' ? '投递被上级取消' : '投递已中止'
     let stopWait = () => {}
+    const groupQuestionLifetime = room.direct ? null : new AbortController()
     try {
       return await new Promise((resolve, reject) => {
         let settled = false
@@ -639,6 +681,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         // 调工具、说话）就续期；只有连续 idleMs 没有任何事件，或超过 maxMs，才判失败。
         const wait = {
           id, text: [], started: false, coordination, finished: false,
+          group: groupQuestionLifetime && { roomId: room.id, botName: target.name, signal: groupQuestionLifetime.signal },
           startedAt: Date.now(), openTools: new Set(), paused: false, live: false,
           settle(fn) {
             if (settled) return
@@ -716,6 +759,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         wait.change()
       })
     } finally {
+      groupQuestionLifetime?.abort()
       stopWait()
       pending.delete(member.sessionId)
     }
@@ -912,5 +956,6 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
   }
-  return { command, event, stream, suggest, avatar, delegate, canDelegate, reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
+  return { command, event, stream, suggest, avatar, delegate, canDelegate, askGroupQuestion,
+    reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
 }

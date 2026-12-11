@@ -938,7 +938,9 @@ export function apply(ctx) {
           getSubprocess: () => ctx.get('subprocess'),
         })
         const unregister = webCtx.webServer.register({ kind: 'prefix', path: CONDUCTOR_PREFIX, handler })
-        return () => unregister()
+        const stopQuestions = ctx.on?.('user-questions/request',
+          (request, next) => native.askGroupQuestion(request, next), { global: true, prepend: true })
+        return () => { stopQuestions?.(); unregister() }
       }, 'dsh-agent-conductor: /conductor routes')
     })
   }

@@ -20,6 +20,7 @@ async function harness(t, { delivery, behaviour }) {
     async create({ sessionId, cwd }) {
       const history = []
       const agent = {
+        id: sessionId,
         session: { header: { cwd }, snapshotEvents: () => history },
         model: { select() {} },
         status: 'idle',
@@ -33,7 +34,7 @@ async function harness(t, { delivery, behaviour }) {
             native.event(sessionId, ev)
           }
           emit('user/message', message)
-          behaviour({ emit, agent, sessionId })
+          behaviour({ emit, agent, sessionId, native })
         },
       }
       sessions.set(sessionId, agent)
@@ -151,6 +152,31 @@ test('waiting on a user question does not spend the idle budget', async t => {
   const output = await send([message('q5', '先问我')], AbortSignal.timeout(3000))
   assert.doesNotMatch(output, /投递中断/)
   assert.match(output, /按你选的 A 来做/)
+})
+
+test('a group answers its own Bot question and resumes that delivery', async t => {
+  const ready = Promise.withResolvers()
+  const { native, room, send, message } = await harness(t, {
+    delivery: { idleMs: 1000, maxMs: 3000 },
+    behaviour({ emit, agent, native }) {
+      const answer = native.askGroupQuestion({
+        agent, questions: [{ id: 'choice', question: '选择哪个方向？', options: [{ label: '方案 B' }] }],
+      }, () => { throw Error('expected the group answerer') })
+      ready.resolve()
+      void answer.then(result => reply(emit, '按 ' + result.answers[0].selected[0] + ' 继续'))
+    },
+  })
+  const response = send([message('ask-group', '问一个问题')])
+  await ready.promise
+  const [entry] = (await native.command('questions', { roomId: room.id })).questions
+  assert.equal(entry.questions[0].question, '选择哪个方向？')
+  const answer = selected => native.command('answer-question', { roomId: room.id, questionId: entry.id,
+    answers: [{ id: 'choice', selected: [selected] }] })
+  await assert.rejects(answer('不存在'), /有效选项/)
+  await answer('方案 B')
+  await assert.rejects(answer('方案 B'), /已结束/)
+  assert.match(await response, /按 方案 B 继续/)
+  assert.deepEqual((await native.command('questions', { roomId: room.id })).questions, [])
 })
 
 test('the hard ceiling still ends a delivery that runs forever', async t => {
