@@ -2,7 +2,7 @@
 
 **在 DeepSeek Harness 里建群、管理 Bot，也可以派任务给外部 CLI。**
 
-[English](../../README.md) · [安装](#在-dsh-中安装) · [外部-cli-派遣](#外部-cli-派遣)
+[English](../../README.md) · [安装](#在-dsh-中安装) · [界面语言](#界面语言) · [外部-cli-派遣](#外部-cli-派遣)
 
 [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
@@ -13,7 +13,7 @@
 
 ## 在 DSH 中安装
 
-当前群聊版为 GitHub 上的 **0.7.2**。[版本说明](https://github.com/MJorgin/dsh-agent-conductor/releases/tag/v0.7.2)
+GitHub 主分支已支持中英文界面。[查看已发布版本](https://github.com/MJorgin/dsh-agent-conductor/releases)
 
 1. 在 DSH 左栏打开「插件」，进入「已安装」，点击「添加插件」。
 2. 输入 `https://github.com/MJorgin/dsh-agent-conductor`，点「安装」。
@@ -26,6 +26,10 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
 原生群聊已在 DSH 0.2.3-alpha.2 上验证。
+
+## 界面语言
+
+在 DSH 打开「设置 → 通用设置 → 语言」，选择「中文」或「English」。指挥官的建群流程、Bot 资料、提及浮窗、CLI 连接和投递操作会随 DSH 一起切换。群名、Bot 名称和聊天记录仍按原文显示。
 
 ## 创建 Bot 和群聊
 

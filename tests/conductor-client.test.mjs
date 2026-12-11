@@ -127,6 +127,12 @@ test('apply registers the panel row above 更多 and its main page', () => {
   assert.equal(en['status.missing'], 'Not installed')
   assert.equal(zh['chips.cancelled'], '返航 {n}')
   assert.equal(zh['chips.timeout'], '失联 {n}')
+  assert.equal(zh['nav.bots'], 'Bot')
+  assert.equal(en['nav.bots'], 'Bots')
+  assert.equal(en['创建群聊'], 'Create group')
+  assert.equal(en['CLI 连接'], 'CLI connections')
+  assert.equal(en['群内待回答的问题'], 'Questions waiting for an answer')
+  assert.equal(en['重试失败投递'], 'Retry failed deliveries')
 })
 
 test('desktop mode reserves the 274 px Commander column beside the host sidebar', () => {
