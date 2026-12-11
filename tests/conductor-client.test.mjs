@@ -180,6 +180,46 @@ test('desktop mode reserves the 274 px Commander column beside the host sidebar'
   }
 })
 
+test('Commander welcomes for groups and direct chats append editable drafts', () => {
+  const calls = []
+  const binding = {}
+  const lead = { id: 'one', nickname: '小审', modelName: 'DeepSeek V4 Pro' }
+  const worker = { id: 'two', nickname: '核查鱼', modelName: 'OpenCode', kind: 'cli' }
+  const room = { id: 'group', title: '稿件审校', leadId: lead.id, members: [lead, worker] }
+  const directs = [{ id: 'direct', bot: lead }, { id: 'cli-direct', bot: worker }]
+  const React = { ...fakeReact(), useRef: value => ({ current: value }), useSyncExternalStore: () => ({ rooms: [room], directs }) }
+  const { ctx, registrations } = makeCtx()
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.get = key => key === 'sessions' ? { binding: () => binding } : key === 'conversation'
+    ? { input: { requestDraftInitialization: (...args) => calls.push(args) } } : undefined
+  makeExports(React).apply(ctx)
+  const hero = registrations.find(item => item.spec.name === 'conversation.hero.options')
+  const regular = hero.component(hero.spec.inject('regular'))
+  assert.notEqual(regular?.props?.['data-dshc-group-guide'], true)
+  const guide = hero.component(hero.spec.inject('group'))
+  assert.equal(guide.props['data-dshc-group-guide'], true)
+  const nodes = value => Array.isArray(value) ? value.flatMap(nodes)
+    : typeof value === 'object' && value !== null ? [value, ...nodes(value.children)] : []
+  const button = nodes(guide).find(node => node.type === 'button' && node.children.includes('填入示例'))
+  assert.ok(button)
+  assert.equal(calls.length, 0)
+  button.props.onClick()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], binding)
+  assert.equal(calls[0][1].whenDraftExists, 'append')
+  assert.match(calls[0][1].prompt, /分工/)
+  for (const [id, nickname, prompt] of [['direct', '小审', /三个具体步骤/], ['cli-direct', '核查鱼', /先只做分析/]]) {
+    const entry = hero.component(hero.spec.inject(id))
+    const welcome = entry.type(entry.props)
+    assert.equal(welcome.props['data-dshc-direct-guide'], true)
+    assert.ok(nodes(welcome).some(node => node.type === 'h2' && node.children.includes(nickname)))
+    nodes(welcome).find(node => node.type === 'button' && node.children.includes('填入示例')).props.onClick()
+    assert.equal(calls.at(-1)[1].whenDraftExists, 'append')
+    assert.match(calls.at(-1)[1].prompt, prompt)
+  }
+})
+
 test('the initial page render produces the war-room header and fleet', () => {
   // Minimal hook-aware renderer: enough to execute the component tree once and
   // catch render-time crashes (undefined helpers, bad hooks order, etc.).

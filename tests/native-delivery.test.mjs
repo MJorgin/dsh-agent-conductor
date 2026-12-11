@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createNativeGroups } from '../conductor-native.js'
+
+const reply = (emit, text) => {
+  emit('assistant/message', { message: { content: [{ type: 'text', text }] } })
+  emit('turn/end', { reason: { kind: 'completed' } })
+}
+
+async function harness(t, { delivery, behaviour }) {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-delivery-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const sessions = new Map()
+  let native
+  const file = join(dir, 'groups.json')
+  const controller = () => ({
+    async create({ sessionId, cwd }) {
+      const history = []
+      const agent = {
+        id: sessionId,
+        session: { header: { cwd }, snapshotEvents: () => history },
+        model: { select() {} },
+        status: 'idle',
+        cancelled: false,
+        cancel() { this.cancelled = true },
+        inject() {},
+        followup(message) {
+          const emit = (type, data) => {
+            const ev = { type, data, time: Date.now() }
+            history.push(ev)
+            native.event(sessionId, ev)
+          }
+          emit('user/message', message)
+          behaviour({ emit, agent, sessionId, native })
+        },
+      }
+      sessions.set(sessionId, agent)
+      return { sessionId }
+    },
+    async rename() {},
+    async resolveAgent(id) { return { agent: sessions.get(id) } },
+  })
+  native = createNativeGroups({
+    file,
+    controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }),
+    delivery,
+  })
+  const lead = (await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })).bot
+  const { room } = await native.command('create', { title: '投递', leadId: lead.id })
+  const send = async (messages, signal = AbortSignal.timeout(3000)) => {
+    const chunks = []
+    for await (const chunk of native.stream({ sessionId: room.id, signal, messages }, () => {
+      throw Error('default model called')
+    })) {
+      if (chunk.type === 'text-delta') chunks.push(chunk.text)
+    }
+    return chunks.join('\n')
+  }
+  const message = (id, text) => ({ id, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user', rpcId: id } })
+  const state = () => JSON.parse(readFileSync(file, 'utf8'))
+  return { native, room, send, message, state }
+}
+
+test('a delivery that goes quiet is interrupted, and retrying runs instead of failing on an old turn', async t => {
+  let attempts = 0
+  const { native, room, send, message, state } = await harness(t, {
+    delivery: { idleMs: 60, maxMs: 3000 },
+    behaviour({ emit }) {
+      attempts += 1
+      if (attempts > 1) reply(emit, '这次答上了')
+    },
+  })
+
+  const first = await send([message('q1', '帮我看看')], AbortSignal.timeout(3000))
+  assert.match(first, /投递失败：投递中断/)
+  assert.match(first, /没有新进展/)
+  const failed = state().rooms[0].rounds[0].targets[0]
+  assert.match(failed.error, /投递中断/)
+  assert.equal(failed.requestId, undefined)
+
+  const second = await send([message('q1', '帮我看看'), message('r1', '重试失败投递 q1')], AbortSignal.timeout(3000))
+  assert.match(second, /这次答上了/)
+  assert.equal(state().rooms[0].rounds[0].targets[0].error, undefined)
+  assert.equal(attempts, 2)
+  assert.ok(room.id)
+  assert.ok(native)
+})
+
+test('an interrupted delivery keeps the answer it already had', async t => {
+  const { send, message } = await harness(t, {
+    delivery: { idleMs: 60, maxMs: 3000 },
+    behaviour({ emit }) {
+      emit('assistant/message', { message: { content: [{ type: 'text', text: '前半段已经写完' }] } })
+    },
+  })
+  const output = await send([message('q2', '写一半就好')], AbortSignal.timeout(3000))
+  assert.match(output, /投递失败：投递中断/)
+  assert.match(output, /前半段已经写完/)
+})
+
+test('a delivery that keeps producing events is never interrupted', async t => {
+  const { send, message } = await harness(t, {
+    delivery: { idleMs: 70, maxMs: 3000 },
+    behaviour({ emit }) {
+      let tick = 0
+      const timer = setInterval(() => {
+        tick += 1
+        emit('assistant/message', { message: { content: [{ type: 'text', text: '进度' + tick }] } })
+        if (tick === 5) {
+          clearInterval(timer)
+          reply(emit, '慢慢做完了')
+        }
+      }, 25)
+    },
+  })
+  const output = await send([message('q3', '慢慢做')], AbortSignal.timeout(3000))
+  assert.doesNotMatch(output, /投递中断/)
+  assert.match(output, /慢慢做完了/)
+})
+
+test('a tool that runs longer than the idle budget is left alone', async t => {
+  const { send, message } = await harness(t, {
+    delivery: { idleMs: 60, maxMs: 3000 },
+    behaviour({ emit }) {
+      emit('tool/call', { callId: 'call_long', name: 'bash', arguments: '{}' })
+      setTimeout(() => {
+        emit('tool/result', { message: { toolCallId: 'call_long' } })
+        reply(emit, '长任务跑完了')
+      }, 160)
+    },
+  })
+  const output = await send([message('q4', '跑个长命令')], AbortSignal.timeout(3000))
+  assert.doesNotMatch(output, /投递中断/)
+  assert.match(output, /长任务跑完了/)
+})
+
+test('waiting on a user question does not spend the idle budget', async t => {
+  const { send, message } = await harness(t, {
+    delivery: { idleMs: 60, maxMs: 3000 },
+    behaviour({ emit }) {
+      emit('tool/call', { callId: 'call_ask', name: 'ask_user_question', arguments: '{}' })
+      setTimeout(() => {
+        emit('tool/result', { message: { toolCallId: 'call_ask' } })
+        reply(emit, '按你选的 A 来做')
+      }, 180)
+    },
+  })
+  const output = await send([message('q5', '先问我')], AbortSignal.timeout(3000))
+  assert.doesNotMatch(output, /投递中断/)
+  assert.match(output, /按你选的 A 来做/)
+})
+
+test('a group answers its own Bot question and resumes that delivery', async t => {
+  const ready = Promise.withResolvers()
+  const { native, room, send, message } = await harness(t, {
+    delivery: { idleMs: 1000, maxMs: 3000 },
+    behaviour({ emit, agent, native }) {
+      const answer = native.askGroupQuestion({
+        agent, questions: [{ id: 'choice', question: '选择哪个方向？', options: [{ label: '方案 B' }] }],
+      }, () => { throw Error('expected the group answerer') })
+      ready.resolve()
+      void answer.then(result => reply(emit, '按 ' + result.answers[0].selected[0] + ' 继续'))
+    },
+  })
+  const response = send([message('ask-group', '问一个问题')])
+  await ready.promise
+  const [entry] = (await native.command('questions', { roomId: room.id })).questions
+  assert.equal(entry.questions[0].question, '选择哪个方向？')
+  const answer = selected => native.command('answer-question', { roomId: room.id, questionId: entry.id,
+    answers: [{ id: 'choice', selected: [selected] }] })
+  await assert.rejects(answer('不存在'), /有效选项/)
+  await answer('方案 B')
+  await assert.rejects(answer('方案 B'), /已结束/)
+  assert.match(await response, /按 方案 B 继续/)
+  assert.deepEqual((await native.command('questions', { roomId: room.id })).questions, [])
+})
+
+test('the hard ceiling still ends a delivery that runs forever', async t => {
+  const { send, message } = await harness(t, {
+    delivery: { idleMs: 5000, maxMs: 120 },
+    behaviour({ emit }) {
+      const timer = setInterval(() => emit('assistant/message', { message: { content: [{ type: 'text', text: '还在跑' }] } }), 20)
+      t.after(() => clearInterval(timer))
+    },
+  })
+  const output = await send([message('q6', '永远跑')], AbortSignal.timeout(3000))
+  assert.match(output, /投递失败：投递超时/)
+  assert.match(output, /仍未结束/)
+})

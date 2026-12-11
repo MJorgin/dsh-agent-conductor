@@ -22,6 +22,7 @@ import { createRunStore, normalizeHistoryLimit } from './conductor-store.js'
 import { createGroupStore } from './conductor-groups.js'
 import { createLeadDelivery } from './conductor-lead.js'
 import { createBotFactory, getBotCatalog } from './conductor-bots.js'
+import { MODEL_PORTRAITS } from './conductor-portraits.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
 import { createNativeGroups } from './conductor-native.js'
 import { createGroupBridge } from './conductor-bridge.js'
@@ -66,6 +67,11 @@ const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
   '/assets/captain.webp': 'captain.webp',
+  ...Object.fromEntries(MODEL_PORTRAITS.map(id => ['/assets/models/' + id + '.webp', 'models/' + id + '.webp'])),
+})
+const CLIENT_MODULES = Object.freeze({
+  '/conductor-recipients.js': new URL('./conductor-recipients.js', import.meta.url),
+  '/vendor/ds-bot/mentions.js': new URL('./vendor/ds-bot/mentions.js', import.meta.url),
 })
 
 function readPackageVersion() {
@@ -375,16 +381,17 @@ export function createConductorHandler({ store, version = PACKAGE_VERSION, agent
         }
       }
       // Fixed names only: never resolve a path supplied by the request.
-      if (req.method === 'GET' && Object.hasOwn(ASSETS, route)) {
+      const modulePath = Object.hasOwn(CLIENT_MODULES, route) ? CLIENT_MODULES[route] : null
+      if (req.method === 'GET' && (modulePath || Object.hasOwn(ASSETS, route))) {
         let body
         try {
-          body = await readFile(new URL(ASSETS[route], assetDirectory))
+          body = await readFile(modulePath || new URL(ASSETS[route], assetDirectory))
         } catch {
           sendJson(res, 404, { ok: false, message: 'conductor asset not found' })
           return
         }
         res.writeHead(200, {
-          'content-type': 'image/webp',
+          'content-type': modulePath ? 'text/javascript; charset=utf-8' : 'image/webp',
           'content-length': body.length,
           'x-content-type-options': 'nosniff',
           'cache-control': 'no-cache',
@@ -876,6 +883,24 @@ export function apply(ctx) {
   })
 
   if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_review_paragraph',
+    description: '读取当前群审校稿中由用户点名的段落。仅在用户给出段落编号时使用。',
+    parameters: { type: 'object', properties: { paragraphId: { type: 'string' } }, required: ['paragraphId'] },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: (args, exec) => native.reviewTool(exec.agent?.id, args),
+  }, { when: ({ agent }) => native.canReview(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_review_note',
+    description: '把意见写入本群审校稿指定段落的旁批。revision 使用读取段落时的版本，replacement 是可选的完整替换段落。',
+    parameters: { type: 'object',
+      properties: { paragraphId: { type: 'string' }, revision: { type: 'integer' }, text: { type: 'string' }, replacement: { type: 'string' } },
+      required: ['paragraphId', 'revision', 'text'] },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: (args, exec) => native.reviewTool(exec.agent?.id, args, true),
+  }, { when: ({ agent }) => native.canReview(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
     name: 'conductor_delegate',
     description: '主管在当前群指派一批明确的子任务。成员并行完成，工具返回每人的结果或失败原因。随后向用户汇总。',
     parameters: {
@@ -913,7 +938,9 @@ export function apply(ctx) {
           getSubprocess: () => ctx.get('subprocess'),
         })
         const unregister = webCtx.webServer.register({ kind: 'prefix', path: CONDUCTOR_PREFIX, handler })
-        return () => unregister()
+        const stopQuestions = ctx.on?.('user-questions/request',
+          (request, next) => native.askGroupQuestion(request, next), { global: true, prepend: true })
+        return () => { stopQuestions?.(); unregister() }
       }, 'dsh-agent-conductor: /conductor routes')
     })
   }

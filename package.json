@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-conductor",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Commander for DeepSeek Harness: native group chats, reusable Bots and private conversations, with in-session dispatch to 12 external agent CLIs.",
   "type": "module",
   "main": "index.js",
@@ -9,7 +9,7 @@
     "./client": "./client.js"
   },
   "scripts": {
-    "test": "node --test tests/conductor-output.test.mjs tests/conductor-store.test.mjs tests/conductor-groups.test.mjs tests/conductor-lead.test.mjs tests/conductor-bots.test.mjs tests/conductor-bridge.test.mjs tests/conductor-route.test.mjs tests/conductor-client.test.mjs tests/native-group.test.mjs"
+    "test": "node --test tests/conductor-output.test.mjs tests/conductor-store.test.mjs tests/conductor-groups.test.mjs tests/conductor-lead.test.mjs tests/conductor-bots.test.mjs tests/conductor-bridge.test.mjs tests/conductor-route.test.mjs tests/conductor-client.test.mjs tests/native-group.test.mjs tests/native-delivery.test.mjs"
   },
   "files": [
     "index.js",
@@ -19,6 +19,8 @@
     "conductor-groups.js",
     "conductor-lead.js",
     "conductor-bots.js",
+    "conductor-portraits.js",
+    "conductor-recipients.js",
     "conductor-bridge.js",
     "conductor-dynamic.js",
     "client.js",

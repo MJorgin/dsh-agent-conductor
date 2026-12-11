@@ -2,29 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
-import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
+import { modelPortrait } from './conductor-portraits.js'
+import { nameProblem } from './vendor/ds-bot/mentions.js'
+import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
+
+export { displayName, recipients } from './conductor-recipients.js'
 
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
-export const displayName = bot => [bot.nickname, bot.modelName || bot.model].filter(Boolean).join('-')
-const selectedLabel = bot => displayName(bot) + '〔' + bot.id + '〕'
-export function recipients(text, bots, leadId, references = []) {
-  const names = bots.flatMap(bot => [...new Set([selectedLabel(bot), displayName(bot), bot.nickname])].filter(Boolean).map(name => ({ name, id: bot.id })))
-  for (const match of text.matchAll(/@([^@\n〔〕]{1,200}〔([a-z0-9-]{1,40})〕)/gi)) {
-    if (!names.some(item => item.name === match[1])) names.push({ name: match[1], id: match[2] })
-  }
-  const result = new Set()
-  for (const span of mentionSpans(text, names, { references })) {
-    if (span.all) bots.forEach(bot => result.add(bot.id))
-    else {
-      if (names.filter(item => item.name.toLowerCase() === span.bot.name.toLowerCase()).length > 1) throw Error('同名 Bot，请从 @ 菜单选择。')
-      if (!bots.some(bot => bot.id === span.bot.id)) throw Error('点名的 Bot 已变更，请重新选择。')
-      result.add(span.bot.id)
-    }
-  }
-  if (!result.size && /^@[^\s]+〔[^〕]+〕/u.test(text.trim())) throw Error('点名的 Bot 已变更，请重新选择。')
-  return result.size ? [...result] : [leadId]
-}
-
+const REVIEW_LIMIT = 24_000
 function validateAvatar(value) {
   const match = typeof value === 'string' && value.length < 150000 && /^data:image\/(webp|png);base64,([a-z0-9+/]+={0,2})$/i.exec(value)
   if (!match) throw Error('头像需要为有效的 PNG 或 WebP')
@@ -48,7 +33,11 @@ function openDatabase(file) {
   return { state, save }
 }
 
-export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace, cli }) {
+const DELIVERY_IDLE_MS = 5 * 60_000
+const DELIVERY_MAX_MS = 120 * 60_000
+const span = ms => ms >= 60_000 ? Math.round(ms / 60_000) + ' 分钟' : Math.round(ms / 1000) + ' 秒'
+
+export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace, cli, delivery = {} }) {
   const { state, save } = openDatabase(file)
   const directs = state.directs ??= []
   const connections = state.cliConnections ??= []
@@ -57,12 +46,22 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const migrating = new Set()
   const creating = new Set()
   const pending = new Map()
+  const groupQuestions = new Map()
   const active = new Map()
+  const deliveryIdleMs = delivery.idleMs ?? DELIVERY_IDLE_MS
+  const deliveryMaxMs = delivery.maxMs ?? DELIVERY_MAX_MS
   let creatingTeamWorkspace
   let recovered = false
   for (const room of [...state.rooms, ...directs]) for (const round of room.rounds) for (const target of round.targets) {
     if (!target.reply && target.requestId && !target.error) {
       target.error = '群聊上次中断，可从群详情重试'
+      recovered = true
+    }
+    // 失败过的投递不再复用上一次的 requestId：重试必须算一次新投递，否则成员会话里
+    // 上一轮的 turn/end 会在历史回放时被当成这一轮的结局，重试当场失败。
+    if (target.error && (target.requestId || target.contextId)) {
+      delete target.requestId
+      delete target.contextId
       recovered = true
     }
     for (const task of target.tasks || []) if (task.status === 'running') {
@@ -81,6 +80,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const connection = bot.kind === 'cli' ? connectionOf(bot.connectionId) : undefined
     return { ...bot, ...(connection ? { agentId: connection.agentId } : {}),
       logo: matchProviderId({ ...bot, name: bot.modelName, prefer: 'model' }),
+      portrait: bot.kind === 'cli' ? null : modelPortrait(bot.model, bot.modelName),
       avatarUrl: image ? '/conductor/bot-avatar?id=' + encodeURIComponent(bot.id) + '&v=' + bot.imageVersion : undefined }
   }
   function avatar(id) {
@@ -107,12 +107,123 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const work = room.rounds.flatMap(round => round.targets.flatMap(target => target.tasks || [])).slice(-24)
     const failedRound = room.rounds.findLast(round => round.targets.some(target =>
       target.error && room.members.some(member => member.id === target.id)))
-    return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error }) => ({ id, memberId, name, goal, status, reply, error })),
+    return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error, startedAt, endedAt }) =>
+      ({ id, memberId, name, goal, status, reply, error, startedAt, endedAt })),
       suggestions: room.suggestions || [], activity: room.activity || [],
       failed: Boolean(failedRound),
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
         .map(({ id, name, reply, error, partial }) => ({ id, name, delivered: Boolean(reply), error, partial })),
       archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined }
+  }
+
+  function reviewParagraph(room, id) {
+    for (const review of room.reviews || []) {
+      const paragraph = review.paragraphs.find(item => item.id === id)
+      if (paragraph) return paragraph
+    }
+    throw Error('这个群里找不到该段落')
+  }
+
+  function addReviewNote(paragraph, data, botId) {
+    if (data.revision !== paragraph.revision) throw Error('段落已修改，请先重新读取')
+    const text = clean(data.text, 2000)
+    const replacement = clean(data.replacement, 4000)
+    if (!text) throw Error('请填写批注')
+    if (paragraph.notes.length >= 24) throw Error('这个段落的批注已满')
+    const note = { id: randomUUID(), ...(botId && { botId }), text, replacement,
+      revision: paragraph.revision, at: Date.now(), replies: [] }
+    paragraph.notes.push(note)
+    return note
+  }
+
+  function reviewCommand(room, action, data) {
+    if (action === 'review-create') {
+      const text = typeof data.text === 'string' ? data.text.trim() : ''
+      if (!text || text.length > REVIEW_LIMIT) throw Error('请填写 1 至 24000 字的稿件正文')
+      const drafts = room.reviews ??= []
+      if (drafts.length >= 12) throw Error('本群最多保存 12 份审校稿件')
+      const sections = text.split(/\n[\t \r]*\n+/).map(part => part.trim())
+      if (sections.length > 60) throw Error('一份稿件最多包含 60 段')
+      const review = { id: randomUUID(), title: clean(data.title, 80) || '未命名稿件',
+        paragraphs: sections.map(section => ({ id: randomUUID(), text: section, revision: 0, notes: [] })) }
+      drafts.push(review)
+      save()
+      return { reviewId: review.id }
+    }
+    const paragraph = reviewParagraph(room, data.paragraphId)
+    if (action === 'review-note') addReviewNote(paragraph, data)
+    else {
+      const note = paragraph.notes.find(item => item.id === data.noteId)
+      if (!note) throw Error('找不到这条批注')
+      if (action === 'review-reply') {
+        const text = clean(data.text, 2000)
+        if (!text) throw Error('请填写回复')
+        if (note.replies.length >= 24) throw Error('这条批注的回复已满')
+        note.replies.push({ id: randomUUID(), text, at: Date.now() })
+      } else {
+        if (note.accepted) return { id: note.id }
+        if (!note.replacement || note.revision !== paragraph.revision) throw Error('改文缺失或段落已更新，请重新复核')
+        const total = room.reviews.find(review => review.paragraphs.includes(paragraph)).paragraphs
+          .reduce((sum, item) => sum + (item === paragraph ? note.replacement.length : item.text.length), 0)
+        if (total > REVIEW_LIMIT) throw Error('采纳后稿件将超过 24000 字')
+        paragraph.text = note.replacement
+        paragraph.revision += 1
+        note.accepted = true
+      }
+    }
+    save()
+    return { id: paragraph.id }
+  }
+
+  const reviewingRoom = sessionId => pending.has(sessionId)
+    ? state.rooms.find(item => item.members.some(member => member.sessionId === sessionId))
+    : undefined
+  function reviewTool(sessionId, data, write = false) {
+    const room = reviewingRoom(sessionId)
+    if (!room) throw Error('审校工具仅供群成员在本群执行时使用')
+    const paragraph = reviewParagraph(room, data.paragraphId)
+    if (!write) return JSON.stringify({ text: paragraph.text, revision: paragraph.revision })
+    const member = room.members.find(item => item.sessionId === sessionId)
+    addReviewNote(paragraph, data, member.id)
+    save()
+    return '批注已保存至本群对应段落，由用户决定是否采纳。'
+  }
+
+  async function askGroupQuestion(request, next) {
+    const wait = pending.get(request.agent?.id)
+    if (!wait?.group || wait.finished || request.questions.some(question => question.intent)) return next()
+    const signal = request.signal ? AbortSignal.any([wait.group.signal, request.signal]) : wait.group.signal
+    signal.throwIfAborted()
+    const id = randomUUID()
+    const entry = { id, roomId: wait.group.roomId, botName: wait.group.botName, questions: request.questions }
+    const answer = Promise.withResolvers()
+    const abort = () => answer.reject(signal.reason)
+    groupQuestions.set(id, { ...entry, resolve: answer.resolve })
+    signal.addEventListener('abort', abort, { once: true })
+    try {
+      return await answer.promise
+    } finally {
+      signal.removeEventListener('abort', abort)
+      groupQuestions.delete(id)
+    }
+  }
+
+  function answerGroupQuestion(room, data) {
+    const entry = groupQuestions.get(data.questionId)
+    if (!entry || entry.roomId !== room.id) throw Error('这条提问已结束或不属于本群')
+    const given = Array.isArray(data.answers) ? data.answers : []
+    const answers = entry.questions.map(question => {
+      const item = given.find(value => value?.id === question.id)
+      const selected = Array.isArray(item?.selected) ? [...new Set(item.selected)] : []
+      if (selected.some(label => !question.options?.some(option => option.label === label)) ||
+          (!question.multiSelect && selected.length > 1)) throw Error('请选择有效选项')
+      const custom = typeof item?.custom === 'string' ? clean(item.custom, 4000) : ''
+      if ((!custom && !selected.length) || (custom && selected.length && !question.multiSelect)) throw Error('请回答每一个问题')
+      return { id: question.id, selected, ...(custom ? { custom } : {}) }
+    })
+    groupQuestions.delete(entry.id)
+    entry.resolve({ answers })
+    return {}
   }
 
   async function teamWorkspaceId() {
@@ -226,15 +337,18 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
           id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
           members: roster(room).map(
-          ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, kind, agentId }) => ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, kind, agentId })) })),
+          ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) =>
+            ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId })) })),
         directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
         hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
       }
     }
-    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName, kind, agentId }) => ({ id, name, mention, role, provider, avatar, avatarUrl, logo, modelName, kind, agentId })) : [] }
+    if (action === 'roster') return { members: room ? roster(room).map(({ id, name, mention, role, provider, avatar, avatarUrl, logo, portrait, modelName, kind, agentId }) =>
+      ({ id, name, mention, role, provider, avatar, avatarUrl, logo, portrait, modelName, kind, agentId })) : [] }
     if (action === 'summary') return { room: room ? view(room) : null }
     if (action === 'view' && room) return { room: view(room, true) }
+    if (action === 'review-view' && room) return { room: { id: room.id, reviews: room.reviews || [] } }
     if (action === 'list') return { bots: state.bots.map(visibleBot), connections, cliAgents: cli?.agents || [],
       rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
         .map(room => ({ ...view(room), preview: room.rounds.at(-1)?.text.slice(0, 110) })),
@@ -308,6 +422,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (!room) throw Error('群不存在')
+    if (action === 'questions') return { questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id)
+      .map(({ id, botName, questions }) => ({ id, botName, questions })) }
+    if (action === 'answer-question') return answerGroupQuestion(room, data)
+    if (['review-create', 'review-note', 'review-reply', 'review-accept'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
       const failed = room.rounds.findLast(round => round.targets.some(t => t.error && room.members.some(m => m.id === t.id)))
       if (!failed) throw Error('这个群没有待重试的投递')
@@ -410,6 +528,27 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     const wait = pending.get(sessionId)
     if (!wait) return
+    // 任何会话事件都算「还在动」：思考、读文件、跑工具、说话。这样续期的是空闲预算，
+    // 而不是从投递起算的墙钟。未返回的工具调用额外压住空闲计时——工具自己有超时。
+    // 只认本次投递之后的事件：历史回放里的旧 tool/call 没有配对结果，会把空闲计时永久压住。
+    if (!wait.finished && (!ev.time || ev.time >= wait.startedAt)) {
+      const callId = ev.data?.callId || ev.data?.message?.toolCallId
+      if (ev.type === 'tool/call') {
+        wait.tool?.(ev.data?.callId, true)
+        if (ev.data?.name === 'ask_user_question') {
+          wait.questionCall = ev.data?.callId
+          wait.pause?.()
+        }
+      } else if (ev.type === 'tool/result') {
+        wait.tool?.(callId, false)
+        if (callId && callId === wait.questionCall) {
+          delete wait.questionCall
+          wait.resume?.()
+        }
+      } else if (ev.type !== 'turn/end') {
+        wait.touch?.()
+      }
+    }
     if (ev.type === 'agent/inbox/spliced' && ev.data.target === 'next-turn') {
       const { start, removedCount = 0, inserted = [], outcome } = ev.data
       const index = inserted.findIndex(m => m.source?.rpcId === wait.id)
@@ -517,39 +656,111 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const id = target.requestId ||= randomUUID()
     const contextId = target.contextId ||= randomUUID()
     save()
+    signal?.throwIfAborted()
+    if (pending.has(member.sessionId)) throw Error('该成员仍在处理上一条消息')
     const cliBudget = coordination && room.members.some(m => botOf(m.id)?.kind === 'cli')
       ? Math.max(...cli.timeouts) * 60_000 : 0
-    const limit = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(600000 + cliBudget)])
-    limit.throwIfAborted()
-    if (pending.has(member.sessionId)) throw Error('该成员仍在处理上一条消息')
-    let abort
+    const idleMs = Number(profile.idleMinutes) > 0 ? profile.idleMinutes * 60_000 : deliveryIdleMs
+    const maxMs = (Number(profile.maxMinutes) > 0 ? profile.maxMinutes * 60_000 : deliveryMaxMs) + cliBudget
+    const abortText = reason => reason === 'idle' ? `投递中断：${span(idleMs)}没有新进展`
+      : reason === 'max' ? `投递超时：超过 ${span(maxMs)}仍未结束`
+        : reason === 'parent' ? '投递被上级取消' : '投递已中止'
+    let stopWait = () => {}
+    const groupQuestionLifetime = room.direct ? null : new AbortController()
     try {
       return await new Promise((resolve, reject) => {
-        const wait = { id, resolve, reject, text: [], started: false, coordination }
-        pending.set(member.sessionId, wait)
-        abort = () => {
-          agent.cancel?.({ kind: 'parent' })
-          reject(Error('投递已中止或超时'))
+        let settled = false
+        let idleTimer = null
+        let hardTimer = null
+        const clearTimers = () => {
+          clearTimeout(idleTimer)
+          clearTimeout(hardTimer)
+          idleTimer = hardTimer = null
         }
-        limit.addEventListener('abort', abort, { once: true })
+        // 一轮投递的预算是「空闲 + 硬上限」，不是墙钟：只要成员还在出事件（思考、读文件、
+        // 调工具、说话）就续期；只有连续 idleMs 没有任何事件，或超过 maxMs，才判失败。
+        const wait = {
+          id, text: [], started: false, coordination, finished: false,
+          group: groupQuestionLifetime && { roomId: room.id, botName: target.name, signal: groupQuestionLifetime.signal },
+          startedAt: Date.now(), openTools: new Set(), paused: false, live: false,
+          settle(fn) {
+            if (settled) return
+            settled = true
+            wait.finished = true
+            clearTimers()
+            signal?.removeEventListener('abort', onParentAbort)
+            fn()
+          },
+          resolve: value => wait.settle(() => resolve(value)),
+          reject: error => wait.settle(() => reject(error)),
+        }
+        stopWait = () => {
+          clearTimers()
+          signal?.removeEventListener('abort', onParentAbort)
+        }
+        const arm = () => {
+          clearTimeout(idleTimer)
+          idleTimer = null
+          if (!wait.live || settled || wait.paused || wait.openTools.size) return
+          idleTimer = setTimeout(() => abortWith('idle'), idleMs)
+        }
+        const abortWith = reason => {
+          if (settled) return
+          const partial = wait.text.join('\n\n').slice(0, 20000)
+          // 先落定再取消：取消会立刻带出一个 turn/end 事件，先 settle 才能保证
+          // 用户看到的是「中断原因」，而不是被那条 turn/end 抢先写成「回合结束：aborted」。
+          wait.settle(() => reject(Object.assign(Error(abortText(reason)), {
+            settled: true, ...(partial ? { partialOutput: partial } : {}),
+          })))
+          agent.cancel?.({ kind: 'parent' })
+        }
+        const onParentAbort = () => abortWith('parent')
+        wait.touch = () => { if (!settled) arm() }
+        wait.tool = (callId, open) => {
+          if (settled || !callId) return
+          if (open) wait.openTools.add(callId)
+          else wait.openTools.delete(callId)
+          arm()
+        }
+        wait.pause = () => {
+          if (settled) return
+          wait.paused = true
+          clearTimeout(idleTimer)
+          idleTimer = null
+        }
+        wait.resume = () => {
+          if (settled || !wait.paused) return
+          wait.paused = false
+          arm()
+        }
+        wait.change = () => {
+          if (settled) return
+          wait.live = true
+          arm()
+          if (wait.admitted) {
+            if (agent.status === 'idle') {
+              if (wait.queueIndex !== undefined) agent.inbox.remove(id)
+              agent.inbox.remove(contextId)
+              wait.reject(Object.assign(Error('宿主上次中断，请重试该成员'), { settled: true }))
+            }
+            return
+          }
+          agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
+          for (const reference of references) agent.inject(reference)
+          agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
+        }
+        pending.set(member.sessionId, wait)
+        signal?.addEventListener('abort', onParentAbort, { once: true })
+        hardTimer = setTimeout(() => abortWith('max'), maxMs)
         for (const ev of agent.session.snapshotEvents(0)) {
           event(member.sessionId, ev)
           if (wait.finished) return
         }
-        if (wait.admitted) {
-          if (agent.status === 'idle') {
-            if (wait.queueIndex !== undefined) agent.inbox.remove(id)
-            agent.inbox.remove(contextId)
-            reject(Object.assign(Error('宿主上次中断，请重试该成员'), { settled: true }))
-          }
-          return
-        }
-        agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
-        for (const reference of references) agent.inject(reference)
-        agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
+        wait.change()
       })
     } finally {
-      limit.removeEventListener('abort', abort)
+      groupQuestionLifetime?.abort()
+      stopWait()
       pending.delete(member.sessionId)
     }
   }
@@ -595,6 +806,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (running.has(task.id)) return running.get(task.id)
       const work = (async () => {
         task.status = 'running'
+        task.startedAt = Date.now()
+        delete task.endedAt
         save()
         publish('[conductor-bot:' + task.memberId + ']: #\n\n**分工 · ' + task.name + '**\n\n' + task.goal)
         try {
@@ -605,7 +818,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           task.status = 'failed'
           task.error = clean(error.summary || error.message, 300) || '执行中断'
           if (error.partialOutput) task.reply = error.partialOutput.slice(0, 12000)
+          if (error.settled) { delete task.requestId; delete task.contextId }
         }
+        task.endedAt = Math.max(task.startedAt, Date.now())
         save()
         publish('[conductor-bot:' + task.memberId + ']: #\n\n**' + task.name + '**\n\n' +
           (task.status === 'done' ? task.reply : ['未完成：' + task.error, task.reply].filter(Boolean).join('\n\n')))
@@ -741,5 +956,6 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       yield { type: 'finish', reason: { kind: 'stop' } }
     })()
   }
-  return { command, event, stream, suggest, avatar, delegate, canDelegate }
+  return { command, event, stream, suggest, avatar, delegate, canDelegate, askGroupQuestion,
+    reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
 }

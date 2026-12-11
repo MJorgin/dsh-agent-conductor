@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { recipients, displayName } from '../conductor-native.js'
+import { draftRecipients } from '../conductor-recipients.js'
 const bot = { id: 'a', nickname: '小审', modelName: 'DeepSeek V4 Pro' }
 const second = { ...bot, id: 'b' }
 test('stable selection disambiguates identical profiles and bare names require selection', () => {
@@ -11,10 +12,79 @@ test('stable selection disambiguates identical profiles and bare names require s
   assert.deepEqual(recipients('检查 `@小审`', [bot, second], 'b'), ['b'])
 })
 
+test('group draft preview follows dispatch order and ignores native conversation references', () => {
+  const members = [
+    { id: 'lead', nickname: '小A', modelName: 'Model A' },
+    { id: 'editor', nickname: 'Pro 鱼', modelName: 'Model B' },
+    { id: 'cli', nickname: '验收鱼', modelName: 'OpenCode' },
+  ]
+  const preview = draft => draftRecipients(draft, members, 'lead')
+  assert.deepEqual(preview('帮我看下'), ['lead'])
+  assert.deepEqual(preview('@Pro 鱼-Model B〔editor〕 @验收鱼 @Pro 鱼'), ['editor', 'cli'])
+  assert.deepEqual(preview('@所有人 @验收鱼'), ['lead', 'editor', 'cli'])
+  assert.deepEqual(preview('这里是 `@全体`，文件 @验收鱼/readme.md'), ['lead'])
+  assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U)'), ['lead'])
+  assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U) 然后 @Pro 鱼'), ['editor'])
+})
+
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNativeGroups } from '../conductor-native.js'
+
+test('review comments are anchored within a group and stale replacements cannot overwrite the manuscript', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-review-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const agents = new Map()
+  let native, paragraph
+  const controller = () => ({
+    async create({ sessionId, cwd }) {
+      agents.set(sessionId, {
+        session: { header: { cwd }, snapshotEvents: () => [] }, model: { select() {} }, inject() {},
+        followup(message) {
+          const emit = (type, data) => native.event(sessionId, { type, data })
+          emit('user/message', message)
+          const read = JSON.parse(native.reviewTool(sessionId, { paragraphId: paragraph.id }))
+          assert.equal(read.text, '原文甲')
+          native.reviewTool(sessionId, { paragraphId: paragraph.id, revision: read.revision,
+            text: 'Bot 建议确认数据', replacement: 'Bot 改文' }, true)
+          emit('assistant/message', { message: { content: [{ type: 'text', text: '已批注' }] } })
+          emit('turn/end', { reason: { kind: 'completed' } })
+        },
+      })
+      return { sessionId }
+    },
+    async rename() {}, async resolveAgent(id) { return { agent: agents.get(id) } },
+  })
+  const options = { file: join(dir, 'review.json'), controller,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) }
+  native = createNativeGroups(options)
+  const lead = (await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })).bot
+  const makeRoom = async title => (await native.command('create', { title, leadId: lead.id })).room
+  const room = await makeRoom('审校甲')
+  const other = await makeRoom('审校乙')
+  const command = (action, data = {}) => native.command(action, { roomId: room.id, ...data })
+  await command('review-create', { title: '周报', text: '原文甲\n\n原文乙' })
+  const readDraft = async () => (await command('review-view')).room.reviews[0]
+  paragraph = (await readDraft()).paragraphs[0]
+  await command('review-note', { paragraphId: paragraph.id, revision: 0, text: '手动修正', replacement: '修订甲' })
+  const messages = [{ id: 'review-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '请审校' }] }]
+  for await (const _ of native.stream({ sessionId: room.id, messages, signal: AbortSignal.timeout(2000) }, () => {})) { /* drain the relay */ }
+  const [manual, botNote] = (await readDraft()).paragraphs[0].notes
+  assert.equal(botNote.botId, lead.id)
+  await command('review-reply', { paragraphId: paragraph.id, noteId: manual.id, text: '数字我核对过了' })
+  await command('review-accept', { paragraphId: paragraph.id, noteId: manual.id })
+  await assert.rejects(command('review-accept', { paragraphId: paragraph.id, noteId: botNote.id }), /段落已更新/)
+  await assert.rejects(native.command('review-note', { roomId: other.id, paragraphId: paragraph.id, revision: 1, text: '越界' }), /这个群/)
+  const { sessionId } = await native.command('direct', { id: lead.id })
+  await assert.rejects(native.command('review-view', { roomId: sessionId }), /群不存在/)
+  assert.throws(() => native.reviewTool(sessionId, { paragraphId: paragraph.id }), /仅供群成员/)
+  native = createNativeGroups(options)
+  const [updated, untouched] = (await readDraft()).paragraphs
+  assert.equal(updated.text, '修订甲')
+  assert.equal(updated.notes[0].replies[0].text, '数字我核对过了')
+  assert.equal(untouched.text, '原文乙')
+})
 
 test('CLI Bot mentions and supervisor work use only the active conversation', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-cli-room-'))
@@ -330,6 +400,7 @@ test('a supervisor sends two tasks in parallel and receives actual results befor
   assert.equal(chunks.filter(text => text.includes('**分工')).length, 2)
   const { room: details } = await native.command('view', { roomId: room.id })
   assert.deepEqual(details.work.map(task => task.status), ['done', 'done'])
+  assert.ok(details.work.every(task => Number.isFinite(task.startedAt) && task.endedAt >= task.startedAt))
   const navigation = await native.command('navigation')
   assert.equal(navigation.hiddenSessionIds.length, 4)
 
@@ -344,7 +415,7 @@ test('a supervisor sends two tasks in parallel and receives actual results befor
   assert.match(secondReply.at(-1), /数字已核实.*failed/)
 })
 
-test('direct chats reuse a single isolated conversation and only include the Bot’s own preferences', async t => {
+test('direct chats reuse an isolated conversation and follow the Bot’s current model binding', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-direct-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const agents = new Map()
@@ -353,12 +424,13 @@ test('direct chats reuse a single isolated conversation and only include the Bot
   const controller = () => ({
     async create({ sessionId, cwd }) {
       const context = []
+      let selection
       agents.set(sessionId, {
         session: { header: { cwd: cwd || dir }, snapshotEvents: () => [] },
-        model: { select() {} },
+        model: { select(value) { selection = value } },
         inject(message) { context.push(message.content[0].text) },
         followup(message) {
-          deliveries.push({ sessionId, context: context.at(-1), text: message.content[0].text })
+          deliveries.push({ sessionId, selection, context: context.at(-1), text: message.content[0].text })
           native.event(sessionId, { type: 'user/message', data: message })
           native.event(sessionId, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '收到' }] } } })
           native.event(sessionId, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
@@ -370,7 +442,7 @@ test('direct chats reuse a single isolated conversation and only include the Bot
     async resolveAgent(id) { return { agent: agents.get(id) } },
   })
   const config = { file: join(dir, 'groups.json'), controller,
-    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Pro' }] }),
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Pro' }, { id: 'next', provider: 'test', name: 'New model' }] }),
     projectWorkspace: () => ({ path: dir }) }
   native = createNativeGroups(config)
   const { bot } = await native.command('bot', { model: 'm', provider: 'p', nickname: '小审', preference: '先写结论' })
@@ -391,11 +463,17 @@ test('direct chats reuse a single isolated conversation and only include the Bot
   assert.notEqual(sessionId, room.id)
   native = createNativeGroups(config)
   assert.equal((await native.command('direct', { id: bot.id })).sessionId, sessionId)
+  agents.get(sessionId).model.select({ provider: 'test', model: 'next' })
   await send(sessionId, 'dm', '@所有人 是这条私聊里的字样')
   assert.notEqual(deliveries[0].sessionId, deliveries[1].sessionId)
   assert.match(deliveries[0].context, /本项目保密稿件规则/)
   assert.match(deliveries[1].context, /先写结论/)
   assert.doesNotMatch(deliveries[1].context, /秘密稿件|保密稿件规则|conductor_delegate/)
+  assert.deepEqual(deliveries[1].selection, { provider: 'p', model: 'm' })
+  await native.command('bot', { id: bot.id, provider: 'test', model: 'next', nickname: '小审', preference: '先写结论' })
+  await send(sessionId, 'dm-after-edit', '用更新后的资料继续')
+  assert.equal(deliveries[2].sessionId, deliveries[1].sessionId)
+  assert.deepEqual(deliveries[2].selection, { provider: 'test', model: 'next' })
   assert.equal(native.canDelegate(deliveries[1].sessionId), false)
   assert.deepEqual(await native.command('roster', { roomId: sessionId }), { members: [] })
   assert.equal((await native.command('list')).rooms.length, 1)
