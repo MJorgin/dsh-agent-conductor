@@ -186,6 +186,68 @@ test('desktop mode reserves the 274 px Commander column beside the host sidebar'
   }
 })
 
+test('Commander opens the first group from a workspace and keeps an already open group', async t => {
+  const rooms = [{ id: 'newest' }, { id: 'older' }]
+  const opened = []
+  const stateChanges = []
+  let effect
+  let current = 'ordinary'
+  let navigation = new AbortController()
+  const navigationResponse = rooms => new Response(JSON.stringify({
+    rooms, directs: [], hiddenSessionIds: [], hiddenWorkspaceIds: [],
+  }))
+  let response = navigationResponse(rooms)
+  const React = {
+    ...fakeReact(),
+    useState: value => [value, updated => stateChanges.push(updated)],
+    useSyncExternalStore: (subscribe, snapshot) => snapshot(),
+    useEffect: setup => { effect = setup },
+  }
+  const { ctx, registrations } = makeCtx()
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.slots.subscribe = () => () => {}
+  ctx.slots.entries = () => []
+  ctx.get = key => key === 'sessions' ? { list: { getSnapshot: () => ({ current }), subscribe: () => () => {} } }
+    : key === 'layout' ? { beginNavigation: () => navigation.signal } : undefined
+  ctx.uiWorkspace.openSession = id => opened.push(id)
+  t.mock.method(globalThis, 'fetch', async path => {
+    assert.equal(path, '/conductor/native/navigation')
+    return response
+  })
+  makeExports(React).apply(ctx)
+  const launcher = registrations.find(item => item.spec.name === 'main' && item.spec.key === 'conductor')
+  const enter = () => {
+    launcher.component(launcher.spec.inject())
+    return effect()
+  }
+  const settled = () => new Promise(resolve => setImmediate(resolve))
+
+  enter()
+  await settled()
+  assert.deepEqual(opened, ['newest'])
+
+  current = 'older'
+  response = navigationResponse(rooms)
+  enter()
+  await settled()
+  assert.deepEqual(opened, ['newest', 'older'])
+
+  current = 'ordinary'
+  response = navigationResponse([])
+  enter()
+  await settled()
+  assert.equal(stateChanges.at(-1), 'empty')
+  assert.deepEqual(opened, ['newest', 'older'])
+
+  response = navigationResponse(rooms)
+  navigation = new AbortController()
+  enter()
+  navigation.abort()
+  await settled()
+  assert.deepEqual(opened, ['newest', 'older'])
+})
+
 test('Commander welcomes for groups and direct chats append editable drafts', () => {
   const calls = []
   const binding = {}

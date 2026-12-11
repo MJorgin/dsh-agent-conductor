@@ -2,14 +2,14 @@
 
 **Group chats, reusable Bots, and external CLI dispatch inside DeepSeek Harness.**
 
-[简体中文](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Interface language](#interface-language) · [CLI dispatch](#dispatch-to-external-clis)
+[简体中文](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Interface language](#interface-language) · [Navigate Commander](#navigate-commander) · [CLI dispatch](#dispatch-to-external-clis)
 
 [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Three-column DSH workspace with the native sidebar, the Commander column, and a group conversation](docs/images/group-chat.png)
 
-Commander sits between DSH's session list and the native conversation. Switch between **Groups**, **Bots**, and **Fleet** in the middle column. It stays open in group and Bot direct chats and closes when you switch to an ordinary DSH session. The native composer still handles attachments, references, and Skills. The screenshots show a demo workspace in Chinese.
+Commander sits between DSH's session list and the native conversation. Use the native composer to send attachments, reference files or sessions, and use Skills. The screenshots show a demo workspace in Chinese.
 
 ## Install in DSH
 
@@ -31,10 +31,16 @@ The native group-chat integration was tested with DSH 0.2.3-alpha.2.
 
 In DSH, open **Settings → General → Language** and choose **English** or **中文**. Commander switches with DSH, including group setup, Bot profiles, the mention picker, CLI connections, and delivery controls. Group names, Bot names, and conversation history remain in their original language.
 
+## Navigate Commander
+
+- Select **Commander · Chats & Bots** in the left sidebar to open the most recently active group, at the top of the **Groups** list. If you already have a group open in Commander, it stays open. If you have no groups yet, Commander opens an empty group view with **Create group** in the middle column.
+- Select any group in the middle column to open its conversation on the right. The left sidebar marks Commander as active and the middle column highlights the current group or Bot chat. Opening a Bot direct chat selects **Bots**.
+- From **Fleet**, select **Groups** in the middle column or **Groups and Bots** at the top of the fleet page to return to your open group or the most recently active group. Selecting an ordinary DSH session closes the Commander column and clears its highlight.
+
 ## Create Bots and start a group
 
 1. Open **Bots → Create Bot**. Choose a DSH model or a saved CLI connection, then set a nickname, role, and avatar. A model Bot's display name combines its nickname and model, such as **小审-DeepSeek V4 Pro**. Select a Bot in the **Bots** tab to edit it, or click **Chat** to open its direct chat.
-2. Choose **Create group** in the middle column. Select members, confirm the supervisor, and optionally link a workspace. A Bot can join multiple groups.
+2. Choose **Create group** in the middle column. Select members, confirm the supervisor, and link a workspace if needed. Select **Create and open** to go straight into the new conversation. A Bot can join multiple groups.
 3. Use the new group's starter guide or send your own task. Without a Bot mention, the supervisor replies and can delegate in parallel, wait for results, and summarize them. Type `@` to address one or more Bots, or choose **Everyone**. The composer shows who will reply. Bot direct chats display the Bot's model or CLI connection. Ordinary DSH sessions keep the model picker.
 4. Open the avatar stack in the chat header to manage members, review assignments and delivery failures, or change group settings. Click a message avatar to mention that Bot or start a direct chat.
 
