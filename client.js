@@ -566,6 +566,7 @@ window.__ModuleLoader__.load({
 .dshc-direct-guide h2 {font-size:clamp(20px,3vw,27px)}
 .dshc-direct-guide .dshc-direct-copy {margin:6px 0 0;color:var(--guide-muted);overflow-wrap:anywhere}
 .dshc-direct-intro {margin:0;padding:12px 16px;color:var(--guide-muted);background:var(--guide-base);border:1px solid var(--guide-line);border-block-start:0}
+[data-composer-card]:has([data-dshc-recipient-seat]) [data-slot="conversation.input.model"] {display:none!important}
 :is(.dshc-direct-binding,.dshc-group-recipients) {display:inline-flex;align-items:center;gap:6px;min-width:0;max-inline-size:clamp(100px,26vw,290px);padding:4px 7px;color:var(--dsw-alias-label-secondary,#5d687a);background:var(--dsw-alias-bg-layer-2,#f2f5f8);border-radius:7px;font-size:12px;white-space:nowrap;line-height:1.5}
 :is(.dshc-direct-binding,.dshc-group-recipients) strong {overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary,#181e28)}
 .dshc-group-recipients .dshc-face-stack {flex:none}
@@ -2869,7 +2870,7 @@ window.__ModuleLoader__.load({
         )
         return () => { live = false }
       }, [])
-      const labelProps = { className: 'dshc-group-recipients', 'data-dshc-group-recipients': true, role: 'status' }
+      const labelProps = { className: 'dshc-group-recipients', 'data-dshc-group-recipients': true, 'data-dshc-recipient-seat': true, role: 'status' }
       if (draft === null || (draft.includes('@') && routing === null)) return h('span', labelProps, t('recipients.loading'))
       let ids
       try {
@@ -2890,33 +2891,15 @@ window.__ModuleLoader__.load({
         h('strong', null, names.join('、')))
     }
 
-    function ConductorModelSeat({ host, sessionId, original, ...props }) {
+    function ConductorModelSeat({ host, sessionId }) {
       const { directs, rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const room = rooms.find(item => item.id === sessionId)
       if (room) return h(GroupRecipientSeat, { key: room.id, host, room })
       const bot = directs.find(item => item.id === sessionId)?.bot
-      if (!bot) return h(original, props)
+      if (!bot) return null
       const binding = bot.modelName || bot.model
-      return h('span', { className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, title: binding },
+      return h('span', { className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
         t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
-    }
-
-    function installConductorModelSeat(ctx) {
-      if (!ctx.slots.subscribe || !ctx.slots.entries) return
-      const name = 'conversation.input.model'
-      let unregister
-      let disposed = false
-      const sync = () => {
-        if (disposed || unregister) return
-        const original = ctx.slots.entries(name).find(entry => (entry.options.priority ?? 0) === 0)
-        if (!original) return
-        unregister = ctx.slots.register({ ...original.options, name, priority: -5, locale: original.locale,
-          inject: (...args) => ({ ...original.inject?.(...args), sessionId: args[0] }),
-        }, props => h(ConductorModelSeat, { ...props, host: ctx, original: original.component }))
-      }
-      const off = ctx.slots.subscribe(name, () => queueMicrotask(sync))
-      queueMicrotask(sync)
-      return () => { disposed = true; off(); unregister?.() }
     }
 
     function installGroupReplies(ctx) {
@@ -3314,7 +3297,10 @@ window.__ModuleLoader__.load({
       if (ctx.inject) {
         ctx.effect(() => installGroupReplies(ctx), 'conductor: group reply renderer')
         ctx.effect(() => installGroupInputMenu(ctx), 'conductor: group mention categories')
-        ctx.effect(() => installConductorModelSeat(ctx), 'conductor: conversation recipients and model binding')
+        ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+          name: 'conversation.input.right', id: 'conductor-recipients', order: 100,
+          inject: sessionId => ({ host: ctx, sessionId }),
+        }, ConductorModelSeat))
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay', id: 'conductor-dock', inject: () => ({ host: ctx }),
         }, ConductorShell))
