@@ -9,7 +9,7 @@
     "./client": "./client.js"
   },
   "scripts": {
-    "test": "node --test tests/conductor-output.test.mjs tests/conductor-store.test.mjs tests/conductor-groups.test.mjs tests/conductor-lead.test.mjs tests/conductor-bots.test.mjs tests/conductor-bridge.test.mjs tests/conductor-route.test.mjs tests/conductor-client.test.mjs tests/native-group.test.mjs"
+    "test": "node --test tests/conductor-output.test.mjs tests/conductor-store.test.mjs tests/conductor-groups.test.mjs tests/conductor-lead.test.mjs tests/conductor-bots.test.mjs tests/conductor-bridge.test.mjs tests/conductor-route.test.mjs tests/conductor-client.test.mjs tests/native-group.test.mjs tests/native-delivery.test.mjs"
   },
   "files": [
     "index.js",
