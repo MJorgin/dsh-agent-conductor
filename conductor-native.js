@@ -33,7 +33,11 @@ function openDatabase(file) {
   return { state, save }
 }
 
-export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace, cli }) {
+const DELIVERY_IDLE_MS = 5 * 60_000
+const DELIVERY_MAX_MS = 120 * 60_000
+const span = ms => ms >= 60_000 ? Math.round(ms / 60_000) + ' 分钟' : Math.round(ms / 1000) + ' 秒'
+
+export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace, cli, delivery = {} }) {
   const { state, save } = openDatabase(file)
   const directs = state.directs ??= []
   const connections = state.cliConnections ??= []
@@ -43,11 +47,20 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const creating = new Set()
   const pending = new Map()
   const active = new Map()
+  const deliveryIdleMs = delivery.idleMs ?? DELIVERY_IDLE_MS
+  const deliveryMaxMs = delivery.maxMs ?? DELIVERY_MAX_MS
   let creatingTeamWorkspace
   let recovered = false
   for (const room of [...state.rooms, ...directs]) for (const round of room.rounds) for (const target of round.targets) {
     if (!target.reply && target.requestId && !target.error) {
       target.error = '群聊上次中断，可从群详情重试'
+      recovered = true
+    }
+    // 失败过的投递不再复用上一次的 requestId：重试必须算一次新投递，否则成员会话里
+    // 上一轮的 turn/end 会在历史回放时被当成这一轮的结局，重试当场失败。
+    if (target.error && (target.requestId || target.contextId)) {
+      delete target.requestId
+      delete target.contextId
       recovered = true
     }
     for (const task of target.tasks || []) if (task.status === 'running') {
@@ -474,6 +487,27 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     const wait = pending.get(sessionId)
     if (!wait) return
+    // 任何会话事件都算「还在动」：思考、读文件、跑工具、说话。这样续期的是空闲预算，
+    // 而不是从投递起算的墙钟。未返回的工具调用额外压住空闲计时——工具自己有超时。
+    // 只认本次投递之后的事件：历史回放里的旧 tool/call 没有配对结果，会把空闲计时永久压住。
+    if (!wait.finished && (!ev.time || ev.time >= wait.startedAt)) {
+      const callId = ev.data?.callId || ev.data?.message?.toolCallId
+      if (ev.type === 'tool/call') {
+        wait.tool?.(ev.data?.callId, true)
+        if (ev.data?.name === 'ask_user_question') {
+          wait.questionCall = ev.data?.callId
+          wait.pause?.()
+        }
+      } else if (ev.type === 'tool/result') {
+        wait.tool?.(callId, false)
+        if (callId && callId === wait.questionCall) {
+          delete wait.questionCall
+          wait.resume?.()
+        }
+      } else if (ev.type !== 'turn/end') {
+        wait.touch?.()
+      }
+    }
     if (ev.type === 'agent/inbox/spliced' && ev.data.target === 'next-turn') {
       const { start, removedCount = 0, inserted = [], outcome } = ev.data
       const index = inserted.findIndex(m => m.source?.rpcId === wait.id)
@@ -581,39 +615,108 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const id = target.requestId ||= randomUUID()
     const contextId = target.contextId ||= randomUUID()
     save()
+    signal?.throwIfAborted()
+    if (pending.has(member.sessionId)) throw Error('该成员仍在处理上一条消息')
     const cliBudget = coordination && room.members.some(m => botOf(m.id)?.kind === 'cli')
       ? Math.max(...cli.timeouts) * 60_000 : 0
-    const limit = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(600000 + cliBudget)])
-    limit.throwIfAborted()
-    if (pending.has(member.sessionId)) throw Error('该成员仍在处理上一条消息')
-    let abort
+    const idleMs = Number(profile.idleMinutes) > 0 ? profile.idleMinutes * 60_000 : deliveryIdleMs
+    const maxMs = (Number(profile.maxMinutes) > 0 ? profile.maxMinutes * 60_000 : deliveryMaxMs) + cliBudget
+    const abortText = reason => reason === 'idle' ? `投递中断：${span(idleMs)}没有新进展`
+      : reason === 'max' ? `投递超时：超过 ${span(maxMs)}仍未结束`
+        : reason === 'parent' ? '投递被上级取消' : '投递已中止'
+    let stopWait = () => {}
     try {
       return await new Promise((resolve, reject) => {
-        const wait = { id, resolve, reject, text: [], started: false, coordination }
-        pending.set(member.sessionId, wait)
-        abort = () => {
-          agent.cancel?.({ kind: 'parent' })
-          reject(Error('投递已中止或超时'))
+        let settled = false
+        let idleTimer = null
+        let hardTimer = null
+        const clearTimers = () => {
+          clearTimeout(idleTimer)
+          clearTimeout(hardTimer)
+          idleTimer = hardTimer = null
         }
-        limit.addEventListener('abort', abort, { once: true })
+        // 一轮投递的预算是「空闲 + 硬上限」，不是墙钟：只要成员还在出事件（思考、读文件、
+        // 调工具、说话）就续期；只有连续 idleMs 没有任何事件，或超过 maxMs，才判失败。
+        const wait = {
+          id, text: [], started: false, coordination, finished: false,
+          startedAt: Date.now(), openTools: new Set(), paused: false, live: false,
+          settle(fn) {
+            if (settled) return
+            settled = true
+            wait.finished = true
+            clearTimers()
+            signal?.removeEventListener('abort', onParentAbort)
+            fn()
+          },
+          resolve: value => wait.settle(() => resolve(value)),
+          reject: error => wait.settle(() => reject(error)),
+        }
+        stopWait = () => {
+          clearTimers()
+          signal?.removeEventListener('abort', onParentAbort)
+        }
+        const arm = () => {
+          clearTimeout(idleTimer)
+          idleTimer = null
+          if (!wait.live || settled || wait.paused || wait.openTools.size) return
+          idleTimer = setTimeout(() => abortWith('idle'), idleMs)
+        }
+        const abortWith = reason => {
+          if (settled) return
+          const partial = wait.text.join('\n\n').slice(0, 20000)
+          // 先落定再取消：取消会立刻带出一个 turn/end 事件，先 settle 才能保证
+          // 用户看到的是「中断原因」，而不是被那条 turn/end 抢先写成「回合结束：aborted」。
+          wait.settle(() => reject(Object.assign(Error(abortText(reason)), {
+            settled: true, ...(partial ? { partialOutput: partial } : {}),
+          })))
+          agent.cancel?.({ kind: 'parent' })
+        }
+        const onParentAbort = () => abortWith('parent')
+        wait.touch = () => { if (!settled) arm() }
+        wait.tool = (callId, open) => {
+          if (settled || !callId) return
+          if (open) wait.openTools.add(callId)
+          else wait.openTools.delete(callId)
+          arm()
+        }
+        wait.pause = () => {
+          if (settled) return
+          wait.paused = true
+          clearTimeout(idleTimer)
+          idleTimer = null
+        }
+        wait.resume = () => {
+          if (settled || !wait.paused) return
+          wait.paused = false
+          arm()
+        }
+        wait.change = () => {
+          if (settled) return
+          wait.live = true
+          arm()
+          if (wait.admitted) {
+            if (agent.status === 'idle') {
+              if (wait.queueIndex !== undefined) agent.inbox.remove(id)
+              agent.inbox.remove(contextId)
+              wait.reject(Object.assign(Error('宿主上次中断，请重试该成员'), { settled: true }))
+            }
+            return
+          }
+          agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
+          for (const reference of references) agent.inject(reference)
+          agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
+        }
+        pending.set(member.sessionId, wait)
+        signal?.addEventListener('abort', onParentAbort, { once: true })
+        hardTimer = setTimeout(() => abortWith('max'), maxMs)
         for (const ev of agent.session.snapshotEvents(0)) {
           event(member.sessionId, ev)
           if (wait.finished) return
         }
-        if (wait.admitted) {
-          if (agent.status === 'idle') {
-            if (wait.queueIndex !== undefined) agent.inbox.remove(id)
-            agent.inbox.remove(contextId)
-            reject(Object.assign(Error('宿主上次中断，请重试该成员'), { settled: true }))
-          }
-          return
-        }
-        agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
-        for (const reference of references) agent.inject(reference)
-        agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
+        wait.change()
       })
     } finally {
-      limit.removeEventListener('abort', abort)
+      stopWait()
       pending.delete(member.sessionId)
     }
   }
@@ -671,6 +774,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           task.status = 'failed'
           task.error = clean(error.summary || error.message, 300) || '执行中断'
           if (error.partialOutput) task.reply = error.partialOutput.slice(0, 12000)
+          if (error.settled) { delete task.requestId; delete task.contextId }
         }
         task.endedAt = Math.max(task.startedAt, Date.now())
         save()
