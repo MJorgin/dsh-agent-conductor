@@ -31,4 +31,3 @@ export function draftRecipients(draft, bots, leadId) {
   })
   return recipients(text, bots, leadId, [...references.values()])
 }
-
