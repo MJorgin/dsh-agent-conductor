@@ -20,6 +20,7 @@
     "conductor-lead.js",
     "conductor-bots.js",
     "conductor-portraits.js",
+    "conductor-recipients.js",
     "conductor-bridge.js",
     "conductor-dynamic.js",
     "client.js",

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { recipients, displayName } from '../conductor-native.js'
+import { draftRecipients } from '../conductor-recipients.js'
 const bot = { id: 'a', nickname: '小审', modelName: 'DeepSeek V4 Pro' }
 const second = { ...bot, id: 'b' }
 test('stable selection disambiguates identical profiles and bare names require selection', () => {
@@ -9,6 +10,21 @@ test('stable selection disambiguates identical profiles and bare names require s
   assert.deepEqual(recipients('@小审-DeepSeek V4 Pro〔a〕 看图', [bot, second], 'b'), ['a'])
   assert.throws(() => recipients('@小审 看图', [bot, second], 'b'), /同名/)
   assert.deepEqual(recipients('检查 `@小审`', [bot, second], 'b'), ['b'])
+})
+
+test('group draft preview follows dispatch order and ignores native conversation references', () => {
+  const members = [
+    { id: 'lead', nickname: '小A', modelName: 'Model A' },
+    { id: 'editor', nickname: 'Pro 鱼', modelName: 'Model B' },
+    { id: 'cli', nickname: '验收鱼', modelName: 'OpenCode' },
+  ]
+  const preview = draft => draftRecipients(draft, members, 'lead')
+  assert.deepEqual(preview('帮我看下'), ['lead'])
+  assert.deepEqual(preview('@Pro 鱼-Model B〔editor〕 @验收鱼 @Pro 鱼'), ['editor', 'cli'])
+  assert.deepEqual(preview('@所有人 @验收鱼'), ['lead', 'editor', 'cli'])
+  assert.deepEqual(preview('这里是 `@全体`，文件 @验收鱼/readme.md'), ['lead'])
+  assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U)'), ['lead'])
+  assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U) 然后 @Pro 鱼'), ['editor'])
 })
 
 import { mkdtempSync, rmSync } from 'node:fs'

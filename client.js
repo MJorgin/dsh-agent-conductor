@@ -114,6 +114,11 @@ window.__ModuleLoader__.load({
         'direct.example': '请先了解我想做什么，帮我把需求整理成三个具体步骤。',
         'direct.cliExample': '请帮我列一个项目检查清单，按优先级给出建议，先只做分析。',
         'direct.loading': '正在读取 Bot 资料…',
+        'recipients.lead': '主管回复',
+        'recipients.label': '回复对象',
+        'recipients.loading': '正在识别回复对象',
+        'recipients.unavailable': '暂时无法预览回复对象',
+        'recipients.error': '请检查点名',
         'dispatch.timeout': '任务时限',
         'dispatch.minutes': '{n} 分钟',
         'dispatch.example': '请阅读当前工作区的 README，概括项目用途、主要功能和本地运行方式。只做分析，不修改文件。',
@@ -247,6 +252,11 @@ window.__ModuleLoader__.load({
         'direct.example': 'Ask what I am trying to do, then help me turn my requirements into three concrete steps.',
         'direct.cliExample': 'Make a project review checklist and prioritize the recommendations. Start with analysis only.',
         'direct.loading': 'Loading Bot details…',
+        'recipients.lead': 'Supervisor reply',
+        'recipients.label': 'Replies from',
+        'recipients.loading': 'Identifying recipients',
+        'recipients.unavailable': 'Recipient preview unavailable',
+        'recipients.error': 'Check your mentions',
         'dispatch.timeout': 'Time limit',
         'dispatch.minutes': '{n} minutes',
         'dispatch.example': 'Read the README in the current workspace and summarize the project, its main features and how to run it locally. Analyze only; do not edit files.',
@@ -556,8 +566,11 @@ window.__ModuleLoader__.load({
 .dshc-direct-guide h2 {font-size:clamp(20px,3vw,27px)}
 .dshc-direct-guide .dshc-direct-copy {margin:6px 0 0;color:var(--guide-muted);overflow-wrap:anywhere}
 .dshc-direct-intro {margin:0;padding:12px 16px;color:var(--guide-muted);background:var(--guide-base);border:1px solid var(--guide-line);border-block-start:0}
-.dshc-direct-binding {display:inline-flex;align-items:center;gap:6px;min-width:0;max-inline-size:clamp(100px,26vw,290px);padding:4px 7px;color:var(--dsw-alias-label-secondary,#5d687a);background:var(--dsw-alias-bg-layer-2,#f2f5f8);border-radius:7px;font-size:12px;white-space:nowrap;line-height:1.5}
-.dshc-direct-binding strong {overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary,#181e28)}
+:is(.dshc-direct-binding,.dshc-group-recipients) {display:inline-flex;align-items:center;gap:6px;min-width:0;max-inline-size:clamp(100px,26vw,290px);padding:4px 7px;color:var(--dsw-alias-label-secondary,#5d687a);background:var(--dsw-alias-bg-layer-2,#f2f5f8);border-radius:7px;font-size:12px;white-space:nowrap;line-height:1.5}
+:is(.dshc-direct-binding,.dshc-group-recipients) strong {overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary,#181e28)}
+.dshc-group-recipients .dshc-face-stack {flex:none}
+.dshc-group-recipients[data-error] {color:var(--dsw-alias-label-danger,#b73535)}
+@media(max-width:800px) {.dshc-group-recipients .dshc-face-stack {display:none}}
 .dshc-group-guide button:focus-visible {outline:2px solid var(--dsw-alias-label-info,#3776a2);outline-offset:2px}
 @container (max-width:500px) {
   .dshc-guide-routes {grid-template-columns:minmax(0,1fr)}
@@ -2778,8 +2791,49 @@ window.__ModuleLoader__.load({
       return () => { disposed = true; off(); unregister?.() }
     }
 
-    function DirectModelSeat({ sessionId, original, ...props }) {
-      const { directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+    let recipientModule
+
+    function GroupRecipientSeat({ host, room }) {
+      const scope = host.get?.('sessions')?.scope?.(room.id)
+      const input = host.get?.('conversation')?.input
+      const state = scope && input?.for?.(scope).state
+      const subscribe = React.useCallback(listener => state?.subscribe(listener) || (() => {}), [state])
+      const draft = React.useSyncExternalStore(subscribe, () => state?.getSnapshot()?.draft ?? null)
+      const [routing, setRouting] = React.useState(null)
+      React.useEffect(() => {
+        let live = true
+        recipientModule ??= import('/conductor/conductor-recipients.js')
+        recipientModule.then(
+          module => { if (live) setRouting(module) },
+          () => { if (live) setRouting(false) },
+        )
+        return () => { live = false }
+      }, [])
+      const labelProps = { className: 'dshc-group-recipients', 'data-dshc-group-recipients': true, role: 'status' }
+      if (draft === null || (draft.includes('@') && routing === null)) return h('span', labelProps, t('recipients.loading'))
+      let ids
+      try {
+        if (draft.includes('@') && routing === false) return h('span', labelProps, t('recipients.unavailable'))
+        ids = draft.includes('@') ? routing.draftRecipients(draft, room.members, room.leadId) : [room.leadId]
+      } catch (error) {
+        return h('span', { ...labelProps, 'data-error': true, title: error.message }, t('recipients.error'))
+      }
+      const targets = ids.map(id => room.members.find(bot => bot.id === id)).filter(Boolean)
+      const lead = targets.length === 1 && targets[0].id === room.leadId
+      const names = targets.map(bot => bot.nickname && room.members.filter(other => other.nickname === bot.nickname).length === 1
+        ? bot.nickname : botLabel(bot))
+      const caption = t(lead ? 'recipients.lead' : 'recipients.label')
+      const title = caption + ' · ' + targets.map(botLabel).join('、')
+      return h('span', { ...labelProps, title, 'aria-label': title },
+        h(AvatarStack, { members: targets, size: 17 }),
+        h('span', null, caption),
+        h('strong', null, names.join('、')))
+    }
+
+    function ConductorModelSeat({ host, sessionId, original, ...props }) {
+      const { directs, rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const room = rooms.find(item => item.id === sessionId)
+      if (room) return h(GroupRecipientSeat, { key: room.id, host, room })
       const bot = directs.find(item => item.id === sessionId)?.bot
       if (!bot) return h(original, props)
       const binding = bot.modelName || bot.model
@@ -2787,7 +2841,7 @@ window.__ModuleLoader__.load({
         t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
     }
 
-    function installDirectModelSeat(ctx) {
+    function installConductorModelSeat(ctx) {
       if (!ctx.slots.subscribe || !ctx.slots.entries) return
       const name = 'conversation.input.model'
       let unregister
@@ -2798,7 +2852,7 @@ window.__ModuleLoader__.load({
         if (!original) return
         unregister = ctx.slots.register({ ...original.options, name, priority: -5, locale: original.locale,
           inject: (...args) => ({ ...original.inject?.(...args), sessionId: args[0] }),
-        }, props => h(DirectModelSeat, { ...props, original: original.component }))
+        }, props => h(ConductorModelSeat, { ...props, host: ctx, original: original.component }))
       }
       const off = ctx.slots.subscribe(name, () => queueMicrotask(sync))
       queueMicrotask(sync)
@@ -3196,7 +3250,7 @@ window.__ModuleLoader__.load({
       if (ctx.inject) {
         ctx.effect(() => installGroupReplies(ctx), 'conductor: group reply renderer')
         ctx.effect(() => installGroupInputMenu(ctx), 'conductor: group mention categories')
-        ctx.effect(() => installDirectModelSeat(ctx), 'conductor: direct model binding')
+        ctx.effect(() => installConductorModelSeat(ctx), 'conductor: conversation recipients and model binding')
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay', id: 'conductor-dock', inject: () => ({ host: ctx }),
         }, ConductorShell))

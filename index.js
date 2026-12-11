@@ -69,6 +69,10 @@ const ASSETS = Object.freeze({
   '/assets/captain.webp': 'captain.webp',
   ...Object.fromEntries(MODEL_PORTRAITS.map(id => ['/assets/models/' + id + '.webp', 'models/' + id + '.webp'])),
 })
+const CLIENT_MODULES = Object.freeze({
+  '/conductor-recipients.js': new URL('./conductor-recipients.js', import.meta.url),
+  '/vendor/ds-bot/mentions.js': new URL('./vendor/ds-bot/mentions.js', import.meta.url),
+})
 
 function readPackageVersion() {
   try {
@@ -377,16 +381,17 @@ export function createConductorHandler({ store, version = PACKAGE_VERSION, agent
         }
       }
       // Fixed names only: never resolve a path supplied by the request.
-      if (req.method === 'GET' && Object.hasOwn(ASSETS, route)) {
+      const modulePath = Object.hasOwn(CLIENT_MODULES, route) ? CLIENT_MODULES[route] : null
+      if (req.method === 'GET' && (modulePath || Object.hasOwn(ASSETS, route))) {
         let body
         try {
-          body = await readFile(new URL(ASSETS[route], assetDirectory))
+          body = await readFile(modulePath || new URL(ASSETS[route], assetDirectory))
         } catch {
           sendJson(res, 404, { ok: false, message: 'conductor asset not found' })
           return
         }
         res.writeHead(200, {
-          'content-type': 'image/webp',
+          'content-type': modulePath ? 'text/javascript; charset=utf-8' : 'image/webp',
           'content-length': body.length,
           'x-content-type-options': 'nosniff',
           'cache-control': 'no-cache',

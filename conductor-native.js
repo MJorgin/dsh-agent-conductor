@@ -3,30 +3,13 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait } from './conductor-portraits.js'
-import { mentionSpans, nameProblem } from './vendor/ds-bot/mentions.js'
+import { nameProblem } from './vendor/ds-bot/mentions.js'
+import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
+
+export { displayName, recipients } from './conductor-recipients.js'
 
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
 const REVIEW_LIMIT = 24_000
-export const displayName = bot => [bot.nickname, bot.modelName || bot.model].filter(Boolean).join('-')
-const selectedLabel = bot => displayName(bot) + '〔' + bot.id + '〕'
-export function recipients(text, bots, leadId, references = []) {
-  const names = bots.flatMap(bot => [...new Set([selectedLabel(bot), displayName(bot), bot.nickname])].filter(Boolean).map(name => ({ name, id: bot.id })))
-  for (const match of text.matchAll(/@([^@\n〔〕]{1,200}〔([a-z0-9-]{1,40})〕)/gi)) {
-    if (!names.some(item => item.name === match[1])) names.push({ name: match[1], id: match[2] })
-  }
-  const result = new Set()
-  for (const span of mentionSpans(text, names, { references })) {
-    if (span.all) bots.forEach(bot => result.add(bot.id))
-    else {
-      if (names.filter(item => item.name.toLowerCase() === span.bot.name.toLowerCase()).length > 1) throw Error('同名 Bot，请从 @ 菜单选择。')
-      if (!bots.some(bot => bot.id === span.bot.id)) throw Error('点名的 Bot 已变更，请重新选择。')
-      result.add(span.bot.id)
-    }
-  }
-  if (!result.size && /^@[^\s]+〔[^〕]+〕/u.test(text.trim())) throw Error('点名的 Bot 已变更，请重新选择。')
-  return result.size ? [...result] : [leadId]
-}
-
 function validateAvatar(value) {
   const match = typeof value === 'string' && value.length < 150000 && /^data:image\/(webp|png);base64,([a-z0-9+/]+={0,2})$/i.exec(value)
   if (!match) throw Error('头像需要为有效的 PNG 或 WebP')
@@ -303,8 +286,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
           id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
           members: roster(room).map(
-          ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) =>
-            ({ id, name, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId })) })),
+          ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) =>
+            ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId })) })),
         directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
         hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
