@@ -98,6 +98,9 @@ window.__ModuleLoader__.load({
       "保存 Bot": "Save Bot",
       "创建 Bot": "Create Bot",
       "群聊": "Groups",
+      "正在打开群聊…": "Opening group chat…",
+      "还没有群聊": "No group chats yet",
+      "在中栏创建群聊即可开始。": "Create a group in the middle column to get started.",
       "建群步骤": "Group setup steps",
       "选成员": "Choose members",
       "确认主管与工作区": "Confirm supervisor and workspace",
@@ -975,6 +978,7 @@ window.__ModuleLoader__.load({
 :is(.dshc-directory,.dshc-dialog,.dshc-room-details,.dshc-room-header) button:focus-visible {outline:2px solid #7095ef;outline-offset:-2px}
 @media(max-width:540px) { .dshc-directory-head {gap:6px} .dshc-room-header-button {max-width:116px;overflow:hidden} }
 [data-dshc-main-with-dock] {box-sizing:border-box;padding-inline-start:var(--dshc-conductor-width)}
+button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:var(--dsw-alias-interactive-bg-hover,#739cfa28)!important}
 .dshc-dock-seat {position:absolute;inset-block:0;overflow:hidden}
 .dshc-conductor-dock {box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;padding:var(--dsh-frame-top-clearance,0px) 8px 12px;border-inline-end:1px solid var(--group-line);background:var(--group-sheet);overflow:hidden}
 .dshc-dock-head {display:flex;align-items:baseline;gap:8px;min-height:52px;padding:14px 8px 10px;box-sizing:border-box}
@@ -1041,7 +1045,9 @@ window.__ModuleLoader__.load({
 .dshc-dock-results small {color:var(--group-muted);font-size:11px}
 .dshc-dock-results [aria-current=page] {background:color-mix(in srgb,#739cfa 17%,transparent)}
 .dshc-dock-results [data-highlight],.dshc-dock-create[data-highlight] {background:var(--group-well);box-shadow:inset 0 0 0 1px color-mix(in srgb,#658bf2 56%,transparent)}
-.dshc-dock-bot-row {display:flex;align-items:center;gap:2px}
+.dshc-dock-bot-row {display:flex;align-items:center;gap:2px;border-radius:8px}
+.dshc-dock-bot-row[data-current] {background:color-mix(in srgb,#739cfa 17%,transparent)}
+.dshc-dock-bot-row[data-current] [aria-current=page] {background:transparent}
 .dshc-dock-bot-row .dshc-directory-row {flex:1;min-width:0}
 .dshc-dock-bot-row>.dshc-text-btn {min-height:36px;padding-inline:6px;white-space:nowrap}
 .dshc-dock-legacy {display:flex;justify-content:space-between;width:100%;margin-top:6px;padding:9px 8px;border-radius:0;border-top:1px solid var(--group-line);text-align:start}
@@ -1088,6 +1094,7 @@ window.__ModuleLoader__.load({
 .dshc-bot-card footer {justify-content:flex-start}
 .dshc-bot-picks:has(.dshc-bot-search) {max-height:260px;overflow:auto}
 :is(.dshc-conductor-dock,.dshc-bot-card,.dshc-room-page) :is(button,input):focus-visible {outline:2px solid #7095ef;outline-offset:-2px}
+.dshc-dock-search input:focus-visible {outline:none}
 @media(max-width:480px) { .dshc-profile-grid {grid-template-columns:1fr} }
 .dshc-page {
   height: 100%; overflow: auto; box-sizing: border-box;
@@ -1676,8 +1683,8 @@ window.__ModuleLoader__.load({
         }, h(CrewAvatar, { crew, size: 30 }))))
     }
 
-    const nativePost = (action, data) => api('/native/' + action, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
+    const nativePost = (action, data, signal) => api('/native/' + action, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal,
     })
     const botLabel = bot => bot.name || [bot.nickname, bot.modelName || bot.model].filter(Boolean).join('-')
     const workspaceLabel = workspace => workspace?.title === 'default-workspace' ? t('默认工作区') : workspace?.title || workspace?.path
@@ -2011,7 +2018,6 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const inFlight = React.useRef(false)
-      const reload = React.useRef(null)
       React.useEffect(() => {
         if (!enabled) return
         let live = true
@@ -2025,14 +2031,12 @@ window.__ModuleLoader__.load({
             if (live && request === revision && (!sessionId || view !== 'view')) setNotice(error.message)
           }
         }
-        reload.current = load
         load()
         if (includeCatalog) api('/catalog').then(result => { if (live) setModelData(result) }).catch(e => { if (live) setNotice(e.message) })
         roomChanges.add(load)
         const timer = sessionId && setInterval(() => { if (document.visibilityState !== 'hidden') load() }, POLL_MS)
         return () => {
           live = false
-          reload.current = null
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
         }
@@ -2048,7 +2052,7 @@ window.__ModuleLoader__.load({
           return result
         } catch (e) { setNotice(e.message); return null } finally { inFlight.current = false; setBusy(false) }
       }
-      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run, reload }
+      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run }
     }
 
     function CliConnections({ data, run, busy, notice }) {
@@ -2631,34 +2635,45 @@ window.__ModuleLoader__.load({
       },
     }
 
-    let dockActivation = 0
-    let dockOpening = null
-    let focusedActivation = 0
-    const dockListeners = new Set()
-    const subscribeDock = callback => {
-      dockListeners.add(callback)
-      return () => dockListeners.delete(callback)
-    }
-    function revealDock(sessionId) {
-      dockOpening = { sessionId, activation: ++dockActivation }
-      for (const notify of dockListeners) notify()
-    }
-    function concealDock() {
-      if (!dockOpening) return
-      dockOpening = null
-      for (const notify of dockListeners) notify()
-    }
-
     function useActiveSession(host) {
       const list = host.get?.('sessions')?.list
       return React.useSyncExternalStore(
         callback => list?.subscribe(callback) || (() => {}),
         () => {
           const snapshot = list?.getSnapshot()
-          return snapshot?.current
-            ?? Object.values(snapshot?.byId || {}).find(session => session?.retainedBy?.mainView > 0)?.id
+          return Object.values(snapshot?.byId || {}).find(session => session?.retainedBy?.mainView > 0)?.id
+            ?? snapshot?.current
         },
       )
+    }
+
+    function useCommanderView(host) {
+      const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const sessionId = useActiveSession(host)
+      const layout = host.get?.('layout')?.panelInfo
+      const panel = React.useSyncExternalStore(
+        callback => layout?.subscribe(callback) || (() => {}),
+        () => layout?.getSnapshot()?.activePanelId || null,
+      )
+      const room = rooms.find(item => item.id === sessionId)
+      const direct = directs.find(item => item.id === sessionId)
+      const visible = [PANEL_ID, GROUP_PANEL_ID, FLEET_PANEL_ID, DETAILS_PANEL_ID].includes(panel)
+        || (!panel && Boolean(room || direct))
+      return { sessionId, panel, room, direct, visible }
+    }
+
+    function CommanderSidebarIcon({ host, active }) {
+      const { visible } = useCommanderView(host)
+      const anchor = React.useRef(null)
+      React.useLayoutEffect(() => {
+        const button = anchor.current?.closest('button')
+        if (!button) return
+        if (visible || active) button.setAttribute('aria-current', 'page')
+        else button.removeAttribute('aria-current')
+        if (visible && !active) return () => button.removeAttribute('aria-current')
+      }, [visible, active])
+      return h('span', { ref: anchor, style: { display: 'contents' },
+        'data-dshc-current-launcher': visible && !active || undefined }, h(PanelIcon))
     }
 
     function projectSpaces(host, hiddenWorkspaceIds) {
@@ -2681,38 +2696,48 @@ window.__ModuleLoader__.load({
       host.get('layout').selectPanel(GROUP_PANEL_ID)
     }
 
-    async function openBotChat(host, id) {
-      const { sessionId } = await nativePost('direct', { id })
+    async function openBotChat(host, id, signal = host.get?.('layout')?.beginNavigation?.()) {
+      const { sessionId } = await nativePost('direct', { id }, signal)
+      if (signal?.aborted) return false
       await Promise.all([...roomChanges].map(refresh => refresh()))
-      await openNativeRoom(host, sessionId)
+      return openNativeRoom(host, sessionId, signal)
     }
 
     function EnterConductor({ host }) {
+      const [status, setStatus] = React.useState('loading')
+      const [error, setError] = React.useState('')
+      const [attempt, setAttempt] = React.useState(0)
       const sessionId = useActiveSession(host)
-      React.useLayoutEffect(() => {
-        revealDock(sessionId)
-        host.get('layout').selectPanel(null)
-      }, [host])
-      return null
+      React.useEffect(() => {
+        const lifetime = new AbortController()
+        const navigation = host.get?.('layout')?.beginNavigation?.()
+        const signal = navigation ? AbortSignal.any([lifetime.signal, navigation]) : lifetime.signal
+        const enter = async () => {
+          const { rooms } = await refreshNavigation(signal)
+          if (signal.aborted) return
+          const room = rooms.find(item => item.id === sessionId) || rooms[0]
+          if (room) await openNativeRoom(host, room.id, signal)
+          else setStatus('empty')
+        }
+        enter().catch(failure => {
+          if (!signal.aborted) { setStatus('failed'); setError(failure.message) }
+        })
+        return () => lifetime.abort()
+      }, [host, attempt, sessionId])
+      return h('section', { className: 'dshc-room-page', 'aria-label': t('群聊') },
+        status === 'loading' ? h('p', { role: 'status' }, t('正在打开群聊…'))
+          : status === 'empty' ? h('div', { className: 'dshc-directory-empty' },
+            h('strong', null, t('还没有群聊')), h('p', null, t('在中栏创建群聊即可开始。')))
+            : h('div', { className: 'dshc-directory-empty' }, h('p', { role: 'alert' }, error),
+              h('button', { className: 'dshc-btn', type: 'button', onClick: () => {
+                setStatus('loading')
+                setAttempt(value => value + 1)
+              } }, t('btn.refresh'))))
     }
 
     function ConductorShell({ host }) {
-      const opening = React.useSyncExternalStore(subscribeDock, () => dockOpening)
-      const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const sessionId = useActiveSession(host)
-      const layout = host.get?.('layout')?.panelInfo
-      const panel = React.useSyncExternalStore(
-        callback => layout?.subscribe(callback) || (() => {}),
-        () => layout?.getSnapshot()?.activePanelId || null,
-      )
-      const commanderPanel = [PANEL_ID, GROUP_PANEL_ID, FLEET_PANEL_ID, DETAILS_PANEL_ID].includes(panel)
-      const managed = rooms.some(room => room.id === sessionId) || directs.some(item => item.id === sessionId)
-      const visible = commanderPanel || (!panel && (managed || (opening && opening.sessionId === sessionId)))
+      const { sessionId, panel, room, direct, visible } = useCommanderView(host)
       const seat = React.useRef(null)
-
-      React.useLayoutEffect(() => {
-        if (!panel && opening && opening.sessionId !== sessionId) concealDock()
-      }, [opening, panel, sessionId])
 
       React.useLayoutEffect(() => {
         if (!visible) return
@@ -2743,26 +2768,22 @@ window.__ModuleLoader__.load({
         }
       }, [visible])
 
-      const close = managed ? undefined : () => {
-        concealDock()
-        if (panel) host.get('layout').selectPanel(null)
-      }
+      const close = room || direct ? undefined : () => host.get('layout').selectPanel(null)
       return visible && h('div', { ref: seat, className: 'dshc-dock-seat' },
-        h(ConductorDock, { host, sessionId, activation: opening?.activation, activePanel: panel, close }))
+        h(ConductorDock, { host, sessionId, activePanel: panel, close }))
     }
 
     const DOCK_TABS = [['rooms', '群聊'], ['bots', 'nav.bots'], ['fleet', '舰队']]
     const fleetJumps = new Set()
 
-    function ConductorDock({ host, sessionId, activation, activePanel, close }) {
-      const { data, catalog, current, notice, busy, run, reload } = useNativeData(undefined, true)
+    function ConductorDock({ host, sessionId, activePanel, close }) {
+      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
       const { hiddenWorkspaceIds, rooms: liveRooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
       const directBot = directs.find(item => item.id === sessionId)?.bot.id
-      const [conversationTab, setConversationTab] = React.useState('rooms')
       const tab = activePanel === FLEET_PANEL_ID ? 'fleet'
         : activePanel === GROUP_PANEL_ID ? (view === 'legacy' ? 'rooms' : 'bots')
-          : !activePanel && directBot ? conversationTab : 'rooms'
+          : !activePanel && directBot ? 'bots' : 'rooms'
       const [queries, setQueries] = React.useState({ rooms: '', bots: '' })
       const [cursor, setCursor] = React.useState(-1)
       const [creating, setCreating] = React.useState(false)
@@ -2770,9 +2791,7 @@ window.__ModuleLoader__.load({
       const [opening, setOpening] = React.useState(false)
       const [error, setError] = React.useState('')
       const dock = React.useRef(null)
-      const field = React.useRef(null)
       const tabs = React.useRef(null)
-      const previousRoom = React.useRef(null)
       const dockId = React.useId()
       const tabId = id => dockId + '-' + id + '-tab'
       const panelId = id => dockId + '-' + id + '-panel'
@@ -2787,17 +2806,6 @@ window.__ModuleLoader__.load({
       const activeRoom = liveRooms.find(room => room.id === currentRoomId)
       const chiefId = activeRoom?.leadId || liveRooms[0]?.leadId
       const chief = data?.bots.find(bot => bot.id === chiefId)
-      React.useEffect(() => { if (activeRoom) previousRoom.current = activeRoom.id }, [activeRoom])
-
-      React.useEffect(() => {
-        if (!activation || activation === focusedActivation) return
-        focusedActivation = activation
-        setConversationTab('rooms')
-        reload.current?.()
-        const target = field.current || tabs.current?.querySelector('[aria-selected="true"]')
-        target?.focus({ preventScroll: true })
-      }, [activation, reload])
-
       const changeQuery = (value, view = tab) => {
         setQueries(previous => ({ ...previous, [view]: value }))
         setCursor(-1)
@@ -2805,14 +2813,12 @@ window.__ModuleLoader__.load({
       const changeTab = id => {
         setCursor(-1)
         setError('')
-        if (id === 'bots') openDirectory(host, 'bots')
-        else if (id === 'fleet') host.get('layout').selectPanel(FLEET_PANEL_ID)
-        else {
-          setConversationTab('rooms')
-          if (!activeRoom && (directBot || !sessionId) && previousRoom.current) {
-            openNativeRoom(host, previousRoom.current).catch(failure => setError(failure.message))
-          } else host.get('layout').selectPanel(null)
-        }
+        const layout = host.get('layout')
+        if (id === 'bots') {
+          if ((!activePanel && directBot) || (activePanel === GROUP_PANEL_ID && view === 'bots')) return
+          openDirectory(host, 'bots')
+        } else if (id === 'fleet') layout.selectPanel(FLEET_PANEL_ID)
+        else if (activePanel || !activeRoom) layout.selectPanel(PANEL_ID)
       }
       const onTabKey = event => {
         const index = DOCK_TABS.findIndex(([id]) => id === tab)
@@ -2842,15 +2848,13 @@ window.__ModuleLoader__.load({
         }
         setOpening(true)
         setError('')
+        const signal = host.get('layout')?.beginNavigation?.()
         try {
-          if (row.type === 'room') await openNativeRoom(host, row.value.id)
-          else {
-            setConversationTab(view === 'direct' ? 'bots' : 'rooms')
-            await openBotChat(host, row.value.id)
-          }
-          if (view === 'rooms') changeQuery('', 'rooms')
+          const opened = row.type === 'room' ? await openNativeRoom(host, row.value.id, signal)
+            : await openBotChat(host, row.value.id, signal)
+          if (opened && view === 'rooms') changeQuery('', 'rooms')
         } catch (failure) {
-          setError(failure.message)
+          if (!signal?.aborted) setError(failure.message)
         } finally { setOpening(false) }
       }
       const onSearchKey = event => {
@@ -2874,7 +2878,7 @@ window.__ModuleLoader__.load({
       }
       const search = (view, label) => h('label', { className: 'dshc-dock-search' },
         h('span', { 'aria-hidden': true }, '⌕'),
-        h('input', { ref: tab === view ? field : null, value: queries[view], type: 'search', placeholder: label, 'aria-label': label,
+        h('input', { value: queries[view], type: 'search', placeholder: label, 'aria-label': label,
           onChange: event => changeQuery(event.target.value, view), onKeyDown: onSearchKey }))
       const create = label => h('button', { type: 'button', className: 'dshc-dock-create', 'data-dshc-result': 0,
         'data-highlight': cursor === 0 || undefined, disabled: !data, onClick: beginCreate },
@@ -2884,7 +2888,7 @@ window.__ModuleLoader__.load({
         const isRoom = type === 'room'
         const selected = isRoom ? value.id === currentRoomId : value.id === directBot
         return h('button', { key: type + value.id, 'data-dshc-result': index + 1, type: 'button', className: 'dshc-directory-row',
-          'aria-current': selected ? 'page' : undefined, 'data-highlight': tab === view && cursor === index + 1 || undefined, disabled: opening,
+          'aria-current': selected && view !== 'bots' ? 'page' : undefined, 'data-highlight': tab === view && cursor === index + 1 || undefined, disabled: opening,
           'aria-label': view === 'bots' ? t('编辑 ') + botLabel(value) : undefined,
           onClick: () => activate(row, view) },
           isRoom ? h(AvatarStack, { members: value.members, leadId: value.leadId, size: 23 })
@@ -2932,10 +2936,11 @@ window.__ModuleLoader__.load({
           search('bots', t('搜索 Bot')), create(t('创建 Bot')),
           h('div', { className: 'dshc-dock-results' }, loading,
             data && !bots.length && h('p', { role: 'status' }, needle ? t('没有匹配的 Bot') : t('创建 Bot 后，可以和它私聊或把它加入群聊。')),
-            ...botRows.map((row, index) => h('div', { key: row.value.id, className: 'dshc-dock-bot-row' },
+            ...botRows.map((row, index) => h('div', { key: row.value.id, className: 'dshc-dock-bot-row',
+              'data-current': row.value.id === directBot || undefined },
               result(row, index, 'bots'),
               h('button', { type: 'button', className: 'dshc-text-btn', disabled: opening,
-                'aria-label': t('私聊 ') + botLabel(row.value), onClick: () => activate(row, 'direct') }, t('私聊'))))),
+                'aria-label': t('私聊 ') + botLabel(row.value), 'aria-current': row.value.id === directBot ? 'page' : undefined, onClick: () => activate(row, 'direct') }, t('私聊'))))),
           h('footer', { className: 'dshc-dock-footer' }, h('nav', { 'aria-label': t('Bot 管理') },
             h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'cli') }, t('CLI 连接')))))),
         panel('fleet', tab === 'fleet' && h('div', { className: 'dshc-dock-results' },
@@ -2953,12 +2958,14 @@ window.__ModuleLoader__.load({
 
     function GroupsHome({ host }) {
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
+      const { room, direct } = useCommanderView(host)
+      const back = () => host.get('layout').selectPanel(room || direct ? null : PANEL_ID)
       return h('div', { className: 'dshc-page' }, h('div', { className: 'dshc-inner' },
         h('header', { className: 'dshc-room-page-head' },
-          h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => host.get('layout').selectPanel(null) }, t('对话')),
+          h('button', { type: 'button', className: 'dshc-text-btn', onClick: back }, t('对话')),
           h('span', null, view === 'legacy' ? t('旧群升级') : view === 'cli' ? t('CLI 连接') : t('Bot 列表'),
             h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('关闭当前页'),
-              onClick: () => host.get('layout').selectPanel(null) }, '×'))),
+              onClick: back }, '×'))),
         h(GroupDirectory, { host, view })))
     }
 
@@ -2976,10 +2983,29 @@ window.__ModuleLoader__.load({
         for (let attempt = 0; attempt < 5 && !signal?.aborted; attempt += 1) {
           await sessions.refresh()
           if (sessions.list.getSnapshot().byId?.[roomId]) break
-          await new Promise(resolve => setTimeout(resolve, 150))
+          if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 150))
+        }
+        if (!signal?.aborted && !sessions.list.getSnapshot().byId?.[roomId]) throw Error(t('会话无法打开'))
+      }
+      if (signal?.aborted) return false
+      host.uiWorkspace.openSession(roomId)
+      return true
+    }
+
+    let latestNavigationRequest = 0
+    let appliedNavigationRequest = 0
+
+    async function refreshNavigation(signal) {
+      const revision = ++latestNavigationRequest
+      const next = await nativePost('navigation', {}, signal)
+      if (!signal?.aborted && revision > appliedNavigationRequest) {
+        appliedNavigationRequest = revision
+        if (JSON.stringify(next) !== JSON.stringify(navigation)) {
+          navigation = next
+          for (const listener of navigationListeners) listener()
         }
       }
-      if (!signal?.aborted) host.uiWorkspace.openSession(roomId)
+      return navigation
     }
 
     const groupMarkdownLabels = () => ({ code: { copyLabel: t('复制'), copiedLabel: t('已复制') }, footnotes: t('脚注') })
@@ -3321,25 +3347,25 @@ window.__ModuleLoader__.load({
       const style = document.createElement('style')
       style.id = 'dsh-conductor-native-session-rows'
       document.head.appendChild(style)
-      let mounted = true
-      const refresh = () => nativePost('navigation', {}).then(next => {
-        if (!mounted) return
-        const { hiddenSessionIds, hiddenWorkspaceIds } = next
-        if (JSON.stringify(next) === JSON.stringify(navigation)) return
-        navigation = next
-        for (const listener of navigationListeners) listener()
+      const lifetime = new AbortController()
+      const refresh = () => refreshNavigation(lifetime.signal).catch(() => {})
+      const update = () => {
+        const { hiddenSessionIds, hiddenWorkspaceIds } = readNavigation()
         style.textContent = [
           ...hiddenSessionIds.filter(id => /^[a-z0-9_-]+$/i.test(id)).map(id => '[data-row-key="session:' + id + '"]'),
           ...hiddenWorkspaceIds.filter(id => /^[a-z0-9_-]+$/i.test(id)).flatMap(id => [
             '[data-row-key="workspace:' + id + '"]', '[data-row-key="workspace:workspace:' + id + '"]',
           ]),
         ].map(selector => selector + '{display:none!important}').join('\n')
-      }).catch(() => {})
+      }
+      const unsubscribe = subscribeNavigation(update)
+      update()
       refresh()
       roomChanges.add(refresh)
       const timer = setInterval(() => { if (document.visibilityState !== 'hidden') refresh() }, POLL_MS)
       return () => {
-        mounted = false
+        lifetime.abort()
+        unsubscribe()
         roomChanges.delete(refresh)
         clearInterval(timer)
         navigation = { rooms: [], directs: [], hiddenSessionIds: [], hiddenWorkspaceIds: [] }
@@ -3545,7 +3571,7 @@ window.__ModuleLoader__.load({
           h('header', { className: 'dshc-bar' },
             h('div', { className: 'dshc-brand' }, h(CommanderMascot, { size: 38 }), h('h1', null, t('title'))),
           h('div', { className: 'dshc-tabs' },
-            host?.get?.('layout') && h('button', { type: 'button', className: 'dshc-tab', onClick: () => host.get('layout').selectPanel(null) }, t('群聊与 Bot')),
+            host?.get?.('layout') && h('button', { type: 'button', className: 'dshc-tab', onClick: () => host.get('layout').selectPanel(PANEL_ID) }, t('群聊与 Bot')),
             h('span', { className: 'dshc-tab', 'data-active': true }, t('舰队状态')))),
           loadError !== null
             ? h('div', { className: 'dshc-banner' }, `${t('state.offline', { message: loadError })} ${t('state.offline.hint')}`)
@@ -3701,8 +3727,8 @@ window.__ModuleLoader__.load({
         order: 1000,
         label: () => t('panel'),
         locale: NS, inject: () => ({ host: ctx }),
-      }, PanelIcon))
-      // The native conversation remains the main view when the launcher opens the dock.
+      }, ctx.inject ? CommanderSidebarIcon : PanelIcon))
+      // Route the launcher to a native group session, or show the empty group view.
       const fleetPanel = ctx.inject ? FLEET_PANEL_ID : PANEL_ID
       if (ctx.inject) ctx.slots.inject('main', () => ctx.slots.register({
         name: 'main', key: PANEL_ID, inject: () => ({ host: ctx }),
