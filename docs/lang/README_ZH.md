@@ -27,6 +27,8 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 
 原生群聊已在 DSH 0.2.3-alpha.2 上验证。
 
+指挥官跟随「DSH 设置 → 通用设置 → 语言」，可以切换中文和 English。已保存的群名、Bot 名称和消息仍按原文显示。
+
 ## 创建 Bot 和群聊
 
 1. 打开「Bot → 创建 Bot」，选择 DSH 模型或已保存的 CLI 连接，填写昵称和分工，也可以更换头像。模型 Bot 的显示名由昵称和模型名组成，例如「小审-DeepSeek V4 Pro」。在「Bot」页点选成员可编辑，点「私聊」可单独对话。

@@ -22,6 +22,7 @@ test('group draft preview follows dispatch order and ignores native conversation
   assert.deepEqual(preview('帮我看下'), ['lead'])
   assert.deepEqual(preview('@Pro 鱼-Model B〔editor〕 @验收鱼 @Pro 鱼'), ['editor', 'cli'])
   assert.deepEqual(preview('@所有人 @验收鱼'), ['lead', 'editor', 'cli'])
+  assert.deepEqual(preview('@everyone @验收鱼'), preview('@所有人 @验收鱼'))
   assert.deepEqual(preview('这里是 `@全体`，文件 @验收鱼/readme.md'), ['lead'])
   assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U)'), ['lead'])
   assert.deepEqual(preview('参考 @[Pro 鱼](dsh-session:c2Vzc2lvbi1zb3VyY2U) 然后 @Pro 鱼'), ['editor'])

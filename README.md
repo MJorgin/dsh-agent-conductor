@@ -27,6 +27,8 @@ dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 
 The native group-chat integration was tested with DSH 0.2.3-alpha.2.
 
+Commander follows the language selected in **DSH Settings → General → Language**. Choose **English** or **中文** to switch the interface. Existing group names, Bot names, and messages stay in the language in which they were saved.
+
 ## Create Bots and start a group
 
 1. Open **Bot → 创建 Bot** (Create Bot). Choose a DSH model or a saved CLI connection, then set a nickname, role, and avatar. A model Bot's display name combines its nickname and model, such as **小审-DeepSeek V4 Pro**. Select a Bot in the **Bot** tab to edit it, or click **私聊** to open its direct chat.
