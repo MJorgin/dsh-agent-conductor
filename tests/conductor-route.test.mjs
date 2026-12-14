@@ -75,7 +75,10 @@ test('the registered prefix requires DSH admission before reading data, assets o
     tools: { register() {} },
     get: () => undefined,
     inject(deps, callback) {
-      assert.ok(deps.includes('connection'))
+      // Cordis resolves the nested authentication service in the caller's scope.
+      for (const service of ['webServer', 'connection', 'connection.authentication']) {
+        assert.ok(deps.includes(service), service)
+      }
       callback({
         connection: denied,
         effect(effect) { effect() },

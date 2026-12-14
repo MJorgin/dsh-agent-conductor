@@ -8,7 +8,7 @@
  *      CLI dispatch controls, served over the authenticated
  *      `/conductor` prefix route.
  *
- * The route is registered lazily through `ctx.inject(['webServer', 'connection'], ...)` so
+ * The route is registered lazily through `ctx.inject(['webServer', 'connection', 'connection.authentication'], ...)` so
  * headless CLI profiles without a web server still load the tool normally.
  *
  * The same agent registry powers skills/conductor/scripts/dispatch.py — keep
@@ -942,7 +942,8 @@ export function apply(ctx) {
   // Panel data route is optional: a CLI-only profile has no web server, and the
   // bundle must still load so conductor_dispatch keeps working there.
   if (typeof ctx.inject === 'function') {
-    ctx.inject(['webServer', 'connection'], (webCtx) => {
+    // Cordis resolves this.authentication inside connection.admit in the caller's scope.
+    ctx.inject(['webServer', 'connection', 'connection.authentication'], (webCtx) => {
       webCtx.effect(() => {
         const handler = createConductorHandler({
           connection: webCtx.connection,
