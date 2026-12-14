@@ -48,10 +48,37 @@ window.__ModuleLoader__.load({
     }
 
     const GROUP_EN = {
+      "点选成员，将提及插入当前草稿。": "Choose a member to add a mention to the draft.",
+      "新建": "New",
+      "展开指挥官": "Expand Commander",
+      "成员私聊": "Direct messages",
+      "待处理 {count}": "Pending {count}",
+      "待确认": "Question",
+      "待重试": "Retry",
+      "待确认偏好建议": "Preference",
+      "没有待处理的群聊": "No groups need attention",
+      "搜索 CLI": "Search CLIs",
+      "未配置": "Not configured",
+      "已配置 {count}/{total}": "{count}/{total} configured",
+      "已绑定 {count} 个 Bot": "{count} linked Bots",
+      "共 {count} 个连接": "{count} connections",
+      "派工记录": "Fleet activity",
+      "配置连接": "Configure connection",
+      "创建 CLI Bot": "Create CLI Bot",
+      "没有匹配的 CLI": "No matching CLIs",
+      "本条消息的回复对象": "Recipients for this message",
+      "提及成员": "Mention member",
+      "群聊设置": "Group settings",
+      "展开分工": "View assignments",
+      "新建群聊或 Bot": "New group or Bot",
       "你": "You",
       "主管": "Supervisor",
       "成员": "Members",
-      "角色头像": "Character avatars",
+      "模型头像": "Model portraits",
+      "经典头像": "Classic portraits",
+      "通用头像": "Default portrait",
+      "跟随模型": "Follow model",
+      "跟随 CLI": "Follow CLI",
       " 头像": " avatar",
       "默认工作区": "Default workspace",
       "搜索": "Search",
@@ -62,7 +89,11 @@ window.__ModuleLoader__.load({
       "请选择小于 25 MB 的图片": "Choose an image under 25 MB.",
       "图片过大，请换一张": "This image is too large. Choose another.",
       "模型与连接": "Model and connection",
-      "当前连接不可用": "This connection is unavailable",
+      "当前目录中没有此模型": "Model not listed in the current catalog",
+      "正在加载模型列表…": "Loading models…",
+      "无法读取 DSH 模型列表，原有绑定已保留。": "Could not load DSH models. Saved bindings are unchanged.",
+      "部分连接的模型列表未能加载。": "Some providers could not list their models.",
+      "重新加载模型": "Reload models",
       "选择模型": "Choose a model",
       "搜索模型或连接": "Search models or connections",
       "可用模型": "Available models",
@@ -77,7 +108,6 @@ window.__ModuleLoader__.load({
       " 的头像": "’s avatar",
       "正在处理图片…": "Processing image…",
       "上传头像": "Upload avatar",
-      "使用模型头像": "Use model avatar",
       "上传头像文件": "Upload an avatar file",
       "取消": "Cancel",
       "使用头像": "Use avatar",
@@ -722,7 +752,7 @@ window.__ModuleLoader__.load({
       { id: 'copilot', name: 'Copilot CLI', accent: '#7fd0ff' },
       { id: 'workbuddy', name: 'WorkBuddy', accent: '#a6e1b9' },
       { id: 'grok', name: 'Grok CLI', accent: '#9aa0a6' },
-      { id: 'omp', name: 'Oh My Pi', accent: '#f2ad62', hasAtlasPortrait: false },
+      { id: 'omp', name: 'Oh My Pi', accent: '#f2ad62' },
     ]
 
     let t = (key, vars) => interpolate(COPY.zh[key] ?? key, vars)
@@ -767,11 +797,16 @@ window.__ModuleLoader__.load({
 .dshc-legacy-row>span {margin-inline-end:auto}
 .dshc-text-btn {padding:4px 6px;border-radius:6px}
 .dshc-text-btn:hover,.dshc-avatar-edit:hover {background:var(--group-well);color:var(--group-ink)}
-.dshc-bot-face {display:inline-grid;place-items:center;overflow:hidden;flex:none;border-radius:50%;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
-.dshc-bot-face img {object-fit:contain}
-.dshc-bot-face .dshc-avatar-photo {object-fit:cover}
-.dshc-bot-face .dshc-model-portrait {width:100%;height:100%;object-fit:cover;object-position:center 26%}
-.dshc-bot-face .dshc-model-portrait[data-portrait="stepfun"] {object-position:center top;transform:scale(2.45);transform-origin:center top}
+.dshc-bot-face {position:relative;display:inline-grid;place-items:center;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
+.dshc-bot-face,.dshc-avatar {box-sizing:border-box;aspect-ratio:1;flex:none;overflow:hidden;border-radius:50%;vertical-align:middle}
+.dshc-bot-face>.dshc-avatar-photo,.dshc-bot-face>.dshc-model-portrait {
+  display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:50%;clip-path:circle(50%);object-fit:cover
+}
+.dshc-model-portrait::before {
+  content:"";display:block;width:100%;height:100%;background:url('/conductor/assets/models/round-v4.webp') var(--portrait-x) var(--portrait-y)/400% 400% no-repeat;
+  transform:scale(1.065)
+}
+.dshc-avatar>.dshc-avatar-atlas {object-fit:fill;max-width:none;max-height:none;border-radius:0}
 .dshc-bot-picks .dshc-bot-search {flex-basis:100%;color:inherit;font:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:6px 8px}
 .dshc-face-stack {display:inline-flex;align-items:center;padding:2px;flex:none}
 .dshc-face-stack .dshc-bot-face {outline:2px solid var(--dsw-alias-bg-base,#fff)}
@@ -786,7 +821,7 @@ window.__ModuleLoader__.load({
 .dshc-lead-tag {padding:2px 6px;border-radius:5px}
 .dshc-dialog {box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 36px);padding:16px 20px 20px;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:16px;box-shadow:0 20px 64px #0004}
 .dshc-dialog::backdrop {background:#1219225c}
-.dshc-dialog-head h2,.dshc-room-details-head h2 {font-size:17px;line-height:1.35;margin:0}
+.dshc-dialog .dshc-dialog-head h2,.dshc-room-details-head h2 {font-size:17px;line-height:1.35;margin:0}
 .dshc-dialog-head {margin-bottom:14px}
 .dshc-dialog-head .dshc-text-btn {font-size:21px;line-height:1}
 .dshc-dialog fieldset,.dshc-room-details fieldset {border:0;margin:0;padding:0;min-inline-size:0}
@@ -807,11 +842,11 @@ window.__ModuleLoader__.load({
 .dshc-room-header-button {display:inline-flex;align-items:center;gap:6px;padding:1px 8px 1px 3px;min-height:27px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .dshc-group-replies {display:grid;gap:13px}
 .dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;padding-inline-start:41px}
-.dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,650px);align-items:start;gap:3px 9px}
+.dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,650px);align-items:start;gap:7px 12px}
 .dshc-group-reply>.dshc-bot-face {grid-column:1;grid-row:2}
 .dshc-group-reply-main {display:contents}
-.dshc-group-reply-name {grid-column:2;grid-row:1;font:600 12px/1.4 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-secondary,#58677b)}
-.dshc-group-bubble {grid-column:2;grid-row:2;justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;padding:8px 11px;border-radius:0 12px 12px 12px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#17212f) 6%,var(--dsw-alias-bg-base,#fff));overflow-wrap:anywhere}
+.dshc-group-reply-name {grid-column:2;grid-row:1;font:600 13px/1.45 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-primary,#1a2231)}
+.dshc-group-bubble {grid-column:2;grid-row:2;justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;padding:11px 15px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#17212f) 6%,var(--dsw-alias-bg-base,#fff));overflow-wrap:anywhere}
 .dshc-group-bubble>:first-child>:first-child {margin-top:0}
 .dshc-group-bubble>:first-child>:last-child {margin-bottom:0}
 .dshc-room-short-title {max-width:150px;overflow:hidden;text-overflow:ellipsis}
@@ -955,7 +990,7 @@ window.__ModuleLoader__.load({
 .dshc-group-recipients .dshc-face-stack {flex:none}
 .dshc-group-recipients[data-error] {color:var(--dsw-alias-label-danger,#b73535)}
 .dshc-group-questions {display:grid;gap:8px;margin-block-end:8px}
-.dshc-group-question {border:1px solid var(--group-line);border-radius:10px;background:var(--group-sheet);padding:12px;max-block-size:36vh;overflow:auto}
+.dshc-group-question {border:1px solid color-mix(in srgb,#7297ff 30%,var(--group-line));border-radius:14px;background:linear-gradient(110deg,color-mix(in srgb,#7297ff 6%,var(--group-sheet)),var(--group-sheet));padding:14px;max-block-size:36vh;overflow:auto}
 .dshc-group-question p {margin:4px 0;color:var(--group-muted)}
 .dshc-group-question form {display:grid;gap:7px}
 .dshc-group-question fieldset {display:grid;gap:4px;min-width:0;margin:0;padding:6px 0;border:0}
@@ -981,24 +1016,40 @@ window.__ModuleLoader__.load({
 button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:var(--dsw-alias-interactive-bg-hover,#739cfa28)!important}
 .dshc-dock-seat {position:absolute;inset-block:0;overflow:hidden}
 .dshc-conductor-dock {box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;padding:var(--dsh-frame-top-clearance,0px) 8px 12px;border-inline-end:1px solid var(--group-line);background:var(--group-sheet);overflow:hidden}
-.dshc-dock-head {display:flex;align-items:baseline;gap:8px;min-height:52px;padding:14px 8px 10px;box-sizing:border-box}
-.dshc-dock-head h2 {margin:0;font-size:15px;line-height:1.45}
+.dshc-dock-head {display:flex;align-items:center;gap:5px;min-height:62px;padding:10px 6px;box-sizing:border-box}
+.dshc-dock-head h2 {margin:0 0 0 3px;flex:1;font-size:17px;line-height:1.45}
 .dshc-dock-head span,.dshc-dock-head button {color:var(--group-muted);font-size:12px}
-.dshc-dock-head button {margin-inline-start:auto}
+.dshc-dock-head button,.dshc-folded button {display:grid;place-items:center;min-height:32px;padding:5px}
+.dshc-dock-head img {object-fit:contain}
+.dshc-conductor-dock.dshc-folded {padding:calc(var(--dsh-frame-top-clearance,0px) + 12px) 4px}
+.dshc-dock-subhead {display:flex;align-items:center;justify-content:space-between;padding:1px 6px 4px;gap:4px;min-height:30px;font-size:12px}
+.dshc-dock-subhead h3 {margin:0 0 0 3px;color:var(--group-muted);font-size:12px;font-weight:550}
+.dshc-dock-subhead [aria-pressed=true],.dshc-attention {color:var(--dsw-alias-label-info,#335ed9);background:color-mix(in srgb,#6394ff 13%,var(--dsw-alias-bg-base,#fff))}
+.dshc-attention {font-weight:550;font-size:11px;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.dshc-attention[data-reason=delivery] {background:color-mix(in srgb,#f7ae3e 17%,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,#894405)}
+.dshc-linked {background:#20ad79;flex:none;width:7px;height:7px;border-radius:50%}
+.dshc-conductor-dock svg {flex:none}
+.dshc-conductor-dock button:focus-visible {outline:2px solid #7195fc;outline-offset:-2px}
+.dshc-dock-results .dshc-face-stack {width:38px;height:38px;position:relative;display:grid;place-items:center}
+.dshc-dock-results .dshc-face-stack .dshc-bot-face {position:absolute;margin:0}
+.dshc-dock-results .dshc-face-stack .dshc-bot-face:first-child:not(:only-child) {inset-block-start:1px;inset-inline-start:1px}
+.dshc-dock-results .dshc-face-stack:has(:nth-child(3)) .dshc-bot-face:first-child {inset-inline-start:9px}
+.dshc-dock-results .dshc-face-stack .dshc-bot-face:nth-child(2) {inset-block-end:1px;inset-inline-end:0}
+.dshc-dock-results .dshc-face-stack .dshc-bot-face:nth-child(3) {inset-block-end:1px;inset-inline-start:0}
 .dshc-dock-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:2px;margin:0 8px 12px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--group-ink) 6%,var(--group-sheet))}
 .dshc-dock-tabs button {min-height:33px;padding:4px 0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--group-muted);font:inherit;cursor:pointer}
 .dshc-dock-tabs button:hover {color:var(--group-ink)}
 .dshc-dock-tabs [aria-selected=true] {border-color:var(--group-line);background:var(--group-sheet);color:var(--group-ink);font-weight:650;box-shadow:0 1px 2px #0001}
 .dshc-dock-panel {display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}
 .dshc-dock-panel[hidden] {display:none}
-.dshc-mention-menu {position:absolute;inset-inline-start:0;bottom:calc(100% + 8px);z-index:100;box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,430px);max-height:min(260px,38dvh);padding:7px;border:1px solid var(--dsw-alias-border-l2,#d7deea);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#181e28);box-shadow:0 8px 28px #111a3322}
+.dshc-mention-menu {position:absolute;inset-inline-start:0;bottom:calc(100% + 8px);z-index:100;box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,400px);max-height:min(380px,42dvh,max(156px,100dvh - 418px));padding:9px;border:1px solid var(--dsw-alias-border-l2,#d7deea);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#181e28);box-shadow:0 8px 28px #111a3322}
 .dshc-mention-tabs {display:flex;gap:4px;padding:0 0 6px;border-bottom:1px solid var(--dsw-alias-border-l1,#e9edf4)}
 .dshc-mention-tabs button {border:0;border-radius:7px;background:none;color:var(--dsw-alias-label-secondary,#5d687a);padding:5px 10px;font:inherit;cursor:pointer}
 .dshc-mention-tabs button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 15%,transparent);font-weight:650}
 .dshc-mention-viewport {flex:1;min-height:0;overflow:auto;padding-block:3px;overscroll-behavior:contain}
 .dshc-mention-viewport p,.dshc-mention-menu footer {margin:0;padding:6px;font-size:11px;color:var(--dsw-alias-label-secondary,#5d687a)}
 .dshc-mention-menu footer {border-top:1px solid var(--dsw-alias-border-l1,#e9edf4)}
-.dshc-mention-option {display:flex;align-items:center;gap:7px;min-height:38px;padding-inline:6px;border-radius:7px}
+.dshc-mention-option {display:flex;align-items:center;gap:7px;min-height:48px;padding-inline:9px;border-radius:10px}
 .dshc-mention-option[aria-selected=true] {background:color-mix(in srgb,#6a8bff 15%,transparent)}
 .dshc-mention-option>button:first-child {display:flex;align-items:center;gap:8px;min-width:0;flex:1;padding:4px 0;border:0;background:none;text-align:start;color:inherit;font:inherit;cursor:pointer}
 .dshc-mention-option small {color:var(--dsw-alias-label-secondary,#5d687a);font-size:11px}
@@ -1026,26 +1077,18 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-review-note blockquote {margin:7px 0;padding:6px 8px;border-inline-start:2px solid var(--group-line);background:var(--group-well)}
 .dshc-review-form {margin-top:12px}
 @container(max-width:560px) {.dshc-review-grid {grid-template-columns:1fr}}
-.dshc-dock-chief {display:flex;align-items:center;gap:8px;min-height:70px;padding:9px;margin:2px 8px 12px;box-sizing:border-box;border:1px solid var(--group-line);border-radius:10px;background:var(--group-well)}
-.dshc-chief-label {display:flex;align-items:center;gap:6px;min-width:0}
-.dshc-dock-chief small,.dshc-dock-footer small {color:var(--group-muted);font-size:11px}
-.dshc-dock-search {display:flex;align-items:center;gap:6px;margin:0 8px 10px;padding:0 8px;border:1px solid var(--group-line);border-radius:8px;color:var(--group-muted)}
+.dshc-dock-search {display:flex;align-items:center;gap:6px;margin:0 6px 7px;padding:0 10px;border:1px solid var(--group-line);border-radius:10px;color:var(--group-muted);background:color-mix(in srgb,var(--group-ink) 2%,var(--group-sheet))}
 .dshc-dock-search:focus-within {outline:2px solid #7095ef;outline-offset:-1px}
 .dshc-dock-search input {min-width:0;width:100%;height:36px;box-sizing:border-box;color:var(--group-ink);background:transparent;border:0;outline:none;font:inherit}
 .dshc-search {width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:12px;background:var(--group-sheet);color:inherit;border:1px solid var(--group-line);border-radius:8px;font:inherit}
-.dshc-dock-create {display:flex;align-items:center;gap:7px;flex:none;margin:0 0 5px;padding:8px;border:1px solid transparent;border-radius:8px;min-height:44px;background:var(--group-well);color:var(--group-ink);text-align:start;font:inherit;cursor:pointer}
-.dshc-dock-create strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dshc-dock-create span {font-size:17px;line-height:1}
-.dshc-dock-create:disabled {opacity:.6;cursor:default}
 .dshc-dock-results {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
-.dshc-dock-results section {margin:8px 0 12px}
-.dshc-dock-results h3 {margin:7px 8px 3px;font-size:11px;font-weight:600;color:var(--group-muted)}
+.dshc-dock-results h3 {margin:16px 9px 6px;font-size:12px;font-weight:600;color:var(--group-muted)}
 .dshc-dock-results p {margin:10px 8px;color:var(--group-muted)}
-.dshc-dock-results .dshc-directory-row {gap:8px;min-height:46px;padding:5px 8px;border-radius:8px}
-.dshc-dock-results small {color:var(--group-muted);font-size:11px}
-.dshc-dock-results [aria-current=page] {background:color-mix(in srgb,#739cfa 17%,transparent)}
-.dshc-dock-results [data-highlight],.dshc-dock-create[data-highlight] {background:var(--group-well);box-shadow:inset 0 0 0 1px color-mix(in srgb,#658bf2 56%,transparent)}
-.dshc-dock-bot-row {display:flex;align-items:center;gap:2px;border-radius:8px}
+.dshc-dock-results .dshc-directory-row {gap:10px;min-height:57px;padding:8px 9px;border-radius:11px}
+.dshc-dock-results small {color:var(--group-muted);font-size:12px}
+.dshc-dock-results strong {font-size:14px;font-weight:580}
+.dshc-dock-results [data-highlight] {background:var(--group-well);box-shadow:inset 0 0 0 1px color-mix(in srgb,#658bf2 56%,transparent)}
+.dshc-dock-bot-row {display:flex;align-items:center;gap:2px;border-radius:11px;margin:2px 1px}
 .dshc-dock-bot-row[data-current] {background:color-mix(in srgb,#739cfa 17%,transparent)}
 .dshc-dock-bot-row[data-current] [aria-current=page] {background:transparent}
 .dshc-dock-bot-row .dshc-directory-row {flex:1;min-width:0}
@@ -1053,15 +1096,34 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-dock-legacy {display:flex;justify-content:space-between;width:100%;margin-top:6px;padding:9px 8px;border-radius:0;border-top:1px solid var(--group-line);text-align:start}
 .dshc-fleet-filters {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .dshc-fleet-filters button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 13%,transparent)}
-.dshc-dock-footer {flex:none;padding:7px 5px 0;border-top:1px solid var(--group-line)}
-.dshc-dock-footer nav {display:flex;align-items:center;justify-content:space-between;gap:2px;flex-wrap:wrap;margin-bottom:5px}
-.dshc-dock-footer .dshc-text-btn {color:var(--dsw-alias-label-info,#375bbc)}
+.dshc-dock-footer {flex:none;padding:8px 0 0;border-top:1px solid var(--group-line)}
+.dshc-dock-footer button {display:flex;align-items:center;width:100%;gap:8px;min-height:37px;padding-inline:9px;color:var(--group-ink)}
+.dshc-dock-footer small {margin-inline-start:auto;color:var(--group-muted);font-size:11px}
+.dshc-dialog[data-side] {margin:0;margin-inline-start:auto;width:min(450px,96vw);height:100dvh;max-height:100dvh;border-radius:17px 0 0 17px;overflow:auto;padding-block-start:calc(16px + var(--dsh-frame-top-clearance,0px));box-shadow:0 0 50px #14213b1f}
+.dshc-dialog[data-side]::backdrop {background:#15244326}
+.dshc-dialog[data-side]>.dshc-dialog-head {position:sticky;top:calc(-16px - var(--dsh-frame-top-clearance,0px));padding-block:8px 14px;background:var(--group-sheet);z-index:2;border-bottom:1px solid var(--group-line)}
+.dshc-dialog[data-side]>.dshc-room-details {height:auto;overflow:visible;padding:0}
+.dshc-dialog[data-side] .dshc-segmented {flex-wrap:wrap}
+.dshc-dialog[data-side]>.dshc-directory {margin-top:0}
+.dshc-dialog[data-side] .dshc-profile-hero {flex-wrap:wrap}
+.dshc-dialog[data-side] .dshc-settings-block {overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
+.dshc-cli-links {display:grid;gap:5px;min-width:0;padding-top:8px;border-top:1px solid var(--group-line)}
+.dshc-cli-links button {display:flex;align-items:center;gap:7px;text-align:start;color:var(--group-ink)}
+.dshc-cli-links button:last-child {color:var(--dsw-alias-label-info,#315bed)}
+.dshc-new-actions .dshc-directory-row {border-radius:10px;min-height:48px;padding:8px 10px}
+.dshc-new-actions .dshc-directory-row:disabled {opacity:.6;cursor:default}
+.dshc-new-actions .dshc-directory-row>svg {color:var(--group-muted)}
+.dshc-dialog .dshc-btn-primary,.dshc-group-question .dshc-btn-primary {background:#315bed;color:white;border-color:transparent}
+.dshc-dialog .dshc-btn-primary:hover:not(:disabled),.dshc-group-question .dshc-btn-primary:hover:not(:disabled) {background:#224ad4}
+button.dshc-group-recipients,button.dshc-direct-binding {border:0;cursor:pointer;font-family:inherit}
+button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:color-mix(in srgb,#739cfa 15%,transparent)}
+.dshc-group-recipients svg {flex:none}
+@media(max-height:780px){.dshc-dock-results .dshc-directory-row {min-height:49px;padding-block:5px}}
+@media(prefers-reduced-motion:no-preference){
+  .dshc-dialog[data-side][open] {animation:dshc-reveal .16s ease-out}
+  @keyframes dshc-reveal {from {opacity:0;transform:translateX(18px)}}
+}
 .dshc-dock-footer small {padding-inline:5px}
-.dshc-dock-wizard {min-inline-size:0;min-height:0;overflow:auto;margin:0;padding:4px 8px 0;border:0}
-.dshc-dock-wizard .dshc-bot-pick {width:100%;padding:6px 7px;border-radius:8px;text-align:start}
-.dshc-dock-wizard .dshc-picked {margin-inline-start:auto}
-.dshc-dock-wizard .dshc-dialog-actions {gap:6px}
-.dshc-dock-wizard .dshc-dialog-actions button {padding-inline:8px}
 .dshc-room-page {display:flex;flex-direction:column;min-height:0;flex:1;padding-top:var(--dsh-frame-top-clearance,0px)}
 .dshc-room-page-head {display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#dbe2eb)}
 .dshc-room-page-head>span {display:inline-flex;align-items:center;gap:5px;border-radius:7px;background:var(--dsw-alias-bg-layer-2,#edf0f4);padding-inline-start:8px}
@@ -1069,7 +1131,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-room-page [role=status] {margin:16px}
 .dshc-bot-card {position:fixed;inset:auto;margin:0;padding:13px;box-sizing:border-box;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:14px;box-shadow:0 12px 36px #0003;max-height:calc(100dvh - 20px);overflow:auto}
 .dshc-bot-card small {color:var(--group-muted);font-size:11px}
-@media(max-width:600px) { .dshc-conductor-dock {padding-inline:5px} .dshc-dock-chief {margin-inline:3px} }
+@media(max-width:600px) { .dshc-conductor-dock {padding-inline:5px} }
 .dshc-room-details .dshc-segmented {justify-self:start}
 .dshc-bot-directory-item {display:flex;align-items:center;gap:8px}
 .dshc-bot-directory-item>.dshc-text-btn {margin-inline-end:12px;white-space:nowrap}
@@ -1354,9 +1416,11 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-bar .dshc-tab { margin:0; border:0; border-radius:8px; padding:7px 12px; }
 .dshc-bar .dshc-tab[data-active="true"] { color:var(--dsw-alias-label-primary,#173f44); background:var(--dsw-alias-bg-layer-2,#e5f0ec); }
 .dshc-page { padding:calc(var(--dsh-frame-top-clearance,48px) + 4px) clamp(12px,2.4vw,32px) 16px; }
-.dshc-portraits button { display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:9px; cursor:pointer; padding:2px; }
-.dshc-portraits button:hover,.dshc-portraits button[aria-pressed="true"] { border-color:var(--dsw-alias-label-secondary,#47817b); }
-.dshc-portraits { display:grid; grid-template-columns:repeat(auto-fit,minmax(32px,1fr)); gap:3px; padding:6px 0; }
+.dshc-portraits button { width:40px;height:40px;display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:50%; cursor:pointer; padding:2px; }
+.dshc-portraits button:hover {background:var(--group-well)}
+.dshc-avatar-dialog-choices button[aria-pressed="true"],.dshc-portraits button[aria-pressed="true"] {border-color:#5684f7;box-shadow:0 0 0 1px #5684f7}
+.dshc-portraits button:focus-visible {outline:2px solid #5684f7;outline-offset:1px}
+.dshc-portraits { display:grid; grid-template-columns:repeat(auto-fill,minmax(40px,1fr));justify-items:center;gap:8px;padding:6px 0;max-width:384px; }
 .dshc-fleet-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:12px 0; }
 @media(max-width:720px) { .dshc-brand h1 { font-size:16px; } .dshc-bar .dshc-tab { padding:7px 8px; } }
       `
@@ -1418,9 +1482,9 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
       const index = Math.max(0, CREW.findIndex((item) => item.id === atlasId))
       return h('span', { className: 'dshc-avatar', style: { width: size, height: size, fontSize: Math.round(size * .46) },
-        role: 'img', 'aria-label': crew.hasAtlasPortrait === false ? crew.name : t('avatar.alt', { name: crew.name }) },
+        role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
         h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
-        crew.hasAtlasPortrait !== false && h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
+        h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
           style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` },
           onError: event => { event.currentTarget.style.display = 'none' } }))
     }
@@ -1674,13 +1738,27 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       return '?'
     }
 
+    // Row-major cells in round-v4.webp. Persist names, not coordinates.
+    const MODEL_FACES = [
+      ['deepseek', 'DeepSeek'], ['gpt', 'GPT'], ['claude', 'Claude'], ['gemini', 'Gemini'],
+      ['grok', 'Grok'], ['kimi', 'Kimi'], ['glm', 'GLM'], ['qwen', 'Qwen'],
+      ['hunyuan', 'Hunyuan'], ['llama', 'Llama'], ['mimo', 'MiMo'], ['stepfun', 'StepFun'],
+      ['doubao', 'Doubao'], ['minimax', 'MiniMax'], ['ark', 'Ark Code'], ['generic', null],
+    ]
+    const faceCells = new Map(MODEL_FACES.map(([key], index) => [key, index]))
+
     function PortraitChoices({ value, onChoose, disabled }) {
-      return h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('角色头像') },
-        CREW.map((crew, index) => crew.hasAtlasPortrait !== false && h('button', {
-          key: crew.id, type: 'button', disabled, title: crew.name,
-          'aria-label': crew.name + t(' 头像'), 'aria-pressed': value === index,
-          onClick: () => onChoose(index),
-        }, h(CrewAvatar, { crew, size: 30 }))))
+      const choice = (key, label) => h('button', {
+        key, type: 'button', disabled, title: label, 'aria-label': key === 'generic' ? label : label + t(' 头像'),
+        'aria-pressed': value === key, onClick: () => onChoose(key),
+      }, h(BotAvatar, { bot: { avatar: key }, size: 34 }))
+      return h(React.Fragment, null,
+        h('h3', null, t('模型头像')),
+        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('模型头像') },
+          ...MODEL_FACES.map(([key, label]) => choice(key, label || t('通用头像')))),
+        h('h3', null, t('经典头像')),
+        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('经典头像') },
+          ...CREW.map((crew, index) => choice(index, crew.name))))
     }
 
     const nativePost = (action, data, signal) => api('/native/' + action, {
@@ -1694,16 +1772,17 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     function BotAvatar({ bot, size = 36 }) {
       const custom = Number.isInteger(bot.avatar) && CREW[bot.avatar]
       const cliAvatar = bot.kind === 'cli' && CREW.find(crew => crew.id === bot.agentId)
+      const manual = faceCells.has(bot.avatar)
+      const crew = custom || (!manual && cliAvatar)
+      const portrait = manual ? bot.avatar : faceCells.has(bot.portrait) ? bot.portrait : 'generic'
+      const cell = faceCells.get(portrait)
       return h('span', { className: 'dshc-bot-face', style: { width: size, height: size }, 'aria-hidden': true },
         bot.avatarUrl ? h('img', { className: 'dshc-avatar-photo', src: bot.avatarUrl, width: size, height: size, alt: '' })
-          : custom || cliAvatar ? h(CrewAvatar, { crew: custom || cliAvatar, size })
-          : bot.portrait ? h('img', { className: 'dshc-model-portrait', 'data-portrait': bot.portrait,
-            src: '/conductor/assets/models/' + bot.portrait + '.webp', width: size, height: size, alt: '' })
-          : bot.logo ? h('img', { src: '/conductor/logo/' + bot.logo, width: Math.round(size * .68), height: Math.round(size * .68), alt: '' })
-          : (bot.modelName || bot.model || 'B').slice(0, 1).toUpperCase())
+          : crew ? h(CrewAvatar, { crew, size })
+            : h('span', { className: 'dshc-model-portrait', 'data-portrait': portrait,
+              style: { '--portrait-x': (cell % 4) * 100 / 3 + '%', '--portrait-y': Math.floor(cell / 4) * 100 / 3 + '%' } }))
     }
 
-    // DS-Bot member pile and progressive admin/member selection, adapted to DSH's workspace and model identity.
     function AvatarStack({ members, leadId, size = 28 }) {
       const lead = members.find(m => m.id === leadId)
       const ordered = lead ? [lead, ...members.filter(m => m !== lead)] : members
@@ -1735,14 +1814,14 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         }))
     }
 
-    function Dialog({ title, close, children }) {
+    function Dialog({ title, close, children, side = false }) {
       const ref = React.useRef(null)
       React.useEffect(() => {
         const dialog = ref.current
         dialog.showModal()
         return () => { if (dialog.open) dialog.close() }
       }, [])
-      return h('dialog', { ref, className: 'dshc-dialog', 'aria-label': title,
+      return h('dialog', { ref, className: 'dshc-dialog', 'data-side': side || undefined, 'aria-label': title,
         onCancel: e => { e.preventDefault(); e.stopPropagation(); close() } },
         h('header', { className: 'dshc-dialog-head' }, h('h2', null, title),
           h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('关闭'), onClick: close }, '×')),
@@ -1773,7 +1852,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       throw Error(t('图片过大，请换一张'))
     }
 
-    function ModelPicker({ catalog, selection, choose }) {
+    function ModelPicker({ catalog, selection, choose, partial }) {
       const [open, setOpen] = React.useState(false)
       const [query, setQuery] = React.useState('')
       const search = React.useRef(null)
@@ -1796,11 +1875,11 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       return h('div', { className: 'dshc-model-field', onKeyDown: event => {
         if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false) }
       } },
-        h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接'), 'aria-expanded': open,
+        h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接') + (model ? ' · ' + model.name + ' · ' + (model.providerName || model.provider) : ''), 'aria-expanded': open,
           onClick: () => setOpen(!open) },
-          model && h(BotAvatar, { bot: { logo: model.logo, portrait: model.portrait, modelName: model.name }, size: 26 }),
+          model && h(BotAvatar, { bot: model, size: 30 }),
           h('span', { className: 'dshc-row-copy' },
-            h('strong', null, model?.name || (selection ? t('当前连接不可用') : t('选择模型'))),
+            h('strong', null, model?.name || (selection && !partial ? t('当前目录中没有此模型') : t('选择模型'))),
             model && h('small', null, model.providerName || model.provider)),
           h('span', { 'aria-hidden': true }, open ? '⌃' : '⌄')),
         open && h('div', { className: 'dshc-model-menu' },
@@ -1815,9 +1894,9 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
               h('h3', null, items[0].providerName || provider),
               ...items.map(item => h('button', { type: 'button', key: item.id, className: 'dshc-directory-row',
                 'aria-pressed': JSON.stringify([item.provider, item.id]) === selection, onClick: () => select(item) },
-                h(BotAvatar, { bot: { logo: item.logo, portrait: item.portrait, modelName: item.name }, size: 24 }),
+                h(BotAvatar, { bot: item, size: 28 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, item.name), item.name !== item.id && h('small', null, item.id)))))),
-            matches.length === 0 && h('p', null, catalog.length ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
+            matches.length === 0 && h('p', null, catalog.length || partial ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
             matches.length > 60 && h('p', null, t('输入型号或连接名称可缩小范围')))))
     }
 
@@ -1844,7 +1923,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         h('div', { className: 'dshc-profile-form' },
           h('div', { className: 'dshc-profile-hero' }, h(BotAvatar, { bot: preview, size: 54 }),
             h('div', null, h('strong', null, botLabel(profile)), h('small', null, t('当前选择')))),
-          h('section', { className: 'dshc-settings-block' }, h('h3', null, t('头像图库')),
+          h('section', { className: 'dshc-settings-block', 'aria-label': t('头像图库') },
             h(PortraitChoices, { value: choice.avatar, onChoose: select, disabled: uploading }),
             bots.some(bot => bot.avatarUrl) && h('div', { className: 'dshc-avatar-dialog-choices', 'aria-label': t('已上传头像') },
               ...bots.filter(bot => bot.avatarUrl).map(bot => h('button', { key: bot.id, type: 'button', className: 'dshc-avatar-edit',
@@ -1852,7 +1931,9 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
                 onClick: () => setChoice({ avatar: null, image: null, avatarFrom: bot.id }) }, h(BotAvatar, { bot, size: 30 }))))),
           h('div', { className: 'dshc-avatar-dialog-choices' },
             h('button', { type: 'button', className: 'dshc-btn', disabled: uploading, onClick: () => fileRef.current?.click() }, uploading ? t('正在处理图片…') : t('上传头像')),
-            h('button', { type: 'button', className: 'dshc-text-btn', disabled: uploading, onClick: () => select(null) }, t('使用模型头像'))),
+            h('button', { type: 'button', className: 'dshc-btn', disabled: uploading,
+              'aria-pressed': choice.avatar == null && !preview.avatarUrl, onClick: () => select(null) },
+              t(profile.kind === 'cli' ? '跟随 CLI' : '跟随模型'))),
           h('input', { ref: fileRef, hidden: true, type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': t('上传头像文件'), onChange: upload }),
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
           h('footer', { className: 'dshc-dialog-actions' },
@@ -1860,15 +1941,28 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
             h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: uploading, onClick: () => onSave(choice) }, t('使用头像')))))
     }
 
-    function BotForm({ bot, catalog, current, bots = [], connections = [], cliAgents = [], run, close, openCli }) {
+    function BotForm({ bot, initialConnection, bots = [], connections = [], cliAgents = [], run, close, openCli }) {
       const [appearance, setAppearance] = React.useState({ avatar: bot?.avatar ?? null })
+      const [kind, setKind] = React.useState(bot?.kind || (initialConnection ? 'cli' : 'model'))
+      // Fetch when the form opens, so changes to DSH connections are picked up
+      // without remounting the dock. CLI profiles do not need this service.
+      const [directory, setDirectory] = React.useState(null)
+      const [revision, setRevision] = React.useState(0)
+      React.useEffect(() => {
+        if (kind !== 'model') return
+        let live = true
+        api('/catalog').then(result => { if (live) setDirectory(result) })
+          .catch(() => { if (live) setDirectory({ failed: true }) })
+        return () => { live = false }
+      }, [kind, revision])
+      const reload = () => { setDirectory(null); setRevision(value => value + 1) }
+      const { models: catalog = [], current, failures = [] } = directory || {}
       const [pickedModel, setSelection] = React.useState(bot ? JSON.stringify([bot.provider, bot.model]) : '')
       const selection = pickedModel || (current ? JSON.stringify([current.provider, current.model]) : '')
       const [nickname, setNickname] = React.useState(bot?.nickname || '')
       const [editingAvatar, setEditingAvatar] = React.useState(false)
       const [effort, setEffort] = React.useState(bot?.reasoningEffort || '')
-      const [kind, setKind] = React.useState(bot?.kind || 'model')
-      const [connectionId, setConnection] = React.useState(bot?.connectionId || '')
+      const [connectionId, setConnection] = React.useState(bot?.connectionId || initialConnection?.id || '')
       const model = kind === 'model' ? catalog.find(m => JSON.stringify([m.provider, m.id]) === selection) : undefined
       const connection = kind === 'cli' ? connections.find(item => item.id === connectionId) : undefined
       const cliAgent = connection && cliAgents.find(item => item.id === connection.agentId)
@@ -1896,7 +1990,13 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
             option('model', t('模型 Bot')), option('cli', 'CLI Bot'))),
           kind === 'model'
             ? h('div', { className: 'dshc-model-label' }, t('模型与连接'),
-              h(ModelPicker, { catalog, selection, choose: value => { setSelection(value); setEffort('') } }))
+              !directory ? h('p', { role: 'status' }, t('正在加载模型列表…'))
+                : !directory.failed && h(ModelPicker, { catalog, selection, partial: failures.some(failure => failure.id === (selection && JSON.parse(selection)[0])),
+                  choose: value => { setSelection(value); setEffort('') } }),
+              (directory?.failed || failures.length > 0 || (directory && !model)) && h('div', null,
+                (directory.failed || failures.length > 0) && h('p', { role: 'alert', className: 'dshc-group-error' },
+                  t(directory.failed ? '无法读取 DSH 模型列表，原有绑定已保留。' : '部分连接的模型列表未能加载。')),
+                h('button', { type: 'button', className: 'dshc-text-btn', onClick: reload }, t('重新加载模型'))))
             : h('div', null,
               h('label', null, t('CLI 连接'), h('select', { value: connectionId, onChange: e => setConnection(e.target.value) },
                 option('', t('选择已保存的连接')), ...connections.map(c => option(c.id, c.name)))),
@@ -1916,7 +2016,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           onSave: choice => { setAppearance(choice); setEditingAvatar(false) }, close: () => setEditingAvatar(false) }))
     }
 
-    function CreateRoom({ spaces, bots, catalog, current, connections, cliAgents, legacy, initialTitle = '', run, saveBot, close, notice }) {
+    function CreateRoom({ spaces, bots, connections, cliAgents, legacy, initialTitle = '', run, saveBot, close, notice }) {
       const [step, setStep] = React.useState(legacy ? 'review' : 'members')
       const [leadId, setLead] = React.useState('')
       const [members, setMembers] = React.useState([])
@@ -1985,7 +2085,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
             h('button', { className: 'dshc-btn dshc-btn-primary', disabled: step === 'members' ? roster.length === 0 : !leadId },
               step === 'members' ? t('下一步') : legacy ? t('升级并打开') : t('创建并打开')))),
         addingBot && h(Dialog, { title: t('创建并选入 Bot'), close: () => setAddingBot(false) },
-          h(BotForm, { catalog, current, bots, connections, cliAgents, run: saveBot, close: bot => {
+          h(BotForm, { bots, connections, cliAgents, run: saveBot, close: bot => {
             setAddingBot(false)
             if (bot) setMembers(list => [...list, bot.id])
           } }),
@@ -2012,9 +2112,8 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
               : h(MarkdownText, { text: message.text, labels, variant: 'compact' }))) : h('p', null, t('旧群没有聊天记录'))))
     }
 
-    function useNativeData(sessionId, includeCatalog, enabled = true, view = 'view') {
+    function useNativeData(sessionId, enabled = true, view = 'view') {
       const [data, setData] = React.useState(null)
-      const [modelData, setModelData] = React.useState(null)
       const [notice, setNotice] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const inFlight = React.useRef(false)
@@ -2028,11 +2127,10 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
             const result = sessionId ? await nativePost(view, { roomId: sessionId }) : await api('/native/list')
             if (live && request === revision) setData(result)
           } catch (error) {
-            if (live && request === revision && (!sessionId || view !== 'view')) setNotice(error.message)
+            if (live && request === revision) setNotice(error.message)
           }
         }
         load()
-        if (includeCatalog) api('/catalog').then(result => { if (live) setModelData(result) }).catch(e => { if (live) setNotice(e.message) })
         roomChanges.add(load)
         const timer = sessionId && setInterval(() => { if (document.visibilityState !== 'hidden') load() }, POLL_MS)
         return () => {
@@ -2040,7 +2138,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
         }
-      }, [sessionId, includeCatalog, enabled, view])
+      }, [sessionId, enabled, view])
       const run = async (action, payload) => {
         if (inFlight.current) return null
         inFlight.current = true
@@ -2052,16 +2150,17 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           return result
         } catch (e) { setNotice(e.message); return null } finally { inFlight.current = false; setBusy(false) }
       }
-      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run }
+      return { data, notice, busy, run }
     }
 
-    function CliConnections({ data, run, busy, notice }) {
+    function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot }) {
       const { connections = [], cliAgents = [] } = data
+      const saved = focusAgent ? connections.filter(item => item.agentId === focusAgent) : connections
       const [editor, setEditor] = React.useState(null)
-      const [agentId, setAgent] = React.useState('')
+      const [agentId, setAgent] = React.useState(focusAgent || '')
       const [checks, setChecks] = React.useState({})
       const start = connection => {
-        setAgent(connection?.agentId || cliAgents[0]?.id || '')
+        setAgent(connection?.agentId || focusAgent || cliAgents[0]?.id || '')
         setEditor(connection || {})
       }
       const save = async event => {
@@ -2080,11 +2179,12 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const status = { available: t('可执行 · 登录待确认'), missing: t('未找到可执行文件'), unsupported: t('当前不支持此执行入口'), unknown: t('无法确认状态') }
       return h('section', { className: 'dshc-directory' },
         h('div', { className: 'dshc-directory-head' },
-          h('h2', null, t('CLI 连接')),
-          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => start(), disabled: !cliAgents.length }, t('＋ 添加连接'))),
-        !connections.length && h('p', { className: 'dshc-directory-empty' }, t('添加本机 CLI 连接，供多个 CLI Bot 复用。')),
+          h('h2', null, focusAgent ? cliAgents.find(item => item.id === focusAgent)?.name : t('CLI 连接')),
+          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => start(), disabled: !cliAgents.length }, focusAgent && !saved.length ? t('配置连接') : t('＋ 添加连接'))),
+        !saved.length && h('p', { className: 'dshc-directory-empty' }, t('添加本机 CLI 连接，供多个 CLI Bot 复用。')),
         h('ul', { className: 'dshc-directory-list', 'aria-label': t('已保存的 CLI 连接') },
-          ...connections.map(connection => {
+          ...saved.map(connection => {
+            const linked = data.bots.filter(bot => bot.connectionId === connection.id)
             const type = cliAgents.find(cli => cli.id === connection.agentId)
             return h('li', { className: 'dshc-settings-block', key: connection.id },
               h('div', { className: 'dshc-profile-hero' },
@@ -2094,13 +2194,19 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
                 h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => check(connection.id) }, t('检测')),
                 h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => start(connection) }, t('编辑'))),
               h('small', null, connection.executable || t('通过 PATH 查找 ') + (type?.bin || connection.agentId)),
+              createBot && h('div', { className: 'dshc-cli-links' },
+                h('small', null, t('已绑定 {count} 个 Bot', { count: linked.length })),
+                ...linked.map(bot => h('button', { key: bot.id, type: 'button', className: 'dshc-text-btn',
+                  onClick: () => editBot(bot) }, h(BotAvatar, { bot, size: 22 }), botLabel(bot))),
+                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => createBot(connection) },
+                  h(DockIcon, { name: 'plus' }), t('创建 CLI Bot'))),
               checks[connection.id] && h('p', { role: 'status', className: 'dshc-dialog-note' }, status[checks[connection.id]]))
           })),
         !editor && notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
         editor && h(Dialog, { title: editor.id ? t('编辑 CLI 连接') : t('添加 CLI 连接'), close: () => setEditor(null) },
           h('form', { className: 'dshc-profile-form', onSubmit: save },
             h('fieldset', { disabled: busy, className: 'dshc-profile-form' },
-              h('label', null, 'CLI', h('select', { value: agentId, disabled: Boolean(editor.id), onChange: e => setAgent(e.target.value) },
+              h('label', null, 'CLI', h('select', { value: agentId, disabled: Boolean(editor.id || focusAgent), onChange: e => setAgent(e.target.value) },
                 ...cliAgents.map(item => option(item.id, item.name)))),
               h('label', null, t('连接名称'), h('input', { name: 'name', defaultValue: editor.name, maxLength: 60, placeholder: agent?.name })),
               h('label', null, t('可执行文件路径（可选）'), h('input', { name: 'executable', defaultValue: editor.executable, placeholder: t('留空，从 PATH 查找 ') + (agent?.bin || '') })),
@@ -2116,7 +2222,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     }
 
     function GroupDirectory({ host, view }) {
-      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
+      const { data, notice, busy, run } = useNativeData()
       const [actionError, setActionError] = React.useState('')
       const [botQuery, setBotQuery] = React.useState('')
       const [dialog, setDialog] = React.useState(null)
@@ -2179,16 +2285,16 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           : dialog.kind === 'bot' ? dialog.bot ? t('编辑 Bot') : t('创建 Bot') : dialog.legacy ? t('升级群聊') : t('新建群聊') },
           h('fieldset', { disabled: busy },
             dialog.kind === 'archive' ? h(ArchiveView, { archive })
-              : dialog.kind === 'bot' ? h(BotForm, { bot: dialog.bot, catalog, current, bots: data.bots,
+              : dialog.kind === 'bot' ? h(BotForm, { bot: dialog.bot, bots: data.bots,
                 connections: data.connections, cliAgents: data.cliAgents, run, close,
                 openCli: () => { close(); openDirectory(host, 'cli') } })
-                : h(CreateRoom, { spaces, bots: data.bots, catalog, current, connections: data.connections, cliAgents: data.cliAgents,
+                : h(CreateRoom, { spaces, bots: data.bots, connections: data.connections, cliAgents: data.cliAgents,
                   legacy: dialog.legacy, run: open, saveBot: run, close, notice }),
             notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
     function RoomReview({ room, host, draftSource }) {
-      const { data, busy, notice, run } = useNativeData(room.id, false, true, 'review-view')
+      const { data, busy, notice, run } = useNativeData(room.id, true, 'review-view')
       const [draftId, setDraftId] = React.useState('')
       const [paragraphId, setParagraphId] = React.useState('')
       const [addingDraft, setAddingDraft] = React.useState(Boolean(draftSource))
@@ -2280,7 +2386,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     }
 
     function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource }) {
-      const { data, catalog } = useNativeData(undefined, true)
+      const { data } = useNativeData()
       const [panel, setPanel] = React.useState(initialPanel)
       const [selected, setSelected] = React.useState(null)
       const [invites, setInvites] = React.useState([])
@@ -2310,7 +2416,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
               ...room.members.map(bot => h('li', { key: bot.id }, h('button', { type: 'button', className: 'dshc-directory-row', onClick: () => setSelected(bot.id) },
                 h(BotAvatar, { bot }), h('span', { className: 'dshc-row-copy' }, h('strong', null, botLabel(bot)),
                   h('small', null, [bot.role, bot.working ? t('正在回复') : ''].filter(Boolean).join(' · '))),
-                h('span', { className: 'dshc-tag' }, 'Bot'),
+                h('span', { className: 'dshc-tag' }, bot.kind === 'cli' ? 'CLI Bot' : 'Bot'),
                 room.leadId === bot.id && h('span', { className: 'dshc-lead-tag' }, t('主管')),
                 h('span', { className: 'dshc-row-tail', 'aria-hidden': true }, '›'))))),
             adding ? h(Dialog, { title: t('添加成员'), close: () => { setInvites([]); setAdding(false) } },
@@ -2401,8 +2507,8 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
                   member.id !== room.leadId && h('button', { type: 'button', className: 'dshc-btn', onClick: async () => {
                     if (await update('remove', { id: member.id })) setSelected(null)
                   } }, t('移出群聊')), h('button', { className: 'dshc-btn dshc-btn-primary' }, t('保存分工')))),
-              catalog.length > 0 && h('details', { className: 'dshc-settings-block' }, h('summary', null, t('编辑 Bot 资料')),
-                h(BotForm, { bot: data?.bots.find(b => b.id === member.id) || member, catalog, bots: data?.bots,
+              data && h('details', { className: 'dshc-settings-block' }, h('summary', null, t('编辑 Bot 资料')),
+                h(BotForm, { bot: data?.bots.find(b => b.id === member.id) || member, bots: data?.bots,
                   connections: data?.connections, cliAgents: data?.cliAgents, run, close: () => setSelected(null) })),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))),
           notice && !member && !adding && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice)))
@@ -2486,16 +2592,36 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
     }
 
+    // Keep native chat and the draft mounted during review. Hosts without the shell slot
+    // still have the full details page as a fallback.
+    const roomDrawers = new Map()
+    function RoomDrawer({ host, sessionId }) {
+      const [request, show] = React.useState(null)
+      React.useEffect(() => {
+        roomDrawers.set(sessionId, show)
+        return () => { roomDrawers.delete(sessionId) }
+      }, [sessionId])
+      const { data, busy, notice, run } = useNativeData(sessionId, Boolean(request))
+      if (!request) return null
+      const close = () => show(null)
+      return h(Dialog, { side: true, title: t('群详情'), close },
+        data?.room?.id === sessionId
+          ? h(RoomDetails, { room: data.room, busy, notice, run, host, initialPanel: request.panel, draftSource: request.draftSource })
+          : h('p', { role: 'status' }, notice || t('正在载入…')))
+    }
+
     let roomDetailRequest
 
     function openRoomDetails(host, sessionId, panel = 'members', draftSource) {
+      const show = roomDrawers.get(sessionId)
+      if (show) return show({ panel, draftSource })
       roomDetailRequest = { sessionId, panel, draftSource }
       host.get('layout').selectPanel(DETAILS_PANEL_ID)
     }
 
     function RoomPage({ host }) {
       const { sessionId, panel, draftSource } = roomDetailRequest || {}
-      const { data, busy, notice, run } = useNativeData(sessionId, false, Boolean(sessionId))
+      const { data, busy, notice, run } = useNativeData(sessionId, Boolean(sessionId))
       const [error, setError] = React.useState('')
       const close = () => sessionId
         ? openNativeRoom(host, sessionId).catch(failure => setError(failure.message))
@@ -2511,28 +2637,28 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     }
 
     function EditDirectBot({ host, bot, close }) {
-      const { data, catalog, current, busy, notice, run } = useNativeData(undefined, true)
+      const { data, busy, notice, run } = useNativeData()
       return h(Dialog, { title: t('direct.edit'), close },
         data
           ? h('fieldset', { disabled: busy },
-            h(BotForm, { bot: data.bots.find(item => item.id === bot.id) || bot, catalog, current, bots: data.bots,
+            h(BotForm, { bot: data.bots.find(item => item.id === bot.id) || bot, bots: data.bots,
               connections: data.connections, cliAgents: data.cliAgents, run, close,
               openCli: () => { close(); openDirectory(host, 'cli') } }))
           : !notice && h('p', { role: 'status' }, t('direct.loading')),
         notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
     }
 
-    function DirectBotProfileButton({ host, bot, className, children }) {
+    function DirectBotProfileButton({ host, bot, className, children, ...attrs }) {
       const [editing, setEditing] = React.useState(false)
       return h(React.Fragment, null,
-        h('button', { type: 'button', className, 'aria-label': t('direct.edit'), 'aria-haspopup': 'dialog',
+        h('button', { ...attrs, type: 'button', className, 'aria-label': t('direct.edit'), 'aria-haspopup': 'dialog',
           onClick: () => setEditing(true) }, children || t('direct.edit')),
         editing && h(EditDirectBot, { host, bot, close: () => setEditing(false) }))
     }
 
     function RoomHeader({ host, sessionId, showTitle }) {
       const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const { data } = useNativeData(sessionId, false, rooms.some(item => item.id === sessionId))
+      const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId))
       const room = data?.room
       const direct = directs.find(item => item.id === sessionId)
       if (direct) return h(DirectBotProfileButton, { host, bot: direct.bot, className: 'dshc-room-header-button' },
@@ -2542,6 +2668,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const running = room.members.filter(bot => bot.working).length
       const label = running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length })
       const activeCount = (room.work || []).filter(activeWork).length
+      const completed = (room.work || []).filter(task => task.status === 'done').length
       return h('div', { className: 'dshc-room-header-actions' },
         h('button', { type: 'button', className: 'dshc-room-header-button', 'aria-label': t('群详情') + ' · ' + label,
           onClick: () => openRoomDetails(host, sessionId) },
@@ -2549,8 +2676,12 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
           label),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-duty-trigger', 'data-active': activeCount > 0,
-          'aria-label': activeCount ? t('值班板，') + activeCount + t(' 项分工进行中') : t('值班板'),
-          onClick: () => openRoomDetails(host, sessionId, 'work') }, t('值班板'), activeCount > 0 && h('b', null, activeCount + t(' 项进行中'))),
+          title: activeCount ? t('值班板，') + activeCount + t(' 项分工进行中') : t('展开分工'),
+          onClick: () => openRoomDetails(host, sessionId, 'work') },
+          h(DockIcon, { name: 'tasks', size: 16 }), t('分工'),
+          room.work?.length > 0 && h('b', null, completed + '/' + room.work.length)),
+        room.failed && h('button', { type: 'button', className: 'dshc-room-header-button dshc-attention',
+          'data-reason': 'delivery', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('待重试')),
         h('button', { type: 'button', className: 'dshc-room-header-button',
           onClick: () => openRoomDetails(host, sessionId, 'review') }, t('批点')),
         room.suggestions?.length > 0 && h('button', { type: 'button', className: 'dshc-room-header-button',
@@ -2735,9 +2866,26 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
               } }, t('btn.refresh'))))
     }
 
+    const dockPaths = {
+      plus: 'M5 12h14M12 5v14',
+      fold: 'M3 4h18v16H3zM9 4v16',
+      search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+      terminal: 'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4',
+      tasks: 'M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9',
+      chat: 'M3 21V5h18v13H7zM7 9h10M7 13h6',
+      edit: 'M4 16 17 3l4 4L8 20l-5 1Z M14 6l4 4',
+      down: 'M6 9l6 6 6-6',
+    }
+    function DockIcon({ name, size = 17 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.7,
+        strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none', 'aria-hidden': true }, h('path', { d: dockPaths[name] }))
+    }
+
     function ConductorShell({ host }) {
       const { sessionId, panel, room, direct, visible } = useCommanderView(host)
       const seat = React.useRef(null)
+      const [folded, setFolded] = React.useState(false)
+      React.useEffect(() => { setFolded(false) }, [visible, panel, sessionId])
 
       React.useLayoutEffect(() => {
         if (!visible) return
@@ -2751,7 +2899,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         const place = () => {
           const box = main.getBoundingClientRect()
           const boundary = overlay.getBoundingClientRect()
-          const width = Math.floor(Math.min(274, Math.max(Math.min(176, box.width * .42), box.width - 405)))
+          const width = folded ? 44 : Math.floor(Math.min(274, Math.max(Math.min(176, box.width * .42), box.width - 405)))
           main.style.setProperty('--dshc-conductor-width', width + 'px')
           element.style.insetInlineStart = (getComputedStyle(frame).direction === 'rtl' ? boundary.right - box.right : box.left - boundary.left) + 'px'
           element.style.width = width + 'px'
@@ -2766,28 +2914,34 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           main.removeAttribute('data-dshc-main-with-dock')
           main.style.removeProperty('--dshc-conductor-width')
         }
-      }, [visible])
+      }, [visible, folded])
 
-      const close = room || direct ? undefined : () => host.get('layout').selectPanel(null)
       return visible && h('div', { ref: seat, className: 'dshc-dock-seat' },
-        h(ConductorDock, { host, sessionId, activePanel: panel, close }))
+        room && !panel && h(RoomDrawer, { key: room.id, host, sessionId: room.id }),
+        folded ? h('div', { className: 'dshc-conductor-dock dshc-folded' },
+          h('button', { type: 'button', className: 'dshc-text-btn', title: t('展开指挥官'),
+            'aria-label': t('展开指挥官'), onClick: () => setFolded(false) }, h(DockIcon, { name: 'fold' })))
+          : h(ConductorDock, { host, sessionId, activePanel: panel, close: () => setFolded(true) }))
     }
 
     const DOCK_TABS = [['rooms', '群聊'], ['bots', 'nav.bots'], ['fleet', '舰队']]
     const fleetJumps = new Set()
 
+    const attentionLabels = { question: '待确认', delivery: '待重试', preference: '待确认偏好建议' }
+
     function ConductorDock({ host, sessionId, activePanel, close }) {
-      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
-      const { hiddenWorkspaceIds, rooms: liveRooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const { data, notice, busy, run } = useNativeData()
+      const { hiddenWorkspaceIds, rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
       const directBot = directs.find(item => item.id === sessionId)?.bot.id
-      const tab = activePanel === FLEET_PANEL_ID ? 'fleet'
-        : activePanel === GROUP_PANEL_ID ? (view === 'legacy' ? 'rooms' : 'bots')
-          : !activePanel && directBot ? 'bots' : 'rooms'
-      const [queries, setQueries] = React.useState({ rooms: '', bots: '' })
+      const roomId = activePanel === DETAILS_PANEL_ID ? roomDetailRequest?.sessionId : sessionId
+      const initialTab = activePanel === FLEET_PANEL_ID ? 'fleet'
+        : directBot || (activePanel === GROUP_PANEL_ID && view !== 'legacy') ? 'bots' : 'rooms'
+      const [tab, setTab] = React.useState(initialTab)
+      const [queries, setQueries] = React.useState({ rooms: '', bots: '', fleet: '' })
       const [cursor, setCursor] = React.useState(-1)
-      const [creating, setCreating] = React.useState(false)
-      const [botEditor, setBotEditor] = React.useState(null)
+      const [pendingOnly, setPendingOnly] = React.useState(false)
+      const [dialog, setDialog] = React.useState(null)
       const [opening, setOpening] = React.useState(false)
       const [error, setError] = React.useState('')
       const dock = React.useRef(null)
@@ -2795,55 +2949,55 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const dockId = React.useId()
       const tabId = id => dockId + '-' + id + '-tab'
       const panelId = id => dockId + '-' + id + '-panel'
-      const query = queries[tab] || ''
+      const query = queries[tab]
       const needle = query.trim().toLowerCase()
       const matches = (...values) => !needle || values.some(value => value?.toLowerCase().includes(needle))
-      const rooms = liveRooms.filter(room => matches(room.title, ...room.members.map(botLabel)))
-      const bots = (data?.bots || []).filter(bot => matches(botLabel(bot), bot.role, bot.model, bot.provider))
-      const botRows = bots.map(bot => ({ type: 'bot', value: bot }))
-      const rows = tab === 'rooms' ? [...rooms.map(room => ({ type: 'room', value: room })), ...botRows] : botRows
-      const currentRoomId = activePanel === DETAILS_PANEL_ID ? roomDetailRequest?.sessionId : sessionId
-      const activeRoom = liveRooms.find(room => room.id === currentRoomId)
-      const chiefId = activeRoom?.leadId || liveRooms[0]?.leadId
-      const chief = data?.bots.find(bot => bot.id === chiefId)
-      const changeQuery = (value, view = tab) => {
-        setQueries(previous => ({ ...previous, [view]: value }))
+      const bots = data?.bots || []
+      const connections = data?.connections || []
+      const agents = data?.cliAgents || []
+      const pending = rooms.filter(room => room.attention)
+      const roomRows = (pendingOnly ? pending : rooms)
+        .filter(room => matches(room.title, ...room.members.map(botLabel)))
+        .map(value => ({ type: 'room', value }))
+      const botRows = tab === 'rooms' && pendingOnly ? [] : bots
+        .filter(bot => matches(botLabel(bot), bot.role, bot.model, bot.provider, bot.kind))
+        .map(value => ({ type: 'bot', value }))
+      const fleet = agents.map(value => ({ type: 'cli', value, links: connections.filter(c => c.agentId === value.id) }))
+        .sort((a, b) => Number(!!b.links.length) - Number(!!a.links.length))
+      const rows = tab === 'rooms' ? [...roomRows, ...botRows] : tab === 'bots' ? botRows
+        : fleet.filter(row => matches(row.value.name, ...row.links.map(link => link.name)))
+      const changeQuery = value => {
+        setQueries(previous => ({ ...previous, [tab]: value }))
         setCursor(-1)
       }
       const changeTab = id => {
         setCursor(-1)
         setError('')
-        const layout = host.get('layout')
-        if (id === 'bots') {
-          if ((!activePanel && directBot) || (activePanel === GROUP_PANEL_ID && view === 'bots')) return
-          openDirectory(host, 'bots')
-        } else if (id === 'fleet') layout.selectPanel(FLEET_PANEL_ID)
-        else if (activePanel || !activeRoom) layout.selectPanel(PANEL_ID)
+        setTab(id)
+        if (id === 'rooms' && activePanel === FLEET_PANEL_ID) host.get('layout').selectPanel(PANEL_ID)
       }
+      React.useEffect(() => {
+        changeTab(initialTab)
+        setPendingOnly(false)
+        setDialog(null)
+      }, [sessionId, activePanel, initialTab])
       const onTabKey = event => {
         const index = DOCK_TABS.findIndex(([id]) => id === tab)
-        const indices = { Home: 0, End: DOCK_TABS.length - 1,
-          ArrowLeft: (index + DOCK_TABS.length - 1) % DOCK_TABS.length,
-          ArrowRight: (index + 1) % DOCK_TABS.length }
-        const next = indices[event.key]
+        const count = DOCK_TABS.length
+        const next = { Home: 0, End: count - 1, ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count }[event.key]
         if (typeof next !== 'number') return
         event.preventDefault()
         changeTab(DOCK_TABS[next][0])
         tabs.current?.children[next]?.focus()
       }
-      const closeCreate = () => setCreating(false)
-      const closeBot = () => setBotEditor(null)
-      const beginCreate = () => {
-        if (!data) return
-        setError('')
-        if (tab === 'rooms') setCreating(true)
-        else setBotEditor({})
-      }
-      const activate = async (row, view = tab) => {
-        if (opening) return
-        if (!row) { beginCreate(); return }
-        if (view === 'bots' && row.type === 'bot') {
-          setBotEditor({ bot: row.value })
+      const dismiss = () => { setDialog(null); setError('') }
+      const showCli = agentId => setDialog({ kind: 'cli', agentId })
+      const editBot = bot => setDialog({ kind: 'bot', bot })
+      const activate = async row => {
+        if (opening || !row) return
+        if (row.type === 'cli') {
+          if (activePanel === FLEET_PANEL_ID) for (const jump of fleetJumps) jump(row.value.id)
+          showCli(row.value.id)
           return
         }
         setOpening(true)
@@ -2852,108 +3006,118 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         try {
           const opened = row.type === 'room' ? await openNativeRoom(host, row.value.id, signal)
             : await openBotChat(host, row.value.id, signal)
-          if (opened && view === 'rooms') changeQuery('', 'rooms')
+          if (opened) { changeQuery(''); setPendingOnly(false) }
         } catch (failure) {
           if (!signal?.aborted) setError(failure.message)
         } finally { setOpening(false) }
       }
       const onSearchKey = event => {
-        if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape' && query) {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          changeQuery('')
+          if (query) changeQuery('')
+          else if (pendingOnly) setPendingOnly(false)
+          else event.currentTarget.blur()
         } else if (event.key === 'Enter') {
           event.preventDefault()
-          activate(cursor === 0 ? undefined : rows[Math.max(0, cursor - 1)])
-        } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && data) {
+          if (rows.length) activate(rows[cursor] || rows[0])
+          else if (tab === 'rooms' && needle && !pendingOnly && data) setDialog({ kind: 'room' })
+        } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && rows.length) {
           event.preventDefault()
-          const count = rows.length + 1
-          const next = cursor < 0 ? (event.key === 'ArrowDown' ? 0 : count - 1)
-            : (cursor + (event.key === 'ArrowDown' ? 1 : count - 1)) % count
+          const next = cursor < 0 ? (event.key === 'ArrowDown' ? 0 : rows.length - 1)
+            : (cursor + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length
           setCursor(next)
-          dock.current?.querySelector('[role="tabpanel"]:not([hidden]) [data-dshc-result="' + next + '"]')
-            ?.scrollIntoView({ block: 'nearest' })
+          dock.current?.querySelector('[data-dshc-result="' + next + '"]')?.scrollIntoView({ block: 'nearest' })
         }
       }
-      const search = (view, label) => h('label', { className: 'dshc-dock-search' },
-        h('span', { 'aria-hidden': true }, '⌕'),
-        h('input', { value: queries[view], type: 'search', placeholder: label, 'aria-label': label,
-          onChange: event => changeQuery(event.target.value, view), onKeyDown: onSearchKey }))
-      const create = label => h('button', { type: 'button', className: 'dshc-dock-create', 'data-dshc-result': 0,
-        'data-highlight': cursor === 0 || undefined, disabled: !data, onClick: beginCreate },
-        h('span', { 'aria-hidden': true }, '＋'), h('strong', null, label))
-      const result = (row, index, view = 'rooms') => {
-        const { type, value } = row
+      const result = (row, index) => {
+        const { type, value, links } = row
         const isRoom = type === 'room'
-        const selected = isRoom ? value.id === currentRoomId : value.id === directBot
-        return h('button', { key: type + value.id, 'data-dshc-result': index + 1, type: 'button', className: 'dshc-directory-row',
-          'aria-current': selected && view !== 'bots' ? 'page' : undefined, 'data-highlight': tab === view && cursor === index + 1 || undefined, disabled: opening,
-          'aria-label': view === 'bots' ? t('编辑 ') + botLabel(value) : undefined,
-          onClick: () => activate(row, view) },
-          isRoom ? h(AvatarStack, { members: value.members, leadId: value.leadId, size: 23 })
-            : h(BotAvatar, { bot: value, size: 26 }),
-          h('span', { className: 'dshc-row-copy' }, h('strong', null, isRoom ? value.title : botLabel(value)),
-            h('small', null, isRoom ? value.preview || t('{count} 位成员', { count: value.members.length }) : value.role || value.modelName)),
-          !isRoom && h('span', { className: 'dshc-tag' }, value.kind === 'cli' ? 'CLI Bot' : 'Bot'))
+        const isBot = type === 'bot'
+        const selected = isRoom ? value.id === roomId : isBot && value.id === directBot
+        const label = isRoom ? value.title : isBot ? value.nickname || botLabel(value) : value.name
+        const linked = isBot && value.kind === 'cli' && connections.find(item => item.id === value.connectionId)
+        const detail = isRoom ? value.preview || t('{count} 位成员', { count: value.members.length })
+          : isBot ? [linked?.name || value.modelName || value.model, value.role].filter(Boolean).join(' · ')
+            : !links.length ? t('未配置') : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
+              : links[0].timeoutMinutes + t(' 分钟') + ' · ' + t('已绑定 {count} 个 Bot', {
+                count: bots.filter(bot => bot.connectionId === links[0].id).length })
+        const title = isBot ? t('私聊 ') + botLabel(value) : label
+        const button = h('button', { 'data-dshc-result': index, type: 'button', className: 'dshc-directory-row',
+          'aria-current': selected ? 'page' : undefined, 'data-highlight': cursor === index || undefined,
+          title, disabled: opening, onClick: () => activate(row) },
+          isRoom ? h(AvatarStack, { members: value.members, leadId: value.leadId, size: 24 })
+            : h(BotAvatar, { bot: isBot ? value : { kind: 'cli', agentId: value.id, modelName: label }, size: 34 }),
+          h('span', { className: 'dshc-row-copy' }, h('strong', null, label), h('small', null, detail)),
+          isRoom && value.attention && h('span', { className: 'dshc-attention', 'data-reason': value.attention }, t(attentionLabels[value.attention])),
+          isBot && value.kind === 'cli' && h('span', { className: 'dshc-tag' }, 'CLI'),
+          links && (links.length ? h('span', { className: 'dshc-linked' }) : h(DockIcon, { name: 'plus' })))
+        return h('div', { key: type + value.id, className: 'dshc-dock-bot-row', 'data-current': selected || undefined },
+          button, tab === 'bots' && h('button', { type: 'button', className: 'dshc-text-btn',
+            title: t('编辑 ') + botLabel(value), 'aria-label': t('编辑 ') + botLabel(value),
+            onClick: () => editBot(value) }, h(DockIcon, { name: 'edit', size: 15 })))
       }
-      const panel = (id, children) => h('div', { id: panelId(id), role: 'tabpanel', 'aria-labelledby': tabId(id),
-        className: 'dshc-dock-panel', hidden: tab !== id }, children)
-      const loading = !data && h('p', { role: 'status' }, notice || t('正在载入…'))
-      const footer = h('footer', { className: 'dshc-dock-footer' }, h('small', null, t('↑↓ 选择 · Enter 打开 · Esc 清空')))
+      const searchLabel = t({ rooms: '搜索群聊或成员', bots: '搜索 Bot', fleet: '搜索 CLI' }[tab])
+      const action = (label, icon, show) => h('button', { type: 'button', className: 'dshc-directory-row', onClick: show },
+        h(DockIcon, { name: icon }), t(label))
+      const shared = { bots, connections, cliAgents: agents, run, close: dismiss }
+      const title = dialog && t({ new: '新建', room: '创建群聊', cli: 'CLI 连接', bot: dialog.bot ? '编辑 Bot' : '创建 Bot' }[dialog.kind])
       return h('aside', { ref: dock, className: 'dshc-conductor-dock', 'aria-label': t('指挥官列') },
-        h('header', { className: 'dshc-dock-head' }, h('h2', null, t('指挥官')),
-          tab === 'rooms' && creating && h('button', { type: 'button', className: 'dshc-text-btn', onClick: closeCreate }, t('返回群聊')),
-          close && h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('收起指挥官'), onClick: close }, t('收起'))),
+        h('header', { className: 'dshc-dock-head' },
+          h('img', { src: '/conductor/assets/captain.webp', width: 33, height: 33, alt: '' }),
+          h('h2', null, t('指挥官')),
+          h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('新建群聊或 Bot'),
+            title: t('新建群聊或 Bot'), disabled: !data, onClick: () => setDialog({ kind: 'new' }) }, h(DockIcon, { name: 'plus', size: 20 })),
+          h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('收起指挥官'),
+            title: t('收起指挥官'), onClick: close }, h(DockIcon, { name: 'fold' }))),
         h('div', { ref: tabs, className: 'dshc-dock-tabs', role: 'tablist', 'aria-label': t('指挥官视图'), onKeyDown: onTabKey },
           ...DOCK_TABS.map(([id, label]) => h('button', { key: id, id: tabId(id), type: 'button', role: 'tab',
             'aria-controls': panelId(id), 'aria-selected': tab === id, tabIndex: tab === id ? 0 : -1, onClick: () => changeTab(id) }, t(label)))),
-        panel('rooms', creating ? h('fieldset', { disabled: busy, className: 'dshc-dock-wizard' },
-          h(CreateRoom, { spaces: projectSpaces(host, hiddenWorkspaceIds), bots: data.bots, catalog, current,
-            connections: data.connections, cliAgents: data.cliAgents, initialTitle: queries.rooms.trim(), run: async (action, payload) => {
-              const created = await run(action, payload)
-              if (created?.room) await activate({ type: 'room', value: created.room }, 'rooms')
-              return created
-            }, saveBot: run, close: closeCreate, notice }),
-          notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
-          : tab === 'rooms' && h(React.Fragment, null,
-            h('div', { className: 'dshc-dock-chief' },
-              chief ? h(BotAvatar, { bot: chief, size: 39 }) : h(CommanderMascot, { size: 39 }),
-              h('div', { className: 'dshc-row-copy' },
-                h('div', { className: 'dshc-chief-label' }, h('strong', null, chief?.nickname || chief?.modelName || t('群主管')),
-                  chief && h('span', { className: 'dshc-lead-tag' }, t('主管'))),
-                h('small', null, t('不点名时由主管接手')))),
-            search('rooms', t('搜索群聊或成员')),
-            create(needle ? t('创建群聊「{name}」', { name: query.trim() }) : t('创建群聊')),
-            h('div', { className: 'dshc-dock-results' }, loading,
-              data && !rows.length && h('p', { role: 'status' }, needle ? t('没有匹配的群聊或 Bot。按回车创建同名群聊。') : t('创建群聊，或先在 Bot 页添加成员。')),
-              rooms.length > 0 && h('section', { 'aria-label': t('群聊列表') }, h('h3', null, t('群聊')), ...rows.slice(0, rooms.length).map((row, index) => result(row, index))),
-              bots.length > 0 && h('section', { 'aria-label': t('成员列表') }, h('h3', null, t('成员')), ...rows.slice(rooms.length).map((row, index) => result(row, rooms.length + index))),
-              data?.legacy?.length > 0 && h('button', { type: 'button', className: 'dshc-text-btn dshc-dock-legacy',
-                onClick: () => openDirectory(host, 'legacy') }, t('待升级的旧群'), h('small', null, data.legacy.length + t(' 个')))),
-            footer)),
-        panel('bots', tab === 'bots' && h(React.Fragment, null,
-          search('bots', t('搜索 Bot')), create(t('创建 Bot')),
-          h('div', { className: 'dshc-dock-results' }, loading,
-            data && !bots.length && h('p', { role: 'status' }, needle ? t('没有匹配的 Bot') : t('创建 Bot 后，可以和它私聊或把它加入群聊。')),
-            ...botRows.map((row, index) => h('div', { key: row.value.id, className: 'dshc-dock-bot-row',
-              'data-current': row.value.id === directBot || undefined },
-              result(row, index, 'bots'),
-              h('button', { type: 'button', className: 'dshc-text-btn', disabled: opening,
-                'aria-label': t('私聊 ') + botLabel(row.value), 'aria-current': row.value.id === directBot ? 'page' : undefined, onClick: () => activate(row, 'direct') }, t('私聊'))))),
-          h('footer', { className: 'dshc-dock-footer' }, h('nav', { 'aria-label': t('Bot 管理') },
-            h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openDirectory(host, 'cli') }, t('CLI 连接')))))),
-        panel('fleet', tab === 'fleet' && h('div', { className: 'dshc-dock-results' },
-          h('section', { 'aria-label': t('舰队成员') }, h('h3', null, 'CLI'),
-            ...CREW.map(crew => h('button', { key: crew.id, type: 'button', className: 'dshc-directory-row', onClick: () => {
-              for (const jump of fleetJumps) jump(crew.id)
-            } }, h(CrewAvatar, { crew, size: 26 }), h('span', { className: 'dshc-row-copy' }, h('strong', null, crew.name))))))),
-        tab !== 'fleet' && (notice || error) && data && !creating && !botEditor && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice),
-        botEditor && h(Dialog, { close: closeBot, title: botEditor.bot ? t('编辑 Bot') : t('创建 Bot') },
-          h('fieldset', { disabled: busy }, h(BotForm, { bot: botEditor.bot, catalog, current, bots: data.bots,
-            connections: data.connections, cliAgents: data.cliAgents, run, close: closeBot,
-            openCli: () => { closeBot(); openDirectory(host, 'cli') } }),
-          notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
+        h('label', { className: 'dshc-dock-search' }, h(DockIcon, { name: 'search', size: 16 }),
+          h('input', { value: query, type: 'search', placeholder: searchLabel, 'aria-label': searchLabel,
+            onChange: event => changeQuery(event.target.value), onKeyDown: onSearchKey })),
+        ...DOCK_TABS.map(([id, label]) => h('div', { key: id, id: panelId(id), role: 'tabpanel', 'aria-labelledby': tabId(id),
+          className: 'dshc-dock-panel', hidden: tab !== id }, tab === id && h(React.Fragment, null,
+          h('div', { className: 'dshc-dock-subhead' }, h('h3', null, tab === 'fleet' ? 'CLI' : t(label)),
+            tab === 'rooms' && h('button', { type: 'button', className: 'dshc-text-btn', 'aria-pressed': pendingOnly,
+              onClick: () => { setPendingOnly(!pendingOnly); setCursor(-1) } }, t('待处理 {count}', { count: pending.length })),
+            tab === 'bots' && h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data,
+              onClick: () => editBot() }, t('创建 Bot')),
+            tab === 'fleet' && h('button', { type: 'button', className: 'dshc-text-btn',
+              onClick: () => host.get('layout').selectPanel(FLEET_PANEL_ID) }, t('派工记录'))),
+          h('div', { key: tab, className: 'dshc-dock-results' },
+            !data && h('p', { role: 'status' }, notice || t('正在载入…')),
+            data && !rows.length && h('p', { role: 'status' }, t(tab === 'fleet' ? '没有匹配的 CLI'
+              : tab === 'bots' ? '没有匹配的 Bot' : pendingOnly ? '没有待处理的群聊'
+                : needle ? '没有匹配的群聊或 Bot。按回车创建同名群聊。' : '创建群聊，或先在 Bot 页添加成员。')),
+            ...rows.map((row, index) => tab === 'rooms' && index === roomRows.length
+              ? h(React.Fragment, { key: 'direct-' + row.value.id }, h('h3', null, t('成员私聊')), result(row, index)) : result(row, index)),
+            tab === 'rooms' && !pendingOnly && data?.legacy?.length > 0 && h('button', { type: 'button', className: 'dshc-text-btn dshc-dock-legacy',
+              onClick: () => openDirectory(host, 'legacy') }, t('待升级的旧群'), h('small', null, data.legacy.length + t(' 个'))))))),
+        error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
+        h('footer', { className: 'dshc-dock-footer' },
+          h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data, onClick: () => showCli() },
+            h(DockIcon, { name: 'terminal' }), t('CLI 连接'),
+            h('small', null, t('已配置 {count}/{total}', { count: fleet.filter(row => row.links.length).length, total: agents.length })))),
+        dialog && data && h(Dialog, { key: dialog.kind, title, side: dialog.kind === 'cli', close: dismiss },
+          dialog.kind === 'new' && h('div', { className: 'dshc-new-actions' },
+            action('创建群聊', 'chat', () => setDialog({ kind: 'room' })),
+            action('创建 Bot', 'plus', () => editBot()),
+            action('CLI 连接', 'terminal', () => showCli())),
+          dialog.kind === 'cli' ? h(CliConnections, { data, busy, run, notice, focusAgent: dialog.agentId, editBot,
+            createBot: initialConnection => setDialog({ kind: 'bot', initialConnection }) })
+            : h('fieldset', { disabled: busy },
+              dialog.kind === 'room' && h(CreateRoom, { ...shared, spaces: projectSpaces(host, hiddenWorkspaceIds),
+                initialTitle: queries.rooms.trim(), saveBot: run, notice,
+                run: async (action, payload) => {
+                  const created = await run(action, payload)
+                  if (created?.room) await activate({ type: 'room', value: created.room })
+                  return created
+                } }),
+              dialog.kind === 'bot' && h(BotForm, { ...shared, bot: dialog.bot, initialConnection: dialog.initialConnection,
+                openCli: () => showCli() }),
+              notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
     function GroupsHome({ host }) {
@@ -2988,6 +3152,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         if (!signal?.aborted && !sessions.list.getSnapshot().byId?.[roomId]) throw Error(t('会话无法打开'))
       }
       if (signal?.aborted) return false
+      roomDrawers.get(roomId)?.(null)
       host.uiWorkspace.openSession(roomId)
       return true
     }
@@ -3021,7 +3186,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     }
 
     function GroupQuestions({ sessionId }) {
-      const { data, busy, notice, run } = useNativeData(sessionId, false, true, 'questions')
+      const { data, busy, notice, run } = useNativeData(sessionId, true, 'questions')
       if (!data?.questions.length) return null
       return h('section', { className: 'dshc-group-questions dshc-directory', 'aria-label': t('群内待回答的问题') },
         ...data.questions.map(entry => h('article', { className: 'dshc-group-question', key: entry.id },
@@ -3131,7 +3296,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           h(ReplyAvatar, { bot: line.bot || { modelName: line.identity || t('群聊会话') }, host, room, direct, lead: isLead }),
           h('div', { className: 'dshc-group-reply-main' },
             h('div', { className: 'dshc-group-reply-name' }, line.bot ? botLabel(line.bot) : line.label || t('群聊会话'),
-              h('span', { className: 'dshc-tag' }, 'Bot'), isLead && h('span', { className: 'dshc-lead-tag' }, t('主管')),
+              h('span', { className: 'dshc-tag' }, line.bot?.kind === 'cli' ? 'CLI Bot' : 'Bot'), isLead && h('span', { className: 'dshc-lead-tag' }, t('主管')),
               line.label?.endsWith(' · 已交回结果') && h('span', { className: 'dshc-tag' }, t('已交回结果'))),
             body && h('div', { className: 'dshc-group-bubble' }, failure
               ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t('投递失败')), h('p', null, translateDeliveryMessage(failure)),
@@ -3148,7 +3313,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     const NO_MEMBER_MATCH = 'conductor:no-member-match'
     const BROADCAST_MENTIONS = new Set(['所有人', 'everyone'])
 
-    function MentionPopover({ state, headers, onPick, onCrumb, onHover, onDismiss }) {
+    function MentionPopover({ room, state, headers, onPick, onCrumb, onHover, onDismiss }) {
       const [tab, setTab] = React.useState(state.hit?.quoted ? 'files' : 'members')
       const root = React.useRef(null)
       const groups = state.groups || []
@@ -3163,6 +3328,10 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const focus = index => {
         const row = rows[index]
         if (row) onHover?.(row.source, row.index)
+      }
+      const badge = value => {
+        const bot = room.members.find(member => member.mention === value)
+        return bot?.id === room.leadId ? t('主管') : bot?.kind === 'cli' ? 'CLI Bot' : 'Bot'
       }
       const pick = (row, action) => {
         if (row) onPick(row.source, row.index, action)
@@ -3230,7 +3399,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
               typeof row.item.icon === 'function' ? h(row.item.icon) : h('span', { className: 'dshc-mention-icon', 'aria-hidden': true },
                 tab === 'members' ? '@' : tab === 'sessions' ? '▤' : row.item.icon === 'folder' ? '▱' : '▧'),
               h('span', { className: 'dshc-row-copy' }, h('strong', null, row.item.name), row.item.description && h('small', null, row.item.description)),
-              tab === 'members' && !BROADCAST_MENTIONS.has(row.item.value) && h('span', { className: 'dshc-tag' }, 'Bot')),
+              tab === 'members' && !BROADCAST_MENTIONS.has(row.item.value) && h('span', { className: 'dshc-tag' }, badge(row.item.value))),
             row.item.drill && h('button', { type: 'button', tabIndex: -1, className: 'dshc-text-btn', 'aria-label': t('打开文件夹'),
               onMouseDown: event => event.preventDefault(), onClick: () => pick(row, 'drill') }, '›')))),
         h('footer', null, t('↑↓ 选择 · Enter 插入 · Esc 收起')))
@@ -3239,8 +3408,9 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
     function GroupInputMenu({ sessionId, original, ...props }) {
       const { rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const state = React.useSyncExternalStore(fn => props.menu.subscribe(fn), () => props.menu.getSnapshot())
-      if (!state.open || state.hit?.trigger !== '@' || !rooms.some(room => room.id === sessionId)) return h(original, props)
-      return h(MentionPopover, { ...props, state })
+      const room = rooms.find(item => item.id === sessionId)
+      if (!state.open || state.hit?.trigger !== '@' || !room) return h(original, props)
+      return h(MentionPopover, { ...props, state, room })
     }
 
     function installGroupInputMenu(ctx) {
@@ -3270,6 +3440,8 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const subscribe = React.useCallback(listener => state?.subscribe(listener) || (() => {}), [state])
       const draft = React.useSyncExternalStore(subscribe, () => state?.getSnapshot()?.draft ?? null)
       const [routing, setRouting] = React.useState(null)
+      const [chooser, setChooser] = React.useState(false)
+      const [error, setError] = React.useState('')
       React.useEffect(() => {
         let live = true
         recipientModule ??= import('/conductor/conductor-recipients.js')
@@ -3294,10 +3466,30 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
         ? bot.nickname : botLabel(bot))
       const caption = t(lead ? 'recipients.lead' : 'recipients.label')
       const title = caption + ' · ' + targets.map(botLabel).join('、')
-      return h('span', { ...labelProps, title, 'aria-label': title },
-        h(AvatarStack, { members: targets, size: 17 }),
-        h('span', null, caption),
-        h('strong', null, names.join('、')))
+      const add = bot => {
+        try {
+          insertBotMention(host, room.id, bot)
+          setChooser(false)
+        } catch (failure) { setError(failure.message) }
+      }
+      return h(React.Fragment, null,
+        h('button', { type: 'button', className: labelProps.className, 'data-dshc-group-recipients': true,
+          'data-dshc-recipient-seat': true, title, 'aria-label': title, 'aria-haspopup': 'dialog',
+          onClick: () => { setError(''); setChooser(true) } },
+          h(AvatarStack, { members: targets, size: 21 }), h('span', null, caption),
+          h('strong', null, names.join('、')), h(DockIcon, { name: 'down', size: 14 })),
+        chooser && h(Dialog, { title: t('本条消息的回复对象'), close: () => setChooser(false) },
+          h('p', { className: 'dshc-dialog-note' }, title),
+          h('small', null, t('点选成员，将提及插入当前草稿。')),
+          h('div', { className: 'dshc-new-actions' }, ...room.members.map(bot =>
+            h('button', { key: bot.id, type: 'button', className: 'dshc-directory-row',
+              disabled: draft.includes('@') && ids.includes(bot.id), onClick: () => add(bot) },
+              h(BotAvatar, { bot, size: 32 }), h('span', { className: 'dshc-row-copy' },
+                h('strong', null, botLabel(bot)), h('small', null, bot.role || bot.modelName)),
+              bot.id === room.leadId && h('span', { className: 'dshc-lead-tag' }, t('主管')),
+              h('span', { className: 'dshc-tag' }, bot.kind === 'cli' ? 'CLI Bot' : 'Bot'),
+              h('span', { title: t('提及成员') }, '@')))),
+          error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
     }
 
     function ConductorModelSeat({ host, sessionId }) {
@@ -3307,7 +3499,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
       const bot = directs.find(item => item.id === sessionId)?.bot
       if (!bot) return null
       const binding = bot.modelName || bot.model
-      return h('span', { className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
+      return h(DirectBotProfileButton, { host, bot, className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
         t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
     }
 
@@ -3664,7 +3856,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
           const room = readNavigation().rooms.find(item => item.id === session.sessionId)
           const members = room?.members || []
           if (!members.length) return []
-          const rows = members.map(m => ({ name: m.name, icon: () => h(BotAvatar, { bot: m, size: 26 }), description: m.role || (m.id === room.leadId ? t('主管') : 'Bot'),
+          const rows = members.map(m => ({ name: m.name, icon: () => h(BotAvatar, { bot: m, size: 32 }), description: m.role || m.modelName || (m.id === room.leadId ? t('主管') : 'Bot'),
             section: t('群成员 · Bot'), value: m.mention }))
           const broadcast = t('所有人')
           rows.push({ name: broadcast, section: t('群成员 · Bot'), value: broadcast === '所有人' ? '所有人' : 'everyone' })

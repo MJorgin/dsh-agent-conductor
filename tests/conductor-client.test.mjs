@@ -501,3 +501,121 @@ test('OpenCode and Cursor use the requested swapped portraits', (t) => {
   assert.deepEqual(portrait('OpenCode').props.style, { left: '-100%', top: '-100%' })
   assert.deepEqual(portrait('Cursor CLI').props.style, { left: '-300%', top: '0%' })
 })
+
+function commanderFixture() {
+  const rooms = [{ id: 'one', title: 'Review', members: [], attention: 'delivery' },
+    { id: 'two', title: 'Draft', members: [] }]
+  const connection = { id: 'saved', name: 'Local', agentId: 'oc', timeoutMinutes: 60 }
+  const data = {
+    bots: [{ id: 'one', nickname: '小审', modelName: 'Flash', provider: 'provider', model: 'flash' },
+      { id: 'two', nickname: 'Writer', kind: 'cli', connectionId: connection.id, modelName: 'OpenCode' }],
+    connections: [connection], cliAgents: [{ id: 'cx', name: 'Codex' }, { id: 'oc', name: 'OpenCode' }],
+  }
+  let slot, state, effects
+  const react = {
+    ...fakeReact(), useId: () => 'test', useRef: current => ({ current }), useLayoutEffect() {},
+    useSyncExternalStore(_subscribe, snapshot) {
+      const value = snapshot()
+      return value?.rooms ? { ...value, rooms } : value
+    },
+    useState(initial) {
+      const i = slot++
+      if (!(i in state)) state[i] = initial
+      return [state[i], change => { state[i] = typeof change === 'function' ? change(state[i]) : change }]
+    },
+    useEffect(fn) { effects.push(fn) },
+  }
+  const nodes = value => Array.isArray(value) ? value.flatMap(nodes)
+    : value && typeof value === 'object' ? [value, ...nodes(value.children)] : []
+  const render = (element, values = []) => () => {
+    slot = 0
+    state = values
+    effects = []
+    const tree = nodes(element.type(element.props))
+    return {
+      rows: tree.filter(node => node.props['data-dshc-result'] !== undefined).map(node => node.props.title),
+      find: match => tree.find(match),
+      button: label => tree.find(node => node.type === 'button' && (node.children.includes(label) || node.props['aria-label'] === label)),
+      effects,
+    }
+  }
+  const { ctx, registrations } = makeCtx()
+  ctx.inject = () => {}
+  ctx.slots.inject = (_, register) => register()
+  ctx.get = key => key === 'layout' ? { panelInfo: { getSnapshot: () => ({ activePanelId: 'conductor' }) } } : undefined
+  makeExports(react).apply(ctx)
+  const shell = registrations.find(item => item.spec.id === 'conductor-dock')
+  const dock = render({ type: shell.component, props: shell.spec.inject() })().find(node => node.type?.name === 'ConductorDock')
+  return { render, dock: render(dock, [data]), connection }
+}
+
+test('Commander filters pending rooms and starts a CLI Bot from its saved fleet connection', () => {
+  const { dock, connection } = commanderFixture()
+  dock().button('待处理 1').props.onClick()
+  assert.deepEqual(dock().rows, ['Review'])
+  dock().button('舰队').props.onClick()
+  assert.deepEqual(dock().rows, ['OpenCode', 'Codex'])
+  dock().find(node => node.type === 'input').props.onChange({ target: { value: 'local' } })
+  assert.deepEqual(dock().rows, ['OpenCode'])
+  dock().find(node => node.props.title === 'OpenCode').props.onClick()
+  const drawer = dock().find(node => node.type?.name === 'CliConnections')
+  assert.equal(drawer.props.focusAgent, connection.agentId)
+  drawer.props.createBot(connection)
+  assert.equal(dock().find(node => node.type?.name === 'BotForm').props.initialConnection, connection)
+})
+
+test('editing keeps the saved model across a failed catalog load and a successful retry', async t => {
+  const { dock, render } = commanderFixture()
+  dock().button('Bot').props.onClick()
+  dock().button('编辑 小审-Flash').props.onClick()
+  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  let ready = false
+  t.mock.method(globalThis, 'fetch', async path => {
+    assert.equal(path, '/conductor/catalog')
+    return { ok: ready, status: ready ? 200 : 500, json: async () => ready
+      ? { current: { provider: 'other', model: 'default' }, models: [{ provider: 'provider', id: 'flash', name: 'Flash' }] }
+      : { message: 'offline' } }
+  })
+  const load = async () => {
+    form().effects[0]()
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.ok(form().find(node => node.props.role === 'status'))
+  await load()
+  assert.equal(form().button('保存 Bot').props.disabled, true)
+  assert.ok(form().find(node => node.props.role === 'alert'))
+  ready = true
+  form().button('重新加载模型').props.onClick()
+  await load()
+  const picker = form().find(node => node.type?.name === 'ModelPicker')
+  assert.deepEqual(JSON.parse(picker.props.selection), ['provider', 'flash'])
+  assert.equal(form().button('保存 Bot').props.disabled, false)
+})
+
+test('model and classic avatar choices share one round renderer and respect Bot overrides', async () => {
+  const { MODEL_PORTRAITS } = await import('../conductor-portraits.js')
+  const { dock, render } = commanderFixture()
+  const Avatar = dock().find(node => node.type?.name === 'BotAvatar').type
+  const face = bot => Avatar({ bot, size: 26 }).children[0]
+  const cells = MODEL_PORTRAITS.map(portrait => {
+    const item = face({ portrait })
+    assert.equal(item.props['data-portrait'], portrait)
+    return [item.props.style['--portrait-x'], item.props.style['--portrait-y']].join(',')
+  })
+  assert.equal(new Set(cells).size, 16)
+  assert.equal(cells[0], '0%,0%')
+  assert.equal(cells.at(-1), '100%,100%')
+  assert.equal(face({ logo: 'unknown' }).props['data-portrait'], 'generic')
+  assert.equal(face({ avatar: 1, portrait: 'deepseek' }).props.crew.id, 'claude-code')
+  assert.equal(face({ avatar: 'kimi', kind: 'cli', agentId: 'codex' }).props['data-portrait'], 'kimi')
+  assert.equal(face({ avatar: 0, avatarUrl: '/custom' }).props.src, '/custom')
+  dock().button('Bot').props.onClick()
+  dock().button('编辑 小审-Flash').props.onClick()
+  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  form().button('更换头像').props.onClick()
+  const chooser = render(form().find(node => node.type?.name === 'AvatarChooser'))
+  const gallery = render(chooser().find(node => node.type?.name === 'PortraitChoices'))
+  for (const label of ['DeepSeek', 'MiniMax', 'Ark Code', 'Codex', 'Oh My Pi']) {
+    assert.ok(gallery().button(label + ' 头像'))
+  }
+})

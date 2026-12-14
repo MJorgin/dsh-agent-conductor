@@ -74,3 +74,13 @@ test('reports service and creation failures', async () => {
   controller.create = async () => { throw new Error('unavailable') }
   assert.match((await bots.createBot()).message, /unavailable/)
 })
+
+test('model picker matches the leaf model, including Ark, MiniMax and Seed, independently of the gateway', async () => {
+  const ids = ['ark-code-latest', 'deepseek-v4.1-flash', 'MiniMax-M3', 'doubao-seed-2.0-pro', 'seed-1-6',
+    'other/claude-haiku-5-5', 'step-3.5-flash', 'unknown']
+  const result = await getBotCatalog({ modelCatalog: async () => ({
+    groups: [{ id: 'huoshan', models: ids.map(id => ({ id })) }],
+  }) })
+  assert.deepEqual(result.models.map(model => model.portrait),
+    ['ark', 'deepseek', 'minimax', 'doubao', 'doubao', 'claude', 'stepfun', null])
+})

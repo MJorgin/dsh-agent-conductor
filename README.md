@@ -33,15 +33,15 @@ In DSH, open **Settings → General → Language** and choose **English** or **�
 
 ## Navigate Commander
 
-- Select **Commander · Chats & Bots** in the left sidebar to open the most recently active group, at the top of the **Groups** list. If you already have a group open in Commander, it stays open. If you have no groups yet, Commander opens an empty group view with **Create group** in the middle column.
-- Select any group in the middle column to open its conversation on the right. The left sidebar marks Commander as active and the middle column highlights the current group or Bot chat. Opening a Bot direct chat selects **Bots**.
-- From **Fleet**, select **Groups** in the middle column or **Groups and Bots** at the top of the fleet page to return to your open group or the most recently active group. Selecting an ordinary DSH session closes the Commander column and clears its highlight.
+- Select **Commander · Chats & Bots** in the left sidebar to open the current or most recently active group. Start with **+** at the top of the middle column to create a Bot or group.
+- Switch between **Groups**, **Bots**, and **Fleet** without leaving the conversation. Select **Pending** to see groups with questions, failed deliveries to retry, or suggested preferences to review. Select it again to show all groups.
+- Select a group to open it, a Bot to chat privately, or the pencil icon to edit a Bot in **Bots**. Ordinary DSH sessions hide the Commander column and restore the model picker.
 
 ## Create Bots and start a group
 
-1. Open **Bots → Create Bot**. Choose a DSH model or a saved CLI connection, then set a nickname, role, and avatar. A model Bot's display name combines its nickname and model, such as **小审-DeepSeek V4 Pro**. Select a Bot in the **Bots** tab to edit it, or click **Chat** to open its direct chat.
-2. Choose **Create group** in the middle column. Select members, confirm the supervisor, and link a workspace if needed. Select **Create and open** to go straight into the new conversation. A Bot can join multiple groups.
-3. Use the new group's starter guide or send your own task. Without a Bot mention, the supervisor replies and can delegate in parallel, wait for results, and summarize them. Type `@` to address one or more Bots, or choose **Everyone**. The composer shows who will reply. Bot direct chats display the Bot's model or CLI connection. Ordinary DSH sessions keep the model picker.
+1. Open **Bots → Create Bot**. Choose a DSH model or a saved CLI connection, then set a nickname, role, and avatar. A model Bot's display name combines its nickname and model, such as **小审-DeepSeek V4 Pro**. If the model list fails to load, choose **Reload models**. Your edits and saved binding stay intact.
+2. Choose **+ → Create group** in the middle column. Select members, confirm the supervisor, and link a workspace if needed. Select **Create and open** to go straight into the new conversation. A Bot can join multiple groups.
+3. Use the new group's starter guide or send your own task. Without a Bot mention, the supervisor replies and can delegate in parallel, wait for results, and summarize them. Type `@` to address one or more Bots, or choose **Everyone**. Select the recipients in the composer to add a mention to the draft. Bot direct chats display the Bot's model or CLI connection. Ordinary DSH sessions keep the model picker.
 4. Open the avatar stack in the chat header to manage members, review assignments and delivery failures, or change group settings. Click a message avatar to mention that Bot or start a direct chat.
 
 ![The group-member picker opens above the DSH composer when typing an @ mention](docs/images/group-mention.png)
@@ -60,7 +60,7 @@ The Commander column stays in place while group details open on the right. The *
 
 Groups linked to the same workspace can share its saved project rules, which take precedence over general Bot preferences. Each group and direct chat has its own history. A Bot's general preferences can be edited in its profile. When a Bot suggests a new preference from a group conversation, you decide whether to save it for reuse.
 
-Default Bot portraits follow the model family. Uploaded and selected avatars take precedence. See the [portrait sources and usage terms](assets/models/NOTICE.md).
+The model picker shows a round portrait for each recognized family. In **Change avatar**, choose a model portrait, a classic crew portrait, or an uploaded image. **Follow model** or **Follow CLI** restores automatic selection. Your personal choice stays separate from the model picker. See the [portrait sources and usage terms](assets/models/NOTICE.md).
 
 Use **Groups → Legacy groups to upgrade** to migrate an old group. Its original messages and task cards are available under **Group details → Archived group history**.
 
@@ -68,13 +68,13 @@ Use **Groups → Legacy groups to upgrade** to migrate an old group. Its origina
 
 ### Add a CLI Bot to a group
 
-Open **Bots → CLI connections** in Commander. Add and check a local CLI connection, with an optional absolute executable path and a 30-, 60-, or 120-minute default. Several Bots can share one connection. Sign-in and tool permissions are managed by the CLI. A Codex connection can also select a Codex model.
+Open **CLI connections** at the bottom of the middle column or choose a CLI in **Fleet**. Add and check a local CLI connection, with an optional absolute executable path and a 30-, 60-, or 120-minute default. Several Bots can share one connection. Sign-in and tool permissions are managed by the CLI. A Codex connection can also select a Codex model.
 
-In **Bots → Create Bot**, choose **CLI Bot** and bind a connection. Add it as a group member and select a model Bot as the supervisor. You can mention the CLI Bot directly or have the supervisor delegate and summarize its result. CLI Bots accept text tasks, including paths to files in the group's workspace. Each dispatch uses context from the current conversation, applicable project rules, and the Bot's general preferences.
+Select **Create CLI Bot** on a saved connection to preselect it. Add it as a group member and select a model Bot as the supervisor. You can mention the CLI Bot directly or have the supervisor delegate and summarize its result. CLI Bots accept text tasks, including paths to files in the group's workspace. Each dispatch uses context from the current conversation, applicable project rules, and the Bot's general preferences.
 
 ### Dispatch a separate task
 
-Open **Fleet** and select a CLI to see which CLIs DSH can find and follow runs started through `conductor_dispatch`. **Connect** and **Dispatch** open editable DSH drafts. Review the workspace and task before sending.
+Open **Fleet → Fleet activity** to see which CLIs DSH can find and follow runs started through `conductor_dispatch`. **Connect** and **Dispatch** open editable DSH drafts. Review the workspace and task before sending.
 
 The bundle supports Codex, Claude Code, TraeCode, OpenCode, Gemini CLI, Cursor CLI, Kimi CLI, Qwen Code, Copilot CLI, WorkBuddy, Grok CLI, and Oh My Pi (`omp`). Install and sign in to the tools you plan to use. Detecting an executable only confirms that DSH can find it. Runs use the target CLI account's quota. [Oh My Pi installation](https://github.com/can1357/oh-my-pi#install)
 

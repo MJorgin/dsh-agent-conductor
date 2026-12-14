@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
-import { modelPortrait } from './conductor-portraits.js'
+import { modelPortrait, MODEL_PORTRAITS } from './conductor-portraits.js'
 import { nameProblem } from './vendor/ds-bot/mentions.js'
 import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
 
@@ -100,13 +100,24 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     room.activity = [...(room.activity || []), { id: randomUUID(), at: Date.now(), text }].slice(-30)
   }
 
+  // Keep the dock, the delivery drawer and the retry command on the same round.
+  function retryableRound(room) {
+    return room.rounds.findLast(round => round.targets.some(target =>
+      target.error && room.members.some(member => member.id === target.id)))
+  }
+
+  function attention(room) {
+    for (const question of groupQuestions.values()) if (question.roomId === room.id) return 'question'
+    if (retryableRound(room)) return 'delivery'
+    if (room.suggestions?.length) return 'preference'
+  }
+
   function view(room, details = false) {
     const base = { id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId,
       members: roster(room), rules: room.workspaceId ? state.projects[room.workspaceId] || '' : room.rules || '' }
     if (!details) return base
     const work = room.rounds.flatMap(round => round.targets.flatMap(target => target.tasks || [])).slice(-24)
-    const failedRound = room.rounds.findLast(round => round.targets.some(target =>
-      target.error && room.members.some(member => member.id === target.id)))
+    const failedRound = retryableRound(room)
     return { ...base, work: work.map(({ id, memberId, name, goal, status, reply, error, startedAt, endedAt }) =>
       ({ id, memberId, name, goal, status, reply, error, startedAt, endedAt })),
       suggestions: room.suggestions || [], activity: room.activity || [],
@@ -335,7 +346,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'navigation') {
       return {
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
-          id: room.id, title: room.title, leadId: room.leadId, preview: room.rounds.at(-1)?.text?.slice(0, 110),
+          id: room.id, title: room.title, leadId: room.leadId, attention: attention(room), preview: room.rounds.at(-1)?.text?.slice(0, 110),
           members: roster(room).map(
           ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) =>
             ({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId })) })),
@@ -392,7 +403,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       Object.assign(bot, { kind, nickname, provider: model?.provider, model: model?.id, modelName: model?.name || agent.name,
         connectionId: connection?.id, reasoningEffort,
         role: clean(data.role, 200), preference: clean(data.preference, 2000), image,
-        avatar: Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 12 ? data.avatar : null })
+        // Preserve numeric crew indices. New portraits use stable names independent of atlas layout.
+        avatar: (Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 12) ||
+          MODEL_PORTRAITS.includes(data.avatar) ? data.avatar : null })
       if (!old) state.bots.push(bot)
       save()
       return { bot: visibleBot(bot) }
@@ -427,7 +440,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'answer-question') return answerGroupQuestion(room, data)
     if (['review-create', 'review-note', 'review-reply', 'review-accept'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
-      const failed = room.rounds.findLast(round => round.targets.some(t => t.error && room.members.some(m => m.id === t.id)))
+      const failed = retryableRound(room)
       if (!failed) throw Error('这个群没有待重试的投递')
       await controller().prompt({ sessionId: room.id, requestId: randomUUID(), mode: 'queue',
         content: [{ type: 'text', text: '重试失败投递 ' + failed.key }] }, new AbortController().signal)

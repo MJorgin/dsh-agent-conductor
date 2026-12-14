@@ -1,7 +1,7 @@
 // Tests for the same-origin /conductor JSON route that feeds the panel.
 
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -137,16 +137,19 @@ test('GET /conductor/state returns the registry snapshot', async () => {
   store.finish(run.id, 'done')
 })
 
-test('only the two fixed image assets are served, with a safe image MIME type', async () => {
+test('only the fixed image assets are served, with a safe image MIME type', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-assets-'))
   try {
     const atlas = Buffer.from('atlas fixture')
     const captain = Buffer.from('captain fixture')
+    const models = Buffer.from('model portraits fixture')
+    mkdirSync(join(dir, 'models'))
+    writeFileSync(join(dir, 'models', 'round-v4.webp'), models)
     writeFileSync(join(dir, 'crew-atlas.webp'), atlas)
     writeFileSync(join(dir, 'captain.webp'), captain)
     writeFileSync(join(dir, 'private.txt'), 'private')
     const handler = createConductorHandler({ connection, store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
-    for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain]]) {
+    for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain], ['models/round-v4.webp', models]]) {
       const res = makeRes()
       await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res, { principal: { kind: 'owner' } })
       assert.equal(res.statusCode, 200)
@@ -155,7 +158,7 @@ test('only the two fixed image assets are served, with a safe image MIME type', 
       assert.equal(res.headers['content-length'], expected.length)
       assert.deepEqual(res.body, expected)
     }
-    for (const url of ['/conductor/assets/private.txt', '/conductor/assets/../private.txt', '/conductor/assets/%2e%2e/private.txt']) {
+    for (const url of ['/conductor/assets/models/unknown.webp', '/conductor/assets/private.txt', '/conductor/assets/../private.txt', '/conductor/assets/%2e%2e/private.txt']) {
       const res = await hit(handler, { url, headers: { host: HOST } })
       assert.equal(res.status, 404)
     }
@@ -686,4 +689,34 @@ test('workspace and group state belongs to the host owner', async () => {
   const { handler } = makeHandler()
   const response = await hit(handler, { method: 'GET', url: '/conductor/groups', headers: { host: HOST }, peer: { principal: { kind: 'guest' } } })
   assert.equal(response.status, 403)
+})
+
+test('the desktop catalog follows DSH modelController and still supports older session controllers', async () => {
+  let handler
+  const current = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' }
+  const groups = [{ id: current.provider, models: [{ id: current.model, name: 'DeepSeek V4.1 Flash' }] }]
+  const services = {
+    modelController: { async catalog() { return { default: current, groups, failures: [] } } },
+    sessionController: {},
+  }
+  apply({
+    tools: { register() {} },
+    get: name => services[name],
+    inject(_deps, callback) {
+      callback({ connection, effect(effect) { effect() },
+        webServer: { register(route) { handler = route.handler; return () => {} } } })
+    },
+  })
+  const catalog = () => hit(handler, { url: '/conductor/catalog', headers: { host: HOST } })
+  const modern = await catalog()
+  assert.equal(modern.status, 200)
+  assert.deepEqual(modern.json.current, current)
+  assert.equal(modern.json.models[0].name, groups[0].models[0].name)
+  services.sessionController.modelCatalog = services.modelController.catalog
+  services.modelController.catalog = async () => { throw Error('temporarily unavailable') }
+  assert.equal((await catalog()).status, 500, 'do not hide a live service failure with stale data')
+  delete services.modelController
+  assert.deepEqual((await catalog()).json, modern.json)
+  delete services.sessionController
+  assert.equal((await catalog()).status, 500)
 })

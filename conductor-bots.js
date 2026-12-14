@@ -3,9 +3,14 @@ import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait } from './conductor-portraits.js'
 
 /** Read the same catalog that the DSH composer uses, including provider failures. */
-export async function getBotCatalog(controller) {
-  if (!controller?.modelCatalog) throw new Error('宿主没有模型目录服务。')
-  const { groups, default: current, failures } = await controller.modelCatalog()
+export async function getBotCatalog(controller, modelController) {
+  // DSH 0.3 moved catalog reads out of the session controller. Resolve the
+  // service at request time and only use the legacy API when the new one is absent.
+  const read = typeof modelController?.catalog === 'function'
+    ? () => modelController.catalog()
+    : typeof controller?.modelCatalog === 'function' ? () => controller.modelCatalog() : null
+  if (!read) throw new Error('DSH 模型目录服务尚未就绪，请稍后重试。')
+  const { groups, default: current, failures } = await read()
   return {
     current,
     models: groups.flatMap(group => group.models.map(model => ({
@@ -19,7 +24,7 @@ export async function getBotCatalog(controller) {
 }
 
 /** A normal desktop session mounts the default DSH Agent and its model-selection hooks. */
-export function createBotFactory({ getController, getAgents }) {
+export function createBotFactory({ getController, getAgents, getCatalog = () => getBotCatalog(getController()) }) {
   async function createBot(input = {}) {
     try {
       const controller = getController()
@@ -27,7 +32,7 @@ export function createBotFactory({ getController, getAgents }) {
       if (!controller?.create || !agents?.get) {
         return { ok: false, code: 'NO_AGENTS', message: '宿主会话服务不可用。' }
       }
-      const { current, models } = await getBotCatalog(controller)
+      const { current, models } = await getCatalog()
       const explicit = input.provider !== undefined || input.model !== undefined
       const selection = explicit ? { provider: input.provider, model: input.model } : current
       if (!selection || !models.some(m => m.provider === selection.provider && m.id === selection.model)) {

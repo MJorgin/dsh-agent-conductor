@@ -22,7 +22,6 @@ import { createRunStore, normalizeHistoryLimit } from './conductor-store.js'
 import { createGroupStore } from './conductor-groups.js'
 import { createLeadDelivery } from './conductor-lead.js'
 import { createBotFactory, getBotCatalog } from './conductor-bots.js'
-import { MODEL_PORTRAITS } from './conductor-portraits.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
 import { createNativeGroups } from './conductor-native.js'
 import { createGroupBridge } from './conductor-bridge.js'
@@ -67,7 +66,7 @@ const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
   '/assets/captain.webp': 'captain.webp',
-  ...Object.fromEntries(MODEL_PORTRAITS.map(id => ['/assets/models/' + id + '.webp', 'models/' + id + '.webp'])),
+  '/assets/models/round-v4.webp': 'models/round-v4.webp',
 })
 const CLIENT_MODULES = Object.freeze({
   '/conductor-recipients.js': new URL('./conductor-recipients.js', import.meta.url),
@@ -628,8 +627,8 @@ export function apply(ctx) {
   })
   const getController = () => ctx.get('sessionController')
   const lead = createLeadDelivery({ getController })
-  const bots = createBotFactory({ getController, getAgents: () => ctx.get('agents') })
-  const getCatalog = () => getBotCatalog(getController())
+  const getCatalog = () => getBotCatalog(getController(), ctx.get('modelController'))
+  const bots = createBotFactory({ getController, getAgents: () => ctx.get('agents'), getCatalog })
 
   const native = createNativeGroups({
     file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
