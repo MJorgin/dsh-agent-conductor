@@ -12,9 +12,12 @@ const FAMILIES = [
   ['llama', /\bllama(?=[\d\W_]|$)/i],
   ['mimo', /\bmimo(?=[\d\W_]|$)|小米/i],
   ['stepfun', /\b(?:stepfun(?=[\W_]|$)|step[ _-]*\d)|阶跃星辰/i],
+  ['doubao', /\b(?:doubao|seed[ _-]*\d)|豆包/i],
+  ['minimax', /\bmini[ _-]?max(?=[\d\W_]|$)|稀宇/i],
+  ['ark', /\bark[ _-]?code(?=[\d\W_]|$)/i],
 ]
 
-export const MODEL_PORTRAITS = FAMILIES.map(([id]) => id)
+export const MODEL_PORTRAITS = [...FAMILIES.map(([id]) => id), 'generic']
 
 export function modelPortrait(model, name) {
   // A namespace can refer to an intermediary or a different family (e.g. google/gemma).

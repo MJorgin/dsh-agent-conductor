@@ -1,7 +1,7 @@
 // Tests for the same-origin /conductor JSON route that feeds the panel.
 
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -137,16 +137,19 @@ test('GET /conductor/state returns the registry snapshot', async () => {
   store.finish(run.id, 'done')
 })
 
-test('only the two fixed image assets are served, with a safe image MIME type', async () => {
+test('only the fixed image assets are served, with a safe image MIME type', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-assets-'))
   try {
     const atlas = Buffer.from('atlas fixture')
     const captain = Buffer.from('captain fixture')
+    const models = Buffer.from('model portraits fixture')
+    mkdirSync(join(dir, 'models'))
+    writeFileSync(join(dir, 'models', 'round-v4.webp'), models)
     writeFileSync(join(dir, 'crew-atlas.webp'), atlas)
     writeFileSync(join(dir, 'captain.webp'), captain)
     writeFileSync(join(dir, 'private.txt'), 'private')
     const handler = createConductorHandler({ connection, store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
-    for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain]]) {
+    for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain], ['models/round-v4.webp', models]]) {
       const res = makeRes()
       await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res, { principal: { kind: 'owner' } })
       assert.equal(res.statusCode, 200)
@@ -155,7 +158,7 @@ test('only the two fixed image assets are served, with a safe image MIME type', 
       assert.equal(res.headers['content-length'], expected.length)
       assert.deepEqual(res.body, expected)
     }
-    for (const url of ['/conductor/assets/private.txt', '/conductor/assets/../private.txt', '/conductor/assets/%2e%2e/private.txt']) {
+    for (const url of ['/conductor/assets/models/unknown.webp', '/conductor/assets/private.txt', '/conductor/assets/../private.txt', '/conductor/assets/%2e%2e/private.txt']) {
       const res = await hit(handler, { url, headers: { host: HOST } })
       assert.equal(res.status, 404)
     }

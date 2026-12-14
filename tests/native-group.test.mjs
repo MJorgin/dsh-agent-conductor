@@ -482,3 +482,21 @@ test('direct chats reuse an isolated conversation and follow the Bot’s current
   assert.deepEqual(nav.directs.map(direct => direct.id), [sessionId])
   assert.ok(nav.hiddenSessionIds.includes(deliveries[1].sessionId))
 })
+
+test('model portraits and original numeric avatar selections survive a reload and can revert to automatic', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-portraits-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const route = { provider: 'gateway', model: 'deepseek-v4.1-flash' }
+  const options = { file: join(dir, 'groups.json'),
+    catalog: async () => ({ models: [{ id: route.model, provider: route.provider, name: 'Flash' }] }) }
+  const native = createNativeGroups(options)
+  for (const avatar of [0, 1, 8, 11, 'gemini', 'minimax', '../invalid']) {
+    await native.command('bot', { ...route, avatar })
+  }
+  const reopened = createNativeGroups(options)
+  const { bots } = await reopened.command('list')
+  assert.deepEqual(bots.map(bot => bot.avatar), [0, 1, 8, 11, 'gemini', 'minimax', null])
+  const { bot } = await reopened.command('bot', { ...route, id: bots[4].id, avatar: null })
+  assert.equal(bot.avatar, null)
+  assert.equal(bot.portrait, 'deepseek')
+})

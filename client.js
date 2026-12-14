@@ -74,7 +74,11 @@ window.__ModuleLoader__.load({
       "你": "You",
       "主管": "Supervisor",
       "成员": "Members",
-      "角色头像": "Character avatars",
+      "模型头像": "Model portraits",
+      "经典头像": "Classic portraits",
+      "通用头像": "Default portrait",
+      "跟随模型": "Follow model",
+      "跟随 CLI": "Follow CLI",
       " 头像": " avatar",
       "默认工作区": "Default workspace",
       "搜索": "Search",
@@ -104,7 +108,6 @@ window.__ModuleLoader__.load({
       " 的头像": "’s avatar",
       "正在处理图片…": "Processing image…",
       "上传头像": "Upload avatar",
-      "使用模型头像": "Use model avatar",
       "上传头像文件": "Upload an avatar file",
       "取消": "Cancel",
       "使用头像": "Use avatar",
@@ -749,7 +752,7 @@ window.__ModuleLoader__.load({
       { id: 'copilot', name: 'Copilot CLI', accent: '#7fd0ff' },
       { id: 'workbuddy', name: 'WorkBuddy', accent: '#a6e1b9' },
       { id: 'grok', name: 'Grok CLI', accent: '#9aa0a6' },
-      { id: 'omp', name: 'Oh My Pi', accent: '#f2ad62', hasAtlasPortrait: false },
+      { id: 'omp', name: 'Oh My Pi', accent: '#f2ad62' },
     ]
 
     let t = (key, vars) => interpolate(COPY.zh[key] ?? key, vars)
@@ -794,11 +797,16 @@ window.__ModuleLoader__.load({
 .dshc-legacy-row>span {margin-inline-end:auto}
 .dshc-text-btn {padding:4px 6px;border-radius:6px}
 .dshc-text-btn:hover,.dshc-avatar-edit:hover {background:var(--group-well);color:var(--group-ink)}
-.dshc-bot-face {display:inline-grid;place-items:center;overflow:hidden;flex:none;border-radius:50%;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
-.dshc-bot-face img {object-fit:contain}
-.dshc-bot-face .dshc-avatar-photo {object-fit:cover}
-.dshc-bot-face .dshc-model-portrait {width:100%;height:100%;object-fit:cover;object-position:center 26%}
-.dshc-bot-face .dshc-model-portrait[data-portrait="stepfun"] {object-position:center top;transform:scale(2.45);transform-origin:center top}
+.dshc-bot-face {position:relative;display:inline-grid;place-items:center;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
+.dshc-bot-face,.dshc-avatar {box-sizing:border-box;aspect-ratio:1;flex:none;overflow:hidden;border-radius:50%;vertical-align:middle}
+.dshc-bot-face>.dshc-avatar-photo,.dshc-bot-face>.dshc-model-portrait {
+  display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:50%;clip-path:circle(50%);object-fit:cover
+}
+.dshc-model-portrait::before {
+  content:"";display:block;width:100%;height:100%;background:url('/conductor/assets/models/round-v4.webp') var(--portrait-x) var(--portrait-y)/400% 400% no-repeat;
+  transform:scale(1.065)
+}
+.dshc-avatar>.dshc-avatar-atlas {object-fit:fill;max-width:none;max-height:none;border-radius:0}
 .dshc-bot-picks .dshc-bot-search {flex-basis:100%;color:inherit;font:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:6px 8px}
 .dshc-face-stack {display:inline-flex;align-items:center;padding:2px;flex:none}
 .dshc-face-stack .dshc-bot-face {outline:2px solid var(--dsw-alias-bg-base,#fff)}
@@ -1408,9 +1416,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-bar .dshc-tab { margin:0; border:0; border-radius:8px; padding:7px 12px; }
 .dshc-bar .dshc-tab[data-active="true"] { color:var(--dsw-alias-label-primary,#173f44); background:var(--dsw-alias-bg-layer-2,#e5f0ec); }
 .dshc-page { padding:calc(var(--dsh-frame-top-clearance,48px) + 4px) clamp(12px,2.4vw,32px) 16px; }
-.dshc-portraits button { display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:9px; cursor:pointer; padding:2px; }
-.dshc-portraits button:hover,.dshc-portraits button[aria-pressed="true"] { border-color:var(--dsw-alias-label-secondary,#47817b); }
-.dshc-portraits { display:grid; grid-template-columns:repeat(auto-fit,minmax(32px,1fr)); gap:3px; padding:6px 0; }
+.dshc-portraits button { width:40px;height:40px;display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:50%; cursor:pointer; padding:2px; }
+.dshc-portraits button:hover {background:var(--group-well)}
+.dshc-avatar-dialog-choices button[aria-pressed="true"],.dshc-portraits button[aria-pressed="true"] {border-color:#5684f7;box-shadow:0 0 0 1px #5684f7}
+.dshc-portraits button:focus-visible {outline:2px solid #5684f7;outline-offset:1px}
+.dshc-portraits { display:grid; grid-template-columns:repeat(auto-fill,minmax(40px,1fr));justify-items:center;gap:8px;padding:6px 0;max-width:384px; }
 .dshc-fleet-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:12px 0; }
 @media(max-width:720px) { .dshc-brand h1 { font-size:16px; } .dshc-bar .dshc-tab { padding:7px 8px; } }
       `
@@ -1472,9 +1482,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
       const index = Math.max(0, CREW.findIndex((item) => item.id === atlasId))
       return h('span', { className: 'dshc-avatar', style: { width: size, height: size, fontSize: Math.round(size * .46) },
-        role: 'img', 'aria-label': crew.hasAtlasPortrait === false ? crew.name : t('avatar.alt', { name: crew.name }) },
+        role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
         h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
-        crew.hasAtlasPortrait !== false && h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
+        h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
           style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` },
           onError: event => { event.currentTarget.style.display = 'none' } }))
     }
@@ -1728,13 +1738,27 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       return '?'
     }
 
+    // Row-major cells in round-v4.webp. Persist names, not coordinates.
+    const MODEL_FACES = [
+      ['deepseek', 'DeepSeek'], ['gpt', 'GPT'], ['claude', 'Claude'], ['gemini', 'Gemini'],
+      ['grok', 'Grok'], ['kimi', 'Kimi'], ['glm', 'GLM'], ['qwen', 'Qwen'],
+      ['hunyuan', 'Hunyuan'], ['llama', 'Llama'], ['mimo', 'MiMo'], ['stepfun', 'StepFun'],
+      ['doubao', 'Doubao'], ['minimax', 'MiniMax'], ['ark', 'Ark Code'], ['generic', null],
+    ]
+    const faceCells = new Map(MODEL_FACES.map(([key], index) => [key, index]))
+
     function PortraitChoices({ value, onChoose, disabled }) {
-      return h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('角色头像') },
-        CREW.map((crew, index) => crew.hasAtlasPortrait !== false && h('button', {
-          key: crew.id, type: 'button', disabled, title: crew.name,
-          'aria-label': crew.name + t(' 头像'), 'aria-pressed': value === index,
-          onClick: () => onChoose(index),
-        }, h(CrewAvatar, { crew, size: 30 }))))
+      const choice = (key, label) => h('button', {
+        key, type: 'button', disabled, title: label, 'aria-label': key === 'generic' ? label : label + t(' 头像'),
+        'aria-pressed': value === key, onClick: () => onChoose(key),
+      }, h(BotAvatar, { bot: { avatar: key }, size: 34 }))
+      return h(React.Fragment, null,
+        h('h3', null, t('模型头像')),
+        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('模型头像') },
+          ...MODEL_FACES.map(([key, label]) => choice(key, label || t('通用头像')))),
+        h('h3', null, t('经典头像')),
+        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('经典头像') },
+          ...CREW.map((crew, index) => choice(index, crew.name))))
     }
 
     const nativePost = (action, data, signal) => api('/native/' + action, {
@@ -1748,16 +1772,17 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     function BotAvatar({ bot, size = 36 }) {
       const custom = Number.isInteger(bot.avatar) && CREW[bot.avatar]
       const cliAvatar = bot.kind === 'cli' && CREW.find(crew => crew.id === bot.agentId)
+      const manual = faceCells.has(bot.avatar)
+      const crew = custom || (!manual && cliAvatar)
+      const portrait = manual ? bot.avatar : faceCells.has(bot.portrait) ? bot.portrait : 'generic'
+      const cell = faceCells.get(portrait)
       return h('span', { className: 'dshc-bot-face', style: { width: size, height: size }, 'aria-hidden': true },
         bot.avatarUrl ? h('img', { className: 'dshc-avatar-photo', src: bot.avatarUrl, width: size, height: size, alt: '' })
-          : custom || cliAvatar ? h(CrewAvatar, { crew: custom || cliAvatar, size })
-          : bot.portrait ? h('img', { className: 'dshc-model-portrait', 'data-portrait': bot.portrait,
-            src: '/conductor/assets/models/' + bot.portrait + '.webp', width: size, height: size, alt: '' })
-          : bot.logo ? h('img', { src: '/conductor/logo/' + bot.logo, width: Math.round(size * .68), height: Math.round(size * .68), alt: '' })
-          : (bot.modelName || bot.model || 'B').slice(0, 1).toUpperCase())
+          : crew ? h(CrewAvatar, { crew, size })
+            : h('span', { className: 'dshc-model-portrait', 'data-portrait': portrait,
+              style: { '--portrait-x': (cell % 4) * 100 / 3 + '%', '--portrait-y': Math.floor(cell / 4) * 100 / 3 + '%' } }))
     }
 
-    // DS-Bot member pile and progressive admin/member selection, adapted to DSH's workspace and model identity.
     function AvatarStack({ members, leadId, size = 28 }) {
       const lead = members.find(m => m.id === leadId)
       const ordered = lead ? [lead, ...members.filter(m => m !== lead)] : members
@@ -1852,7 +1877,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       } },
         h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接') + (model ? ' · ' + model.name + ' · ' + (model.providerName || model.provider) : ''), 'aria-expanded': open,
           onClick: () => setOpen(!open) },
-          model && h(BotAvatar, { bot: { logo: model.logo, portrait: model.portrait, modelName: model.name }, size: 26 }),
+          model && h(BotAvatar, { bot: model, size: 30 }),
           h('span', { className: 'dshc-row-copy' },
             h('strong', null, model?.name || (selection && !partial ? t('当前目录中没有此模型') : t('选择模型'))),
             model && h('small', null, model.providerName || model.provider)),
@@ -1869,7 +1894,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               h('h3', null, items[0].providerName || provider),
               ...items.map(item => h('button', { type: 'button', key: item.id, className: 'dshc-directory-row',
                 'aria-pressed': JSON.stringify([item.provider, item.id]) === selection, onClick: () => select(item) },
-                h(BotAvatar, { bot: { logo: item.logo, portrait: item.portrait, modelName: item.name }, size: 24 }),
+                h(BotAvatar, { bot: item, size: 28 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, item.name), item.name !== item.id && h('small', null, item.id)))))),
             matches.length === 0 && h('p', null, catalog.length || partial ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
             matches.length > 60 && h('p', null, t('输入型号或连接名称可缩小范围')))))
@@ -1898,7 +1923,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         h('div', { className: 'dshc-profile-form' },
           h('div', { className: 'dshc-profile-hero' }, h(BotAvatar, { bot: preview, size: 54 }),
             h('div', null, h('strong', null, botLabel(profile)), h('small', null, t('当前选择')))),
-          h('section', { className: 'dshc-settings-block' }, h('h3', null, t('头像图库')),
+          h('section', { className: 'dshc-settings-block', 'aria-label': t('头像图库') },
             h(PortraitChoices, { value: choice.avatar, onChoose: select, disabled: uploading }),
             bots.some(bot => bot.avatarUrl) && h('div', { className: 'dshc-avatar-dialog-choices', 'aria-label': t('已上传头像') },
               ...bots.filter(bot => bot.avatarUrl).map(bot => h('button', { key: bot.id, type: 'button', className: 'dshc-avatar-edit',
@@ -1906,7 +1931,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 onClick: () => setChoice({ avatar: null, image: null, avatarFrom: bot.id }) }, h(BotAvatar, { bot, size: 30 }))))),
           h('div', { className: 'dshc-avatar-dialog-choices' },
             h('button', { type: 'button', className: 'dshc-btn', disabled: uploading, onClick: () => fileRef.current?.click() }, uploading ? t('正在处理图片…') : t('上传头像')),
-            h('button', { type: 'button', className: 'dshc-text-btn', disabled: uploading, onClick: () => select(null) }, t('使用模型头像'))),
+            h('button', { type: 'button', className: 'dshc-btn', disabled: uploading,
+              'aria-pressed': choice.avatar == null && !preview.avatarUrl, onClick: () => select(null) },
+              t(profile.kind === 'cli' ? '跟随 CLI' : '跟随模型'))),
           h('input', { ref: fileRef, hidden: true, type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': t('上传头像文件'), onChange: upload }),
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
           h('footer', { className: 'dshc-dialog-actions' },

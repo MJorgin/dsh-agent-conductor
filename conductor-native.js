@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
-import { modelPortrait } from './conductor-portraits.js'
+import { modelPortrait, MODEL_PORTRAITS } from './conductor-portraits.js'
 import { nameProblem } from './vendor/ds-bot/mentions.js'
 import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
 
@@ -403,7 +403,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       Object.assign(bot, { kind, nickname, provider: model?.provider, model: model?.id, modelName: model?.name || agent.name,
         connectionId: connection?.id, reasoningEffort,
         role: clean(data.role, 200), preference: clean(data.preference, 2000), image,
-        avatar: Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 12 ? data.avatar : null })
+        // Preserve numeric crew indices. New portraits use stable names independent of atlas layout.
+        avatar: (Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 12) ||
+          MODEL_PORTRAITS.includes(data.avatar) ? data.avatar : null })
       if (!old) state.bots.push(bot)
       save()
       return { bot: visibleBot(bot) }

@@ -591,3 +591,31 @@ test('editing keeps the saved model across a failed catalog load and a successfu
   assert.deepEqual(JSON.parse(picker.props.selection), ['provider', 'flash'])
   assert.equal(form().button('保存 Bot').props.disabled, false)
 })
+
+test('model and classic avatar choices share one round renderer and respect Bot overrides', async () => {
+  const { MODEL_PORTRAITS } = await import('../conductor-portraits.js')
+  const { dock, render } = commanderFixture()
+  const Avatar = dock().find(node => node.type?.name === 'BotAvatar').type
+  const face = bot => Avatar({ bot, size: 26 }).children[0]
+  const cells = MODEL_PORTRAITS.map(portrait => {
+    const item = face({ portrait })
+    assert.equal(item.props['data-portrait'], portrait)
+    return [item.props.style['--portrait-x'], item.props.style['--portrait-y']].join(',')
+  })
+  assert.equal(new Set(cells).size, 16)
+  assert.equal(cells[0], '0%,0%')
+  assert.equal(cells.at(-1), '100%,100%')
+  assert.equal(face({ logo: 'unknown' }).props['data-portrait'], 'generic')
+  assert.equal(face({ avatar: 1, portrait: 'deepseek' }).props.crew.id, 'claude-code')
+  assert.equal(face({ avatar: 'kimi', kind: 'cli', agentId: 'codex' }).props['data-portrait'], 'kimi')
+  assert.equal(face({ avatar: 0, avatarUrl: '/custom' }).props.src, '/custom')
+  dock().button('Bot').props.onClick()
+  dock().button('编辑 小审-Flash').props.onClick()
+  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  form().button('更换头像').props.onClick()
+  const chooser = render(form().find(node => node.type?.name === 'AvatarChooser'))
+  const gallery = render(chooser().find(node => node.type?.name === 'PortraitChoices'))
+  for (const label of ['DeepSeek', 'MiniMax', 'Ark Code', 'Codex', 'Oh My Pi']) {
+    assert.ok(gallery().button(label + ' 头像'))
+  }
+})
