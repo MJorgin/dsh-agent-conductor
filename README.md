@@ -25,7 +25,7 @@ The CLI equivalent installs the bundle into the desktop profile:
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-The native group-chat integration was tested with DSH 0.2.3-alpha.2.
+The native group-chat integration was tested with DSH 0.2.3-alpha.2. All `/conductor` routes require DSH host admission through `connection.admit` and an owner session. The panel denies access if verification is unavailable.
 
 ## Interface language
 

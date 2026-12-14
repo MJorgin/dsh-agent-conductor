@@ -25,7 +25,7 @@ GitHub 主分支已支持中英文界面。[查看已发布版本](https://githu
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-原生群聊已在 DSH 0.2.3-alpha.2 上验证。
+原生群聊已在 DSH 0.2.3-alpha.2 上验证。所有 `/conductor` 路由均通过 DSH 宿主的 `connection.admit` 校验请求，且仅允许所有者会话访问。鉴权不可用时，面板会拒绝访问。
 
 ## 界面语言
 

@@ -4,11 +4,11 @@
  * Two surfaces share one package:
  *   1. the `conductor_dispatch` tool — dispatch a self-contained task to one of
  *      the supported external agent CLIs and bring the result back into the conversation;
- *   2. the 大肥鱼指挥官 panel (client.js) — a read-only view of live and recent
- *      dispatches, fed by this half's run registry over the same-origin
+ *   2. the 大肥鱼指挥官 panel (client.js) — group chats, Bot management and
+ *      CLI dispatch controls, served over the authenticated
  *      `/conductor` prefix route.
  *
- * The route is registered lazily through `ctx.inject(['webServer'], ...)` so
+ * The route is registered lazily through `ctx.inject(['webServer', 'connection'], ...)` so
  * headless CLI profiles without a web server still load the tool normally.
  *
  * The same agent registry powers skills/conductor/scripts/dispatch.py — keep
@@ -342,10 +342,28 @@ async function readJsonBody(req) {
  *   POST /conductor/cancel {id}      -> request process-tree termination
  *   POST /conductor/settings {historyLimit} -> persist retention
  */
-export function createConductorHandler({ store, version = PACKAGE_VERSION, agents = [], assetDirectory = new URL('./assets/', import.meta.url), persistSettings = writeSettings, getSubprocess = () => null, probeAgents = AGENTS, platform = process.platform, groups = null, lead = null, bots = null, catalog = null, native = null } = {}) {
+export function createConductorHandler({ connection, store, version = PACKAGE_VERSION, agents = [], assetDirectory = new URL('./assets/', import.meta.url), persistSettings = writeSettings, getSubprocess = () => null, probeAgents = AGENTS, platform = process.platform, groups = null, lead = null, bots = null, catalog = null, native = null } = {}) {
   return async function conductorHandler(req, res, peer) {
+    // Require the host's source and credential checks on every path, including assets.
+    let admission
     try {
-      if (peer?.principal?.kind !== 'owner') {
+      admission = await connection.admit(req)
+    } catch {
+      // Never forward verifier errors or credentials to the browser.
+      sendJson(res, 503, { ok: false, message: 'DSH authentication unavailable' })
+      return
+    }
+    if (!admission?.peer || 'rejection' in admission) {
+      const status = [401, 403].includes(admission?.rejection) ? admission.rejection : 503
+      sendJson(res, status, { ok: false, message: 'DSH admission denied' })
+      return
+    }
+    if (admission.peer.signal?.aborted || peer?.signal?.aborted) {
+      sendJson(res, 401, { ok: false, message: 'DSH session expired' })
+      return
+    }
+    try {
+      if (admission.peer.principal?.kind !== 'owner' || peer?.principal?.kind !== 'owner') {
         sendJson(res, 403, { ok: false, message: '仅工作区所有者可以访问指挥官。' })
         return
       }
@@ -924,9 +942,10 @@ export function apply(ctx) {
   // Panel data route is optional: a CLI-only profile has no web server, and the
   // bundle must still load so conductor_dispatch keeps working there.
   if (typeof ctx.inject === 'function') {
-    ctx.inject(['webServer'], (webCtx) => {
+    ctx.inject(['webServer', 'connection'], (webCtx) => {
       webCtx.effect(() => {
         const handler = createConductorHandler({
+          connection: webCtx.connection,
           store,
           groups,
           lead,
@@ -937,7 +956,7 @@ export function apply(ctx) {
           persistSettings: null,
           getSubprocess: () => ctx.get('subprocess'),
         })
-        const unregister = webCtx.webServer.register({ kind: 'prefix', path: CONDUCTOR_PREFIX, handler })
+        const unregister = webCtx.webServer.register({ kind: 'prefix', path: CONDUCTOR_PREFIX, auth: 'required', handler })
         const stopQuestions = ctx.on?.('user-questions/request',
           (request, next) => native.askGroupQuestion(request, next), { global: true, prepend: true })
         return () => { stopQuestions?.(); unregister() }
