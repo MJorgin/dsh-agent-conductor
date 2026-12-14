@@ -16,6 +16,8 @@ const { createRunStore } = await import(pathToFileURL(join(ROOT, 'conductor-stor
 const { createGroupStore } = await import(pathToFileURL(join(ROOT, 'conductor-groups.js')).href)
 
 const HOST = '127.0.0.1:56109'
+const owner = { principal: { kind: 'owner' } }
+const connection = { admit: () => ({ peer: owner }) }
 
 function makeReq({ method = 'GET', url = '/', headers = {}, body = null } = {}) {
   return {
@@ -47,7 +49,7 @@ function makeRes() {
 async function hit(handler, options) {
   const req = makeReq(options)
   const res = makeRes()
-  await handler(req, res, options.peer ?? { principal: { kind: 'owner' } })
+  await handler(req, res, options.peer ?? owner)
   let json = null
   if (typeof res.body === 'string' && res.body !== '') {
     try { json = JSON.parse(res.body) } catch { json = null }
@@ -58,12 +60,64 @@ async function hit(handler, options) {
 function makeHandler(extra = {}) {
   const store = extra.store ?? createRunStore()
   const handler = createConductorHandler({
-    store,
+    connection, store,
     version: '0.4.0-test',
     agents: [{ id: 'codex', name: 'Codex' }],
   })
   return { store, handler }
 }
+
+test('the registered prefix requires DSH admission before reading data, assets or request bodies', async () => {
+  let route
+  let admitted
+  const denied = { admit(req) { admitted = req; return { rejection: 401 } } }
+  apply({
+    tools: { register() {} },
+    get: () => undefined,
+    inject(deps, callback) {
+      assert.ok(deps.includes('connection'))
+      callback({
+        connection: denied,
+        effect(effect) { effect() },
+        webServer: { register(value) { route = value; return () => {} } },
+      })
+    },
+  })
+  assert.equal(route.auth, 'required')
+  assert.equal(route.path, '/conductor')
+  for (const url of ['/conductor/state', '/conductor/assets/captain.webp', '/conductor/native/list', '/conductor/settings']) {
+    const method = url.endsWith('settings') ? 'POST' : 'GET'
+    const req = makeReq({ method, url, headers: { host: HOST } })
+    let read = false
+    req[Symbol.asyncIterator] = async function * () { read = true }
+    const res = makeRes()
+    await route.handler(req, res, owner)
+    assert.equal(admitted, req)
+    assert.equal(res.statusCode, 401)
+    assert.equal(res.headers['cache-control'], 'no-store')
+    assert.equal(read, false)
+  }
+})
+
+test('host admission fails closed and never exposes verifier errors', async () => {
+  const guest = { principal: { kind: 'guest' } }
+  for (const [service, expected] of [
+    [undefined, 503],
+    [{}, 503],
+    [{ admit() { throw new Error('private verifier error') } }, 503],
+    [{ admit: () => ({}) }, 503],
+    [{ admit: () => ({ rejection: 403 }) }, 403],
+    [{ admit: () => ({ rejection: 503 }) }, 503],
+    [{ admit: () => ({ peer: guest }) }, 403],
+    [{ admit: () => ({ peer: { ...owner, signal: AbortSignal.abort() } }) }, 401],
+  ]) {
+    const handler = createConductorHandler({ connection: service, store: createRunStore() })
+    const response = await hit(handler, { url: '/conductor/state', headers: { host: HOST } })
+    assert.equal(response.status, expected)
+    assert.equal(response.json.ok, false)
+    assert.doesNotMatch(response.json.message, /private verifier error/)
+  }
+})
 
 test('GET /conductor/state returns the registry snapshot', async () => {
   const { store, handler } = makeHandler()
@@ -88,7 +142,7 @@ test('only the two fixed image assets are served, with a safe image MIME type', 
     writeFileSync(join(dir, 'crew-atlas.webp'), atlas)
     writeFileSync(join(dir, 'captain.webp'), captain)
     writeFileSync(join(dir, 'private.txt'), 'private')
-    const handler = createConductorHandler({ store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
+    const handler = createConductorHandler({ connection, store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
     for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain]]) {
       const res = makeRes()
       await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res, { principal: { kind: 'owner' } })
@@ -204,6 +258,7 @@ test('panel cancellation during executable resolution never starts a child', asy
     inject(_deps, callback) {
       callback({
         effect(effect) { effect() },
+        connection,
         webServer: { register(route) { handler = route.handler; return () => {} } },
       })
     },
@@ -232,6 +287,7 @@ test('a subprocess rejection mentioning exitCode settles the panel record', asyn
     inject(_deps, callback) {
       callback({
         effect(effect) { effect() },
+        connection,
         webServer: { register(route) { handler = route.handler; return () => {} } },
       })
     },
@@ -254,7 +310,7 @@ test('legacy settings migrate and completed history survives a restart with a bo
         tools: { register(value) { tool = value } },
         get: () => ({ spawn: () => ({ done: Promise.resolve({ exitCode: 0 }) }) }),
         inject(_deps, callback) {
-          callback({ effect(effect) { effect() }, webServer: { register(route) { handler = route.handler; return () => {} } } })
+          callback({ connection, effect(effect) { effect() }, webServer: { register(route) { handler = route.handler; return () => {} } } })
         },
       })
       return { tool, handler }
@@ -287,7 +343,7 @@ test('legacy settings migrate and completed history survives a restart with a bo
 test('settings change is persisted once when the store owns persistence', async () => {
   let writes = 0
   const store = createRunStore({ onHistoryChange: () => { writes += 1 } })
-  const handler = createConductorHandler({ store, persistSettings: null })
+  const handler = createConductorHandler({ connection, store, persistSettings: null })
   const response = await hit(handler, {
     method: 'POST', url: '/conductor/settings', headers: { host: HOST },
     body: JSON.stringify({ historyLimit: 8 }),
@@ -364,7 +420,7 @@ test('availability resolves binaries without executing them or asserting authent
     },
     spawn() { spawned++; throw new Error('must not execute') },
   }
-  const handler = createConductorHandler({ store: createRunStore(), probeAgents, getSubprocess: () => subprocess, platform: 'win32' })
+  const handler = createConductorHandler({ connection, store: createRunStore(), probeAgents, getSubprocess: () => subprocess, platform: 'win32' })
   const response = await hit(handler, { url: '/conductor/availability', headers: { host: HOST } })
   assert.equal(response.status, 200)
   assert.deepEqual(response.json.agents.map((a) => a.status), ['available', 'missing', 'unknown', 'unsupported'])
@@ -383,7 +439,7 @@ test('availability resolves binaries without executing them or asserting authent
 test('availability reports unknown when the host resolver is absent or inconclusive', async () => {
   const probeAgents = [{ id: 'codex', name: 'Codex', argv: ['codex'], install: 'install codex' }]
   for (const getSubprocess of [() => null, () => ({ resolveExecutable: async () => '' }), () => { throw new Error('host down') }]) {
-    const handler = createConductorHandler({ store: createRunStore(), probeAgents, getSubprocess })
+    const handler = createConductorHandler({ connection, store: createRunStore(), probeAgents, getSubprocess })
     const result = await hit(handler, { url: '/conductor/availability', headers: { host: HOST } })
     assert.equal(result.json.agents[0].status, 'unknown')
   }
@@ -406,7 +462,7 @@ function makeGroupHandler(overrides = {}) {
       provider: options.provider ?? '', model: options.model ?? '', message: 'Bot 已创建。',
     }),
   }
-  const handler = createConductorHandler({ store: createRunStore(), groups, lead, bots, ...overrides })
+  const handler = createConductorHandler({ connection, store: createRunStore(), groups, lead, bots, ...overrides })
   return { groups, handler, leadCalls, bots }
 }
 
@@ -561,7 +617,7 @@ test('catalog serves models and the current selection', async () => {
     models: [{ provider: 'deepseek-official', id: 'deepseek-v4.1-flash', name: 'V4.1 Flash' }],
     current: { provider: 'deepseek-official', model: 'deepseek-v4.1-flash' },
   })
-  const handler = createConductorHandler({ store: createRunStore(), catalog })
+  const handler = createConductorHandler({ connection, store: createRunStore(), catalog })
   const response = await hit(handler, { url: '/conductor/catalog', headers: { host: HOST } })
   assert.equal(response.status, 200)
   assert.equal(response.json.models[0].id, 'deepseek-v4.1-flash')
