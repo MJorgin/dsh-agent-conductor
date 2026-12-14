@@ -687,3 +687,33 @@ test('workspace and group state belongs to the host owner', async () => {
   const response = await hit(handler, { method: 'GET', url: '/conductor/groups', headers: { host: HOST }, peer: { principal: { kind: 'guest' } } })
   assert.equal(response.status, 403)
 })
+
+test('the desktop catalog follows DSH modelController and still supports older session controllers', async () => {
+  let handler
+  const current = { provider: 'opencode-go', model: 'deepseek-v4.1-flash' }
+  const groups = [{ id: current.provider, models: [{ id: current.model, name: 'DeepSeek V4.1 Flash' }] }]
+  const services = {
+    modelController: { async catalog() { return { default: current, groups, failures: [] } } },
+    sessionController: {},
+  }
+  apply({
+    tools: { register() {} },
+    get: name => services[name],
+    inject(_deps, callback) {
+      callback({ connection, effect(effect) { effect() },
+        webServer: { register(route) { handler = route.handler; return () => {} } } })
+    },
+  })
+  const catalog = () => hit(handler, { url: '/conductor/catalog', headers: { host: HOST } })
+  const modern = await catalog()
+  assert.equal(modern.status, 200)
+  assert.deepEqual(modern.json.current, current)
+  assert.equal(modern.json.models[0].name, groups[0].models[0].name)
+  services.sessionController.modelCatalog = services.modelController.catalog
+  services.modelController.catalog = async () => { throw Error('temporarily unavailable') }
+  assert.equal((await catalog()).status, 500, 'do not hide a live service failure with stale data')
+  delete services.modelController
+  assert.deepEqual((await catalog()).json, modern.json)
+  delete services.sessionController
+  assert.equal((await catalog()).status, 500)
+})

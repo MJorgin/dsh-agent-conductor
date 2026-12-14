@@ -85,7 +85,11 @@ window.__ModuleLoader__.load({
       "请选择小于 25 MB 的图片": "Choose an image under 25 MB.",
       "图片过大，请换一张": "This image is too large. Choose another.",
       "模型与连接": "Model and connection",
-      "当前连接不可用": "This connection is unavailable",
+      "当前目录中没有此模型": "Model not listed in the current catalog",
+      "正在加载模型列表…": "Loading models…",
+      "无法读取 DSH 模型列表，原有绑定已保留。": "Could not load DSH models. Saved bindings are unchanged.",
+      "部分连接的模型列表未能加载。": "Some providers could not list their models.",
+      "重新加载模型": "Reload models",
       "选择模型": "Choose a model",
       "搜索模型或连接": "Search models or connections",
       "可用模型": "Available models",
@@ -809,7 +813,7 @@ window.__ModuleLoader__.load({
 .dshc-lead-tag {padding:2px 6px;border-radius:5px}
 .dshc-dialog {box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 36px);padding:16px 20px 20px;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:16px;box-shadow:0 20px 64px #0004}
 .dshc-dialog::backdrop {background:#1219225c}
-.dshc-dialog-head h2,.dshc-room-details-head h2 {font-size:17px;line-height:1.35;margin:0}
+.dshc-dialog .dshc-dialog-head h2,.dshc-room-details-head h2 {font-size:17px;line-height:1.35;margin:0}
 .dshc-dialog-head {margin-bottom:14px}
 .dshc-dialog-head .dshc-text-btn {font-size:21px;line-height:1}
 .dshc-dialog fieldset,.dshc-room-details fieldset {border:0;margin:0;padding:0;min-inline-size:0}
@@ -1823,7 +1827,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       throw Error(t('图片过大，请换一张'))
     }
 
-    function ModelPicker({ catalog, selection, choose }) {
+    function ModelPicker({ catalog, selection, choose, partial }) {
       const [open, setOpen] = React.useState(false)
       const [query, setQuery] = React.useState('')
       const search = React.useRef(null)
@@ -1846,11 +1850,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       return h('div', { className: 'dshc-model-field', onKeyDown: event => {
         if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false) }
       } },
-        h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接'), 'aria-expanded': open,
+        h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接') + (model ? ' · ' + model.name + ' · ' + (model.providerName || model.provider) : ''), 'aria-expanded': open,
           onClick: () => setOpen(!open) },
           model && h(BotAvatar, { bot: { logo: model.logo, portrait: model.portrait, modelName: model.name }, size: 26 }),
           h('span', { className: 'dshc-row-copy' },
-            h('strong', null, model?.name || (selection ? t('当前连接不可用') : t('选择模型'))),
+            h('strong', null, model?.name || (selection && !partial ? t('当前目录中没有此模型') : t('选择模型'))),
             model && h('small', null, model.providerName || model.provider)),
           h('span', { 'aria-hidden': true }, open ? '⌃' : '⌄')),
         open && h('div', { className: 'dshc-model-menu' },
@@ -1867,7 +1871,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 'aria-pressed': JSON.stringify([item.provider, item.id]) === selection, onClick: () => select(item) },
                 h(BotAvatar, { bot: { logo: item.logo, portrait: item.portrait, modelName: item.name }, size: 24 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, item.name), item.name !== item.id && h('small', null, item.id)))))),
-            matches.length === 0 && h('p', null, catalog.length ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
+            matches.length === 0 && h('p', null, catalog.length || partial ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
             matches.length > 60 && h('p', null, t('输入型号或连接名称可缩小范围')))))
     }
 
@@ -1910,14 +1914,27 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: uploading, onClick: () => onSave(choice) }, t('使用头像')))))
     }
 
-    function BotForm({ bot, initialConnection, catalog, current, bots = [], connections = [], cliAgents = [], run, close, openCli }) {
+    function BotForm({ bot, initialConnection, bots = [], connections = [], cliAgents = [], run, close, openCli }) {
       const [appearance, setAppearance] = React.useState({ avatar: bot?.avatar ?? null })
+      const [kind, setKind] = React.useState(bot?.kind || (initialConnection ? 'cli' : 'model'))
+      // Fetch when the form opens, so changes to DSH connections are picked up
+      // without remounting the dock. CLI profiles do not need this service.
+      const [directory, setDirectory] = React.useState(null)
+      const [revision, setRevision] = React.useState(0)
+      React.useEffect(() => {
+        if (kind !== 'model') return
+        let live = true
+        api('/catalog').then(result => { if (live) setDirectory(result) })
+          .catch(() => { if (live) setDirectory({ failed: true }) })
+        return () => { live = false }
+      }, [kind, revision])
+      const reload = () => { setDirectory(null); setRevision(value => value + 1) }
+      const { models: catalog = [], current, failures = [] } = directory || {}
       const [pickedModel, setSelection] = React.useState(bot ? JSON.stringify([bot.provider, bot.model]) : '')
       const selection = pickedModel || (current ? JSON.stringify([current.provider, current.model]) : '')
       const [nickname, setNickname] = React.useState(bot?.nickname || '')
       const [editingAvatar, setEditingAvatar] = React.useState(false)
       const [effort, setEffort] = React.useState(bot?.reasoningEffort || '')
-      const [kind, setKind] = React.useState(bot?.kind || (initialConnection ? 'cli' : 'model'))
       const [connectionId, setConnection] = React.useState(bot?.connectionId || initialConnection?.id || '')
       const model = kind === 'model' ? catalog.find(m => JSON.stringify([m.provider, m.id]) === selection) : undefined
       const connection = kind === 'cli' ? connections.find(item => item.id === connectionId) : undefined
@@ -1946,7 +1963,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             option('model', t('模型 Bot')), option('cli', 'CLI Bot'))),
           kind === 'model'
             ? h('div', { className: 'dshc-model-label' }, t('模型与连接'),
-              h(ModelPicker, { catalog, selection, choose: value => { setSelection(value); setEffort('') } }))
+              !directory ? h('p', { role: 'status' }, t('正在加载模型列表…'))
+                : !directory.failed && h(ModelPicker, { catalog, selection, partial: failures.some(failure => failure.id === (selection && JSON.parse(selection)[0])),
+                  choose: value => { setSelection(value); setEffort('') } }),
+              (directory?.failed || failures.length > 0 || (directory && !model)) && h('div', null,
+                (directory.failed || failures.length > 0) && h('p', { role: 'alert', className: 'dshc-group-error' },
+                  t(directory.failed ? '无法读取 DSH 模型列表，原有绑定已保留。' : '部分连接的模型列表未能加载。')),
+                h('button', { type: 'button', className: 'dshc-text-btn', onClick: reload }, t('重新加载模型'))))
             : h('div', null,
               h('label', null, t('CLI 连接'), h('select', { value: connectionId, onChange: e => setConnection(e.target.value) },
                 option('', t('选择已保存的连接')), ...connections.map(c => option(c.id, c.name)))),
@@ -1966,7 +1989,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           onSave: choice => { setAppearance(choice); setEditingAvatar(false) }, close: () => setEditingAvatar(false) }))
     }
 
-    function CreateRoom({ spaces, bots, catalog, current, connections, cliAgents, legacy, initialTitle = '', run, saveBot, close, notice }) {
+    function CreateRoom({ spaces, bots, connections, cliAgents, legacy, initialTitle = '', run, saveBot, close, notice }) {
       const [step, setStep] = React.useState(legacy ? 'review' : 'members')
       const [leadId, setLead] = React.useState('')
       const [members, setMembers] = React.useState([])
@@ -2035,7 +2058,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             h('button', { className: 'dshc-btn dshc-btn-primary', disabled: step === 'members' ? roster.length === 0 : !leadId },
               step === 'members' ? t('下一步') : legacy ? t('升级并打开') : t('创建并打开')))),
         addingBot && h(Dialog, { title: t('创建并选入 Bot'), close: () => setAddingBot(false) },
-          h(BotForm, { catalog, current, bots, connections, cliAgents, run: saveBot, close: bot => {
+          h(BotForm, { bots, connections, cliAgents, run: saveBot, close: bot => {
             setAddingBot(false)
             if (bot) setMembers(list => [...list, bot.id])
           } }),
@@ -2062,9 +2085,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               : h(MarkdownText, { text: message.text, labels, variant: 'compact' }))) : h('p', null, t('旧群没有聊天记录'))))
     }
 
-    function useNativeData(sessionId, includeCatalog, enabled = true, view = 'view') {
+    function useNativeData(sessionId, enabled = true, view = 'view') {
       const [data, setData] = React.useState(null)
-      const [modelData, setModelData] = React.useState(null)
       const [notice, setNotice] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const inFlight = React.useRef(false)
@@ -2082,7 +2104,6 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           }
         }
         load()
-        if (includeCatalog) api('/catalog').then(result => { if (live) setModelData(result) }).catch(e => { if (live) setNotice(e.message) })
         roomChanges.add(load)
         const timer = sessionId && setInterval(() => { if (document.visibilityState !== 'hidden') load() }, POLL_MS)
         return () => {
@@ -2090,7 +2111,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
         }
-      }, [sessionId, includeCatalog, enabled, view])
+      }, [sessionId, enabled, view])
       const run = async (action, payload) => {
         if (inFlight.current) return null
         inFlight.current = true
@@ -2102,7 +2123,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           return result
         } catch (e) { setNotice(e.message); return null } finally { inFlight.current = false; setBusy(false) }
       }
-      return { data, catalog: modelData?.models || [], current: modelData?.current, notice, busy, run }
+      return { data, notice, busy, run }
     }
 
     function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot }) {
@@ -2174,7 +2195,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     function GroupDirectory({ host, view }) {
-      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
+      const { data, notice, busy, run } = useNativeData()
       const [actionError, setActionError] = React.useState('')
       const [botQuery, setBotQuery] = React.useState('')
       const [dialog, setDialog] = React.useState(null)
@@ -2237,16 +2258,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           : dialog.kind === 'bot' ? dialog.bot ? t('编辑 Bot') : t('创建 Bot') : dialog.legacy ? t('升级群聊') : t('新建群聊') },
           h('fieldset', { disabled: busy },
             dialog.kind === 'archive' ? h(ArchiveView, { archive })
-              : dialog.kind === 'bot' ? h(BotForm, { bot: dialog.bot, catalog, current, bots: data.bots,
+              : dialog.kind === 'bot' ? h(BotForm, { bot: dialog.bot, bots: data.bots,
                 connections: data.connections, cliAgents: data.cliAgents, run, close,
                 openCli: () => { close(); openDirectory(host, 'cli') } })
-                : h(CreateRoom, { spaces, bots: data.bots, catalog, current, connections: data.connections, cliAgents: data.cliAgents,
+                : h(CreateRoom, { spaces, bots: data.bots, connections: data.connections, cliAgents: data.cliAgents,
                   legacy: dialog.legacy, run: open, saveBot: run, close, notice }),
             notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
     function RoomReview({ room, host, draftSource }) {
-      const { data, busy, notice, run } = useNativeData(room.id, false, true, 'review-view')
+      const { data, busy, notice, run } = useNativeData(room.id, true, 'review-view')
       const [draftId, setDraftId] = React.useState('')
       const [paragraphId, setParagraphId] = React.useState('')
       const [addingDraft, setAddingDraft] = React.useState(Boolean(draftSource))
@@ -2338,7 +2359,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource }) {
-      const { data, catalog } = useNativeData(undefined, true)
+      const { data } = useNativeData()
       const [panel, setPanel] = React.useState(initialPanel)
       const [selected, setSelected] = React.useState(null)
       const [invites, setInvites] = React.useState([])
@@ -2459,8 +2480,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                   member.id !== room.leadId && h('button', { type: 'button', className: 'dshc-btn', onClick: async () => {
                     if (await update('remove', { id: member.id })) setSelected(null)
                   } }, t('移出群聊')), h('button', { className: 'dshc-btn dshc-btn-primary' }, t('保存分工')))),
-              catalog.length > 0 && h('details', { className: 'dshc-settings-block' }, h('summary', null, t('编辑 Bot 资料')),
-                h(BotForm, { bot: data?.bots.find(b => b.id === member.id) || member, catalog, bots: data?.bots,
+              data && h('details', { className: 'dshc-settings-block' }, h('summary', null, t('编辑 Bot 资料')),
+                h(BotForm, { bot: data?.bots.find(b => b.id === member.id) || member, bots: data?.bots,
                   connections: data?.connections, cliAgents: data?.cliAgents, run, close: () => setSelected(null) })),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))),
           notice && !member && !adding && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice)))
@@ -2553,7 +2574,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         roomDrawers.set(sessionId, show)
         return () => { roomDrawers.delete(sessionId) }
       }, [sessionId])
-      const { data, busy, notice, run } = useNativeData(sessionId, false, Boolean(request))
+      const { data, busy, notice, run } = useNativeData(sessionId, Boolean(request))
       if (!request) return null
       const close = () => show(null)
       return h(Dialog, { side: true, title: t('群详情'), close },
@@ -2573,7 +2594,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 
     function RoomPage({ host }) {
       const { sessionId, panel, draftSource } = roomDetailRequest || {}
-      const { data, busy, notice, run } = useNativeData(sessionId, false, Boolean(sessionId))
+      const { data, busy, notice, run } = useNativeData(sessionId, Boolean(sessionId))
       const [error, setError] = React.useState('')
       const close = () => sessionId
         ? openNativeRoom(host, sessionId).catch(failure => setError(failure.message))
@@ -2589,11 +2610,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     function EditDirectBot({ host, bot, close }) {
-      const { data, catalog, current, busy, notice, run } = useNativeData(undefined, true)
+      const { data, busy, notice, run } = useNativeData()
       return h(Dialog, { title: t('direct.edit'), close },
         data
           ? h('fieldset', { disabled: busy },
-            h(BotForm, { bot: data.bots.find(item => item.id === bot.id) || bot, catalog, current, bots: data.bots,
+            h(BotForm, { bot: data.bots.find(item => item.id === bot.id) || bot, bots: data.bots,
               connections: data.connections, cliAgents: data.cliAgents, run, close,
               openCli: () => { close(); openDirectory(host, 'cli') } }))
           : !notice && h('p', { role: 'status' }, t('direct.loading')),
@@ -2610,7 +2631,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 
     function RoomHeader({ host, sessionId, showTitle }) {
       const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const { data } = useNativeData(sessionId, false, rooms.some(item => item.id === sessionId))
+      const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId))
       const room = data?.room
       const direct = directs.find(item => item.id === sessionId)
       if (direct) return h(DirectBotProfileButton, { host, bot: direct.bot, className: 'dshc-room-header-button' },
@@ -2882,7 +2903,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     const attentionLabels = { question: '待确认', delivery: '待重试', preference: '待确认偏好建议' }
 
     function ConductorDock({ host, sessionId, activePanel, close }) {
-      const { data, catalog, current, notice, busy, run } = useNativeData(undefined, true)
+      const { data, notice, busy, run } = useNativeData()
       const { hiddenWorkspaceIds, rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
       const directBot = directs.find(item => item.id === sessionId)?.bot.id
@@ -2926,6 +2947,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         setCursor(-1)
         setError('')
         setTab(id)
+        if (id === 'rooms' && activePanel === FLEET_PANEL_ID) host.get('layout').selectPanel(PANEL_ID)
       }
       React.useEffect(() => {
         changeTab(initialTab)
@@ -3012,7 +3034,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const searchLabel = t({ rooms: '搜索群聊或成员', bots: '搜索 Bot', fleet: '搜索 CLI' }[tab])
       const action = (label, icon, show) => h('button', { type: 'button', className: 'dshc-directory-row', onClick: show },
         h(DockIcon, { name: icon }), t(label))
-      const shared = { bots, catalog, current, connections, cliAgents: agents, run, close: dismiss }
+      const shared = { bots, connections, cliAgents: agents, run, close: dismiss }
       const title = dialog && t({ new: '新建', room: '创建群聊', cli: 'CLI 连接', bot: dialog.bot ? '编辑 Bot' : '创建 Bot' }[dialog.kind])
       return h('aside', { ref: dock, className: 'dshc-conductor-dock', 'aria-label': t('指挥官列') },
         h('header', { className: 'dshc-dock-head' },
@@ -3137,7 +3159,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     function GroupQuestions({ sessionId }) {
-      const { data, busy, notice, run } = useNativeData(sessionId, false, true, 'questions')
+      const { data, busy, notice, run } = useNativeData(sessionId, true, 'questions')
       if (!data?.questions.length) return null
       return h('section', { className: 'dshc-group-questions dshc-directory', 'aria-label': t('群内待回答的问题') },
         ...data.questions.map(entry => h('article', { className: 'dshc-group-question', key: entry.id },

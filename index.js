@@ -628,8 +628,8 @@ export function apply(ctx) {
   })
   const getController = () => ctx.get('sessionController')
   const lead = createLeadDelivery({ getController })
-  const bots = createBotFactory({ getController, getAgents: () => ctx.get('agents') })
-  const getCatalog = () => getBotCatalog(getController())
+  const getCatalog = () => getBotCatalog(getController(), ctx.get('modelController'))
+  const bots = createBotFactory({ getController, getAgents: () => ctx.get('agents'), getCatalog })
 
   const native = createNativeGroups({
     file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
