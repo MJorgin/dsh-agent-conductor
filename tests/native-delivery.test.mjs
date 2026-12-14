@@ -81,9 +81,12 @@ test('a delivery that goes quiet is interrupted, and retrying runs instead of fa
   const failed = state().rooms[0].rounds[0].targets[0]
   assert.match(failed.error, /投递中断/)
   assert.equal(failed.requestId, undefined)
+  const status = async () => (await native.command('navigation')).rooms.find(r => r.id === room.id).attention
+  assert.equal(await status(), 'delivery')
 
   const second = await send([message('q1', '帮我看看'), message('r1', '重试失败投递 q1')], AbortSignal.timeout(3000))
   assert.match(second, /这次答上了/)
+  assert.equal(await status(), undefined)
   assert.equal(state().rooms[0].rounds[0].targets[0].error, undefined)
   assert.equal(attempts, 2)
   assert.ok(room.id)
@@ -170,12 +173,15 @@ test('a group answers its own Bot question and resumes that delivery', async t =
   await ready.promise
   const [entry] = (await native.command('questions', { roomId: room.id })).questions
   assert.equal(entry.questions[0].question, '选择哪个方向？')
+  const status = async () => (await native.command('navigation')).rooms.find(r => r.id === room.id).attention
+  assert.equal(await status(), 'question')
   const answer = selected => native.command('answer-question', { roomId: room.id, questionId: entry.id,
     answers: [{ id: 'choice', selected: [selected] }] })
   await assert.rejects(answer('不存在'), /有效选项/)
   await answer('方案 B')
   await assert.rejects(answer('方案 B'), /已结束/)
   assert.match(await response, /按 方案 B 继续/)
+  assert.equal(await status(), undefined)
   assert.deepEqual((await native.command('questions', { roomId: room.id })).questions, [])
 })
 
