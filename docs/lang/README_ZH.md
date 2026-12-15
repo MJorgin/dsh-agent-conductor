@@ -13,7 +13,7 @@
 
 ## 在 DSH 中安装
 
-GitHub 主分支已支持中英文界面。[查看已发布版本](https://github.com/MJorgin/dsh-agent-conductor/releases)
+**请升级到 0.8.0 或更高版本**，以便由 DSH 校验指挥官所有 HTTP 路由的访问权限。安装后可在「插件」中核对版本。[npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor) · [GitHub 发布页](https://github.com/MJorgin/dsh-agent-conductor/releases)
 
 1. 在 DSH 左栏打开「插件」，进入「已安装」，点击「添加插件」。
 2. 输入 `https://github.com/MJorgin/dsh-agent-conductor`，点「安装」。
