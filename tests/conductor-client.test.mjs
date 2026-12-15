@@ -484,13 +484,20 @@ test('empty task cannot be opened as a dispatch draft', (t) => {
   assert.deepEqual(ui.network, [])
 })
 
+function crewCell(image) {
+  const { left, top, width, height } = image.props.style
+  const column = (50 - parseFloat(left)) * 4 / parseFloat(width)
+  const row = (50 - parseFloat(top)) * 3 / parseFloat(height)
+  return [Math.floor(column), Math.floor(row)]
+}
+
 test('Kimi and Qwen use the intended reference portraits', (t) => {
   const ui = makeInteractionHarness({}, t)
   const tree = ui.render()
   const portrait = (name) => ui.descendants([ui.card(tree, name)])
     .find((node) => node.type === 'img' && node.props.className === 'dshc-avatar-atlas')
-  assert.deepEqual(portrait('Kimi CLI').props.style, { left: '-200%', top: '-100%' })
-  assert.deepEqual(portrait('Qwen Code').props.style, { left: '-300%', top: '-100%' })
+  assert.deepEqual(crewCell(portrait('Kimi CLI')), [2, 1])
+  assert.deepEqual(crewCell(portrait('Qwen Code')), [3, 1])
 })
 
 test('OpenCode and Cursor use the requested swapped portraits', (t) => {
@@ -498,8 +505,8 @@ test('OpenCode and Cursor use the requested swapped portraits', (t) => {
   const tree = ui.render()
   const portrait = (name) => ui.descendants([ui.card(tree, name)])
     .find((node) => node.type === 'img' && node.props.className === 'dshc-avatar-atlas')
-  assert.deepEqual(portrait('OpenCode').props.style, { left: '-100%', top: '-100%' })
-  assert.deepEqual(portrait('Cursor CLI').props.style, { left: '-300%', top: '0%' })
+  assert.deepEqual(crewCell(portrait('OpenCode')), [1, 1])
+  assert.deepEqual(crewCell(portrait('Cursor CLI')), [3, 0])
 })
 
 function commanderFixture() {
@@ -597,17 +604,25 @@ test('model and classic avatar choices share one round renderer and respect Bot 
   const { dock, render } = commanderFixture()
   const Avatar = dock().find(node => node.type?.name === 'BotAvatar').type
   const face = bot => Avatar({ bot, size: 26 }).children[0]
-  const cells = MODEL_PORTRAITS.map(portrait => {
+  const classics = { gpt: 'codex', claude: 'claude-code', gemini: 'gemini', grok: 'grok',
+    kimi: 'kimi', qwen: 'qwen', generic: 'workbuddy' }
+  const crops = new Set()
+  for (const portrait of MODEL_PORTRAITS) {
     const item = face({ portrait })
-    assert.equal(item.props['data-portrait'], portrait)
-    return [item.props.style['--portrait-x'], item.props.style['--portrait-y']].join(',')
-  })
-  assert.equal(new Set(cells).size, 16)
-  assert.equal(cells[0], '0%,0%')
-  assert.equal(cells.at(-1), '100%,100%')
-  assert.equal(face({ logo: 'unknown' }).props['data-portrait'], 'generic')
+    if (classics[portrait]) {
+      assert.equal(item.props.crew.id, classics[portrait])
+      assert.equal(face({ kind: 'cli', agentId: 'opencode', avatar: portrait }).props.crew.id, classics[portrait])
+    } else {
+      assert.equal(item.props['data-portrait'], portrait)
+      assert.equal(item.props.src, '/conductor/assets/models/chibi.webp')
+      assert.deepEqual(face({ avatar: portrait, kind: 'cli', agentId: 'codex' }).props.style, item.props.style)
+      crops.add(JSON.stringify(item.props.style))
+    }
+  }
+  assert.equal(crops.size, 9)
+  assert.equal(face({ logo: 'unknown' }).props.crew.id, 'workbuddy')
   assert.equal(face({ avatar: 1, portrait: 'deepseek' }).props.crew.id, 'claude-code')
-  assert.equal(face({ avatar: 'kimi', kind: 'cli', agentId: 'codex' }).props['data-portrait'], 'kimi')
+  assert.equal(face({ avatar: 0, portrait: 'deepseek' }).props.crew.id, 'codex')
   assert.equal(face({ avatar: 0, avatarUrl: '/custom' }).props.src, '/custom')
   dock().button('Bot').props.onClick()
   dock().button('编辑 小审-Flash').props.onClick()
@@ -617,5 +632,37 @@ test('model and classic avatar choices share one round renderer and respect Bot 
   const gallery = render(chooser().find(node => node.type?.name === 'PortraitChoices'))
   for (const label of ['DeepSeek', 'MiniMax', 'Ark Code', 'Codex', 'Oh My Pi']) {
     assert.ok(gallery().button(label + ' 头像'))
+  }
+})
+
+test('round surfaces opt out of the host superellipse in light and dark modes', () => {
+  const css = SOURCE.split('style.textContent = `')[1].split('`')[0]
+  for (const rule of css.match(/[^{}]+\{[^{}]*border-radius:\s*50%[^{}]*\}/g)) {
+    assert.match(rule, /corner-shape:\s*round/, rule)
+  }
+})
+
+test('the model picker uses brand icons in the trigger and menu and falls back to initials', () => {
+  const { dock, render } = commanderFixture()
+  dock().button('Bot').props.onClick()
+  dock().button('编辑 小审-Flash').props.onClick()
+  const catalog = [{ provider: 'provider', id: 'flash', name: 'Flash', logo: 'deepseek', portrait: 'deepseek' },
+    { provider: 'provider', id: 'unknown', name: 'Unknown' }]
+  const form = render(dock().find(node => node.type?.name === 'BotForm'), [,, { models: catalog }])
+  const picker = render(form().find(node => node.type?.name === 'ModelPicker'))
+  const trigger = picker().find(node => node.props.className === 'dshc-model-trigger')
+  trigger.props.onClick()
+  const menu = picker()
+  const icon = render(trigger.children[0])
+  const mark = icon().find(node => node.type === 'img')
+  assert.equal(mark.props.src, '/conductor/logo/deepseek')
+  mark.props.onError()
+  assert.deepEqual(icon().find(node => node.props.className === 'dshc-model-icon').children, ['F'])
+  assert.ok(!menu.find(node => node.type?.name === 'BotAvatar'))
+  for (const model of catalog) {
+    const row = menu.find(node => node.props.className === 'dshc-directory-row' && node.props.key === model.id)
+    const rendered = render(row.children[0])()
+    if (model.logo) assert.equal(rendered.find(node => node.type === 'img').props.src, '/conductor/logo/deepseek')
+    else assert.deepEqual(rendered.find(node => node.props.className === 'dshc-model-icon').children, ['U'])
   }
 })

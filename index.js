@@ -66,7 +66,7 @@ const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
   '/assets/captain.webp': 'captain.webp',
-  '/assets/models/round-v4.webp': 'models/round-v4.webp',
+  '/assets/models/chibi.webp': 'models/chibi.webp',
 })
 const CLIENT_MODULES = Object.freeze({
   '/conductor-recipients.js': new URL('./conductor-recipients.js', import.meta.url),

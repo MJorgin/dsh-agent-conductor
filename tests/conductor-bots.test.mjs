@@ -44,6 +44,7 @@ test('catalog portraits follow the actual model across aggregators and aliases',
       { id: 'openrouter', models: [{ id: 'openai/gpt-5.4', name: 'GPT-5.4' }] },
     ],
   }) })
+  assert.deepEqual(catalog.models.map(model => model.logo), ['deepseek', 'google', 'stepfun', 'anthropic', 'google', 'openai'])
   assert.deepEqual(catalog.models.map(model => model.portrait), ['deepseek', null, 'stepfun', 'claude', 'gemini', 'gpt'])
 })
 
@@ -77,10 +78,12 @@ test('reports service and creation failures', async () => {
 
 test('model picker matches the leaf model, including Ark, MiniMax and Seed, independently of the gateway', async () => {
   const ids = ['ark-code-latest', 'deepseek-v4.1-flash', 'MiniMax-M3', 'doubao-seed-2.0-pro', 'seed-1-6',
-    'other/claude-haiku-5-5', 'step-3.5-flash', 'unknown']
+    'openai/claude-haiku-5-5', 'step-3.5-flash', 'unknown']
   const result = await getBotCatalog({ modelCatalog: async () => ({
     groups: [{ id: 'huoshan', models: ids.map(id => ({ id })) }],
   }) })
+  assert.deepEqual(result.models.map(model => model.logo),
+    ['volcengine', 'deepseek', 'minimax', 'doubao', 'seed', 'anthropic', 'stepfun', null])
   assert.deepEqual(result.models.map(model => model.portrait),
     ['ark', 'deepseek', 'minimax', 'doubao', 'doubao', 'claude', 'stepfun', null])
 })

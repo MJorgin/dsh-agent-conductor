@@ -60,7 +60,7 @@ The Commander column stays in place while group details open on the right. The *
 
 Groups linked to the same workspace can share its saved project rules, which take precedence over general Bot preferences. Each group and direct chat has its own history. A Bot's general preferences can be edited in its profile. When a Bot suggests a new preference from a group conversation, you decide whether to save it for reuse.
 
-The model picker shows a round portrait for each recognized family. In **Change avatar**, choose a model portrait, a classic crew portrait, or an uploaded image. **Follow model** or **Follow CLI** restores automatic selection. Your personal choice stays separate from the model picker. See the [portrait sources and usage terms](assets/models/NOTICE.md).
+The model picker shows the model’s logo, the provider logo, or an initial. Bot profiles and chat messages use round character portraits. In **Change avatar**, choose a model portrait, a classic crew portrait, or an uploaded image. **Follow model** or **Follow CLI** restores automatic selection. Your personal choice stays separate from the model picker. See the [portrait sources and usage terms](assets/models/NOTICE.md).
 
 Use **Groups → Legacy groups to upgrade** to migrate an old group. Its original messages and task cards are available under **Group details → Archived group history**.
 

@@ -2,6 +2,19 @@ import { randomUUID } from 'node:crypto'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait } from './conductor-portraits.js'
 
+// Resolve the model before its gateway. A model like openai/claude-* can
+// otherwise inherit the gateway mark, as can an alias like "Step 5".
+function catalogModel(group, model) {
+  const portrait = modelPortrait(model.id, model.name)
+  const logo = matchProviderId({ model: model.id.split('/').at(-1) })
+    ?? matchProviderId({ model: portrait })
+    ?? matchProviderId({ provider: group.id, providerName: group.name, model: model.id, name: model.name, prefer: 'model' })
+  return {
+    provider: group.id, providerName: group.name || group.id, id: model.id, name: model.name || model.id,
+    logo, portrait, reasoning: model.reasoning || null,
+  }
+}
+
 /** Read the same catalog that the DSH composer uses, including provider failures. */
 export async function getBotCatalog(controller, modelController) {
   // DSH 0.3 moved catalog reads out of the session controller. Resolve the
@@ -13,12 +26,7 @@ export async function getBotCatalog(controller, modelController) {
   const { groups, default: current, failures } = await read()
   return {
     current,
-    models: groups.flatMap(group => group.models.map(model => ({
-      provider: group.id, providerName: group.name || group.id, id: model.id, name: model.name || model.id,
-      logo: matchProviderId({ provider: group.id, providerName: group.name, model: model.id, name: model.name, prefer: 'model' }),
-      portrait: modelPortrait(model.id, model.name),
-      reasoning: model.reasoning || null,
-    }))),
+    models: groups.flatMap(group => group.models.map(model => catalogModel(group, model))),
     failures,
   }
 }
