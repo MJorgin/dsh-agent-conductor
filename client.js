@@ -797,22 +797,22 @@ window.__ModuleLoader__.load({
 .dshc-legacy-row>span {margin-inline-end:auto}
 .dshc-text-btn {padding:4px 6px;border-radius:6px}
 .dshc-text-btn:hover,.dshc-avatar-edit:hover {background:var(--group-well);color:var(--group-ink)}
-.dshc-bot-face {position:relative;display:inline-grid;place-items:center;background:var(--dsw-alias-bg-layer-2,#eef2f8);font-weight:650;line-height:1;color:var(--dsw-alias-label-primary,#243750)}
-.dshc-bot-face,.dshc-avatar {box-sizing:border-box;aspect-ratio:1;flex:none;overflow:hidden;border-radius:50%;vertical-align:middle}
-.dshc-bot-face>.dshc-avatar-photo,.dshc-bot-face>.dshc-model-portrait {
-  display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:50%;clip-path:circle(50%);object-fit:cover
+/* DSH applies a superellipse to every element, including the background behind a clipped photo. */
+.dshc-bot-face,.dshc-avatar {
+  position:relative;display:inline-grid;place-items:center;box-sizing:border-box;aspect-ratio:1;flex:none;overflow:hidden;
+  border-radius:50%;corner-shape:round;vertical-align:middle;line-height:1
 }
-.dshc-model-portrait::before {
-  content:"";display:block;width:100%;height:100%;background:url('/conductor/assets/models/round-v4.webp') var(--portrait-x) var(--portrait-y)/400% 400% no-repeat;
-  transform:scale(1.065)
+.dshc-avatar {background:var(--dsw-alias-bg-layer-2,#d5edf7);color:var(--dsw-alias-label-secondary,#536077);font-weight:650}
+.dshc-bot-face>.dshc-avatar-photo {display:block;width:100%;height:100%;object-fit:cover;background:var(--dsw-alias-bg-layer-2,#eef2f8)}
+.dshc-bot-face>.dshc-model-portrait,.dshc-avatar>.dshc-avatar-atlas {
+  display:block;position:absolute;max-width:none;max-height:none;object-fit:fill;border-radius:0
 }
-.dshc-avatar>.dshc-avatar-atlas {object-fit:fill;max-width:none;max-height:none;border-radius:0}
 .dshc-bot-picks .dshc-bot-search {flex-basis:100%;color:inherit;font:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:6px 8px}
 .dshc-face-stack {display:inline-flex;align-items:center;padding:2px;flex:none}
-.dshc-face-stack .dshc-bot-face {outline:2px solid var(--dsw-alias-bg-base,#fff)}
+.dshc-face-stack .dshc-bot-face {box-shadow:0 0 0 2px var(--dsw-alias-bg-base,#fff)}
 .dshc-face-stack .dshc-bot-face+.dshc-bot-face {margin-inline-start:-7px}
 .dshc-bot-picks {display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.dshc-bot-pick {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 9px 4px 5px;border-radius:99px;border:1px solid var(--group-line);background:var(--group-sheet);color:inherit;font:inherit;cursor:pointer}
+.dshc-bot-pick {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 9px 4px 5px;border-radius:99px;corner-shape:round;border:1px solid var(--group-line);background:var(--group-sheet);color:inherit;font:inherit;cursor:pointer}
 .dshc-bot-pick>span:nth-child(2) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .dshc-bot-pick[aria-pressed=true],.dshc-lead-tag,.dshc-chat-mention {background:color-mix(in srgb,#739cfa 19%,transparent);color:inherit}
 .dshc-bot-pick[aria-pressed=true] {border-color:#7095ef}
@@ -833,7 +833,7 @@ window.__ModuleLoader__.load({
 .dshc-profile-form>.dshc-btn {justify-self:start}
 .dshc-profile-hero {display:flex;align-items:center;gap:12px}
 .dshc-profile-hero small {display:block}
-.dshc-avatar-edit {padding:3px;border-radius:50%}
+.dshc-avatar-edit {display:inline-flex;align-items:center;justify-content:center;padding:3px;border-radius:50%;corner-shape:round}
 .dshc-settings-block {display:grid;gap:7px;border:1px solid var(--group-line);border-radius:10px;padding:10px}
 .dshc-directory>.dshc-settings-block,.dshc-room-details fieldset>.dshc-btn,.dshc-room-details fieldset>.dshc-settings-block {margin-top:12px}
 .dshc-settings-block h3 {font-size:13px;margin:0}
@@ -843,7 +843,7 @@ window.__ModuleLoader__.load({
 .dshc-group-replies {display:grid;gap:13px}
 .dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;padding-inline-start:41px}
 .dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,650px);align-items:start;gap:7px 12px}
-.dshc-group-reply>.dshc-bot-face {grid-column:1;grid-row:2}
+.dshc-group-reply>.dshc-bot-face,.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:1/span 2}
 .dshc-group-reply-main {display:contents}
 .dshc-group-reply-name {grid-column:2;grid-row:1;font:600 13px/1.45 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-primary,#1a2231)}
 .dshc-group-bubble {grid-column:2;grid-row:2;justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;padding:11px 15px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#17212f) 6%,var(--dsw-alias-bg-base,#fff));overflow-wrap:anywhere}
@@ -854,6 +854,11 @@ window.__ModuleLoader__.load({
 .dshc-model-field {margin-top:4px}
 .dshc-model-trigger,.dshc-model-menu {box-sizing:border-box;width:100%;background:var(--group-sheet);color:inherit;border:1px solid var(--group-line);border-radius:9px}
 .dshc-model-trigger {display:flex;align-items:center;gap:7px;padding:6px 9px;text-align:left;cursor:pointer;font:inherit}
+.dshc-model-icon {
+  display:grid;place-items:center;flex:none;width:26px;height:26px;overflow:hidden;
+  border-radius:50%;corner-shape:round;background:#fff;color:#344155;font-size:13px;font-weight:650
+}
+.dshc-model-icon img {display:block;width:18px;height:18px;object-fit:contain}
 .dshc-model-menu {margin-top:4px;padding:6px}
 .dshc-model-results {max-height:200px;overflow:auto;padding-top:2px}
 .dshc-model-results h3,.dshc-model-results p {font-size:11px;padding:3px 6px;margin:2px;color:var(--group-muted)}
@@ -1027,7 +1032,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-dock-subhead [aria-pressed=true],.dshc-attention {color:var(--dsw-alias-label-info,#335ed9);background:color-mix(in srgb,#6394ff 13%,var(--dsw-alias-bg-base,#fff))}
 .dshc-attention {font-weight:550;font-size:11px;border-radius:6px;padding:2px 6px;white-space:nowrap}
 .dshc-attention[data-reason=delivery] {background:color-mix(in srgb,#f7ae3e 17%,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,#894405)}
-.dshc-linked {background:#20ad79;flex:none;width:7px;height:7px;border-radius:50%}
+.dshc-linked {background:#20ad79;flex:none;width:7px;height:7px;border-radius:50%;corner-shape:round}
 .dshc-conductor-dock svg {flex:none}
 .dshc-conductor-dock button:focus-visible {outline:2px solid #7195fc;outline-offset:-2px}
 .dshc-dock-results .dshc-face-stack {width:38px;height:38px;position:relative;display:grid;place-items:center}
@@ -1055,7 +1060,7 @@ button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:
 .dshc-mention-option small {color:var(--dsw-alias-label-secondary,#5d687a);font-size:11px}
 .dshc-mention-option .dshc-row-copy {min-width:0}
 .dshc-mention-option strong,.dshc-mention-option small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshc-mention-icon {flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--dsw-alias-bg-layer-2,#eef2f7);color:var(--dsw-alias-label-secondary,#5d687a)}
+.dshc-mention-icon {flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-bg-layer-2,#eef2f7);color:var(--dsw-alias-label-secondary,#5d687a)}
 [data-composer-card]:has(.dshc-mention-menu) {margin-block-start:var(--dshc-mention-space,0px)}
 .dshc-room-page .dshc-room-details:has(.dshc-review) {width:min(100%,1040px);max-width:1040px;box-sizing:border-box}
 .dshc-review {display:grid;gap:14px;container-type:inline-size}
@@ -1140,8 +1145,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-create-steps [data-active=true] {color:var(--group-ink);font-weight:660}
 .dshc-profile-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .dshc-avatar-dialog-choices {display:flex;gap:8px;flex-wrap:wrap}
-.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:1/span 2}
-.dshc-reply-avatar {display:grid;place-items:center;width:32px;height:32px;border:0;padding:0;background:none;border-radius:50%;cursor:pointer}
+.dshc-reply-avatar {display:grid;place-items:center;width:32px;height:32px;border:0;padding:0;background:none;border-radius:50%;corner-shape:round;cursor:pointer}
 .dshc-reply-avatar:hover,.dshc-reply-avatar:focus-visible {outline:2px solid #7095ef;outline-offset:2px}
 .dshc-group-reply-name {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dshc-group-progress {display:grid;gap:4px;max-width:580px;margin-inline-start:41px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);border-radius:10px}
@@ -1175,16 +1179,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
   color: var(--dsw-alias-label-secondary, #5c6169);
   background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035));
   border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-  border-radius: 999px; padding: 3px 10px;
+  border-radius: 999px;corner-shape:round; padding: 3px 10px;
 }
-.dshc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dshc-status, #8b949e); box-shadow: 0 0 0 2px var(--dshc-status-soft, rgba(139,148,158,.22)); }
+.dshc-dot { width: 7px; height: 7px; border-radius: 50%;corner-shape:round; background: var(--dshc-status, #8b949e); box-shadow: 0 0 0 2px var(--dshc-status-soft, rgba(139,148,158,.22)); }
 .dshc-header-actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .dshc-settings {
   display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap;
   color: var(--dsw-alias-label-tertiary, #81858c);
   background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035));
   border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-  border-radius: 999px; padding: 4px 6px 4px 12px;
+  border-radius: 999px;corner-shape:round; padding: 4px 6px 4px 12px;
 }
 .dshc-settings input {
   width: 54px; font: inherit; font-size: 12px; text-align: right; box-sizing: border-box;
@@ -1238,13 +1242,12 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-card[data-status="failed"] { border-color: rgba(229,83,75,.38); }
 .dshc-card[data-status="terminated"] { border-color: rgba(217,119,87,.42); }
 .dshc-cardhead { display: flex; align-items: center; gap: 10px; }
-.dshc-avatar { display: inline-flex; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
 .dshc-id { min-width: 0; flex: 1; }
 .dshc-name { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .dshc-callsign { margin-top: 1px; font-size: 11px; color: var(--dsw-alias-label-tertiary, #81858c); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .dshc-pill {
   flex: none; display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11.5px; font-weight: 500; border-radius: 999px; padding: 2px 9px;
+  font-size: 11.5px; font-weight: 500; border-radius: 999px;corner-shape:round; padding: 2px 9px;
   color: var(--dshc-status, #8b949e);
   background: var(--dshc-status-soft, rgba(139,148,158,.13));
   border: 1px solid var(--dshc-status-ring, rgba(139,148,158,.32));
@@ -1329,7 +1332,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-page { padding-left: 36px; padding-right: 36px; }
 .dshc-inner { max-width: 1380px; }
 .dshc-head { position: relative; overflow: hidden; align-items: center; min-height: 184px; padding: 26px 30px; border-radius: 20px; color: #f4f8f7; background: radial-gradient(ellipse at 17% 5%, #2a6873 0, transparent 42%), linear-gradient(115deg, #102d3a, #0c2333 68%, #163e4a); box-shadow: 0 18px 42px rgba(14,42,53,.16); }
-.dshc-head::after { content: ''; position: absolute; right: -90px; bottom: -160px; width: 380px; height: 380px; border: 1px solid rgba(173,224,221,.16); border-radius: 50%; box-shadow: 0 0 0 35px rgba(173,224,221,.035), 0 0 0 70px rgba(173,224,221,.025), 0 0 0 105px rgba(173,224,221,.02); pointer-events: none; }
+.dshc-head::after { content: ''; position: absolute; right: -90px; bottom: -160px; width: 380px; height: 380px; border: 1px solid rgba(173,224,221,.16); border-radius: 50%;corner-shape:round; box-shadow: 0 0 0 35px rgba(173,224,221,.035), 0 0 0 70px rgba(173,224,221,.025), 0 0 0 105px rgba(173,224,221,.02); pointer-events: none; }
 .dshc-headline, .dshc-header-actions { position: relative; z-index: 1; }
 .dshc-headline { gap: 22px; }
 .dshc-captain-wrap { position: relative; flex: none; display: block; }
@@ -1362,15 +1365,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-cardhead { gap: 12px; }
 .dshc-name { font-size: 14px; }
 .dshc-callsign { margin-top: 4px; font-size: 10px; letter-spacing: .04em; }
-.dshc-avatar { position: relative; align-items:center; justify-content:center; color:var(--dsw-alias-label-secondary,#536077); font-weight:650; border-radius: 50%; overflow: hidden; background: var(--dsw-alias-bg-layer-2, #d5edf7); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2, rgba(0,0,0,.08)); }
-.dshc-avatar-atlas { position: absolute; width: 400%; height: 300%; max-width: none; object-fit: fill; }
 .dshc-task { min-height: 0; line-height: 1.55; }
 .dshc-card[data-status="idle"] .dshc-meta { display: none; }
 .dshc-card[data-status="idle"] .dshc-actions { padding-top: 0; border-top: 0; }
 .dshc-actions { border-top: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); padding-top: 10px; }
 .dshc-actions-hint { color: var(--dsw-alias-label-tertiary, #81858c); }
 .dshc-availability { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-availability-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #d3a35a; }
+.dshc-availability-dot { width: 6px; height: 6px; flex: none; border-radius: 50%;corner-shape:round; background: #d3a35a; }
 .dshc-availability[data-availability="available"] .dshc-availability-dot { background: #39b980; }
 .dshc-availability[data-availability="loading"] .dshc-availability-dot { background: #9aa4ad; }
 .dshc-dispatch {
@@ -1416,11 +1417,19 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-bar .dshc-tab { margin:0; border:0; border-radius:8px; padding:7px 12px; }
 .dshc-bar .dshc-tab[data-active="true"] { color:var(--dsw-alias-label-primary,#173f44); background:var(--dsw-alias-bg-layer-2,#e5f0ec); }
 .dshc-page { padding:calc(var(--dsh-frame-top-clearance,48px) + 4px) clamp(12px,2.4vw,32px) 16px; }
-.dshc-portraits button { width:40px;height:40px;display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:50%; cursor:pointer; padding:2px; }
+.dshc-portraits button { box-sizing:border-box;width:40px;height:40px;display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:50%;corner-shape:round; cursor:pointer; padding:2px; }
 .dshc-portraits button:hover {background:var(--group-well)}
 .dshc-avatar-dialog-choices button[aria-pressed="true"],.dshc-portraits button[aria-pressed="true"] {border-color:#5684f7;box-shadow:0 0 0 1px #5684f7}
 .dshc-portraits button:focus-visible {outline:2px solid #5684f7;outline-offset:1px}
-.dshc-portraits { display:grid; grid-template-columns:repeat(auto-fill,minmax(40px,1fr));justify-items:center;gap:8px;padding:6px 0;max-width:384px; }
+.dshc-portrait-groups {display:flex;flex-wrap:wrap;gap:16px 20px}
+.dshc-portraits {display:grid;grid-template-columns:repeat(3,40px);gap:9px;margin-top:10px}
+.dshc-portrait-groups>div+div .dshc-portraits {grid-template-columns:repeat(4,40px)}
+.dshc-portrait-groups>div+div {padding-inline-start:20px;border-inline-start:1px solid var(--group-line)}
+@media(max-width:460px) {
+  .dshc-portrait-groups {flex-direction:column}
+  .dshc-portrait-groups .dshc-portraits,.dshc-portrait-groups>div+div .dshc-portraits {grid-template-columns:repeat(auto-fit,minmax(40px,1fr));justify-items:center;max-width:288px}
+  .dshc-portrait-groups>div+div {padding-inline-start:0;border-inline-start:0}
+}
 .dshc-fleet-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:12px 0; }
 @media(max-width:720px) { .dshc-brand h1 { font-size:16px; } .dshc-bar .dshc-tab { padding:7px 8px; } }
       `
@@ -1477,6 +1486,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         h('circle', { cx: 80, cy: 17, r: 2.1, fill: '#d9f0ff', opacity: 0.4 })))
     }
 
+    // Measure the painted disks inside each sheet. Percentages keep the same crop
+    // at every UI size and keep the paper between adjacent portraits out of view.
+    function diskCrop(width, height, x, y, diameter) {
+      const percent = n => n * 100 / diameter + '%'
+      return { width: percent(width), height: percent(height), left: percent(diameter / 2 - x), top: percent(diameter / 2 - y) }
+    }
+
     function CrewAvatar({ crew, size = 46 }) {
       // The OpenCode and Cursor portraits occupy each other's atlas cells.
       const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
@@ -1485,7 +1501,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
         h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
         h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
-          style: { left: `${-(index % 4) * 100}%`, top: `${-Math.floor(index / 4) * 100}%` },
+          style: diskCrop(1448, 1086, 181 + (index % 4) * 362, 181 + Math.floor(index / 4) * 362, 332),
           onError: event => { event.currentTarget.style.display = 'none' } }))
     }
 
@@ -1738,27 +1754,31 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       return '?'
     }
 
-    // Row-major cells in round-v4.webp. Persist names, not coordinates.
+    // These model keys and the original numeric crew choices are both persisted.
+    // Reuse the exact same artwork and expose each portrait only once in the gallery.
+    const classicFaces = new Map([
+      ['gpt', 'codex'], ['claude', 'claude-code'], ['gemini', 'gemini'], ['grok', 'grok'],
+      ['kimi', 'kimi'], ['qwen', 'qwen'], ['generic', 'workbuddy'],
+    ].map(([key, id]) => [key, CREW.findIndex(crew => crew.id === id)]))
+    // Centers in the 1254 x 1254 chibi sheet. The painted circles are not on a uniform grid.
     const MODEL_FACES = [
-      ['deepseek', 'DeepSeek'], ['gpt', 'GPT'], ['claude', 'Claude'], ['gemini', 'Gemini'],
-      ['grok', 'Grok'], ['kimi', 'Kimi'], ['glm', 'GLM'], ['qwen', 'Qwen'],
-      ['hunyuan', 'Hunyuan'], ['llama', 'Llama'], ['mimo', 'MiMo'], ['stepfun', 'StepFun'],
-      ['doubao', 'Doubao'], ['minimax', 'MiniMax'], ['ark', 'Ark Code'], ['generic', null],
+      ['deepseek', 'DeepSeek', 220, 211], ['glm', 'GLM', 626, 211], ['hunyuan', 'Hunyuan', 1033, 211],
+      ['llama', 'Llama', 220, 628], ['mimo', 'MiMo', 626, 628], ['stepfun', 'StepFun', 1033, 628],
+      ['doubao', 'Doubao', 218, 1042], ['minimax', 'MiniMax', 624, 1042], ['ark', 'Ark Code', 1033, 1042],
     ]
-    const faceCells = new Map(MODEL_FACES.map(([key], index) => [key, index]))
+    const faceCrops = new Map(MODEL_FACES.map(([key, , x, y]) => [key, diskCrop(1254, 1254, x, y, 384)]))
 
     function PortraitChoices({ value, onChoose, disabled }) {
+      const selected = classicFaces.get(value) ?? value
       const choice = (key, label) => h('button', {
-        key, type: 'button', disabled, title: label, 'aria-label': key === 'generic' ? label : label + t(' 头像'),
-        'aria-pressed': value === key, onClick: () => onChoose(key),
+        key, type: 'button', disabled, title: label, 'aria-label': label + t(' 头像'),
+        'aria-pressed': selected === key, onClick: () => onChoose(key),
       }, h(BotAvatar, { bot: { avatar: key }, size: 34 }))
-      return h(React.Fragment, null,
-        h('h3', null, t('模型头像')),
-        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('模型头像') },
-          ...MODEL_FACES.map(([key, label]) => choice(key, label || t('通用头像')))),
-        h('h3', null, t('经典头像')),
-        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t('经典头像') },
-          ...CREW.map((crew, index) => choice(index, crew.name))))
+      const group = (title, choices) => h('div', null, h('h3', null, t(title)),
+        h('div', { className: 'dshc-portraits', role: 'group', 'aria-label': t(title) }, ...choices))
+      return h('div', { className: 'dshc-portrait-groups' },
+        group('模型头像', MODEL_FACES.map(([key, label]) => choice(key, label))),
+        group('经典头像', CREW.map((crew, index) => choice(index, crew.name))))
     }
 
     const nativePost = (action, data, signal) => api('/native/' + action, {
@@ -1770,17 +1790,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     const roomChanges = new Set()
 
     function BotAvatar({ bot, size = 36 }) {
-      const custom = Number.isInteger(bot.avatar) && CREW[bot.avatar]
-      const cliAvatar = bot.kind === 'cli' && CREW.find(crew => crew.id === bot.agentId)
-      const manual = faceCells.has(bot.avatar)
-      const crew = custom || (!manual && cliAvatar)
-      const portrait = manual ? bot.avatar : faceCells.has(bot.portrait) ? bot.portrait : 'generic'
-      const cell = faceCells.get(portrait)
+      const cli = bot.kind === 'cli' ? CREW.findIndex(crew => crew.id === bot.agentId) : -1
+      const key = bot.avatar ?? (cli >= 0 ? cli : bot.portrait)
+      const crop = faceCrops.get(key)
+      const crewIndex = Number.isInteger(key) ? key : classicFaces.get(key)
+      const crew = CREW[crewIndex] ?? CREW[classicFaces.get('generic')]
       return h('span', { className: 'dshc-bot-face', style: { width: size, height: size }, 'aria-hidden': true },
         bot.avatarUrl ? h('img', { className: 'dshc-avatar-photo', src: bot.avatarUrl, width: size, height: size, alt: '' })
-          : crew ? h(CrewAvatar, { crew, size })
-            : h('span', { className: 'dshc-model-portrait', 'data-portrait': portrait,
-              style: { '--portrait-x': (cell % 4) * 100 / 3 + '%', '--portrait-y': Math.floor(cell / 4) * 100 / 3 + '%' } }))
+          : !crop ? h(CrewAvatar, { crew, size })
+            : h('img', { className: 'dshc-model-portrait', 'data-portrait': key,
+              src: '/conductor/assets/models/chibi.webp', alt: '', style: crop }))
     }
 
     function AvatarStack({ members, leadId, size = 28 }) {
@@ -1852,6 +1871,17 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       throw Error(t('图片过大，请换一张'))
     }
 
+    // Keep the model identity independent of a Bot's custom portrait. Some of
+    // the bundled marks use black ink, so give them a light circular surface.
+    function ModelIcon({ model }) {
+      const [failed, setFailed] = React.useState(null)
+      return h('span', { className: 'dshc-model-icon', 'aria-hidden': true },
+        model.logo && failed !== model.logo
+          ? h('img', { key: model.logo, src: '/conductor/logo/' + encodeURIComponent(model.logo), alt: '',
+            onError: () => setFailed(model.logo) })
+          : (model.name || model.id || '?').slice(0, 1).toUpperCase())
+    }
+
     function ModelPicker({ catalog, selection, choose, partial }) {
       const [open, setOpen] = React.useState(false)
       const [query, setQuery] = React.useState('')
@@ -1877,7 +1907,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       } },
         h('button', { type: 'button', className: 'dshc-model-trigger', 'aria-label': t('模型与连接') + (model ? ' · ' + model.name + ' · ' + (model.providerName || model.provider) : ''), 'aria-expanded': open,
           onClick: () => setOpen(!open) },
-          model && h(BotAvatar, { bot: model, size: 30 }),
+          model && h(ModelIcon, { model }),
           h('span', { className: 'dshc-row-copy' },
             h('strong', null, model?.name || (selection && !partial ? t('当前目录中没有此模型') : t('选择模型'))),
             model && h('small', null, model.providerName || model.provider)),
@@ -1894,7 +1924,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               h('h3', null, items[0].providerName || provider),
               ...items.map(item => h('button', { type: 'button', key: item.id, className: 'dshc-directory-row',
                 'aria-pressed': JSON.stringify([item.provider, item.id]) === selection, onClick: () => select(item) },
-                h(BotAvatar, { bot: item, size: 28 }),
+                h(ModelIcon, { model: item }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, item.name), item.name !== item.id && h('small', null, item.id)))))),
             matches.length === 0 && h('p', null, catalog.length || partial ? t('没有匹配的模型') : t('请先在 DSH 设置中配置模型连接')),
             matches.length > 60 && h('p', null, t('输入型号或连接名称可缩小范围')))))
