@@ -13,7 +13,7 @@ Commander sits between DSH's session list and the native conversation. Use the n
 
 ## Install in DSH
 
-The bilingual interface is available on the GitHub default branch. For versioned builds, see [GitHub Releases](https://github.com/MJorgin/dsh-agent-conductor/releases).
+**Upgrade to 0.8.0 or later** for DSH access checks on all Commander HTTP routes. Verify the installed version in Plugins. See [npm](https://www.npmjs.com/package/dsh-agent-conductor) or [GitHub Releases](https://github.com/MJorgin/dsh-agent-conductor/releases) for packaged builds.
 
 1. In DSH, open **插件** (Plugins) → **已安装** (Installed) → **添加插件** (Add plugin).
 2. Enter `https://github.com/MJorgin/dsh-agent-conductor` as the source and install it.
