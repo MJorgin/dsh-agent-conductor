@@ -1,122 +1,145 @@
-# dsh-agent-conductor
+![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-**Group chats, reusable Bots, and external CLI dispatch inside DeepSeek Harness.**
+[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [12 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
-[简体中文](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Interface language](#interface-language) · [Navigate Commander](#navigate-commander) · [CLI dispatch](#dispatch-to-external-clis)
+[![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+**Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Put Codex, Claude Code, OpenCode and your DSH models in one conversation. The supervisor Bot can delegate tasks in parallel and summarize the replies.
 
-![Three-column DSH workspace with the native sidebar, the Commander column, and a group conversation](docs/images/group-chat.png)
+> **Can we ship the CSV import?** Ask Patch to review the diff and Scout to check the tests. Summarize the risks. No edits.
 
-Commander sits between DSH's session list and the native conversation. Use the native composer to send attachments, reference files or sessions, and use Skills. The screenshots show a demo workspace in Chinese.
+![Release review in Commander. Codex flags a risk of data loss, Claude Code spots a missing test and the DeepSeek supervisor recommends holding the release.](docs/images/group-chat-en.png)
+
+*Example conversation rendered with Commander components and sample data. In DSH, your workspace list stays on the left.*
 
 ## Install in DSH
 
-**Upgrade to 0.8.0 or later** for DSH access checks on all Commander HTTP routes. Verify the installed version in Plugins. See [npm](https://www.npmjs.com/package/dsh-agent-conductor) or [GitHub Releases](https://github.com/MJorgin/dsh-agent-conductor/releases) for packaged builds.
+Configure a model in DSH first. **No external CLI is required** to start a group with model Bots.
 
-1. In DSH, open **插件** (Plugins) → **已安装** (Installed) → **添加插件** (Add plugin).
-2. Enter `https://github.com/MJorgin/dsh-agent-conductor` as the source and install it.
-3. Restart DSH if prompted, then open **Commander · Chats & Bots** (**指挥官 · 群聊与 Bot**) in the left sidebar.
+In **Plugins → Installed → Add plugin**, paste the repository URL and install. Restart DSH if prompted, then open **Commander · Chats & Bots** in the sidebar.
 
-The CLI equivalent installs the bundle into the desktop profile:
+```text
+https://github.com/MJorgin/dsh-agent-conductor
+```
+
+Or install from your terminal into the desktop profile.
 
 ```sh
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-The native group-chat integration was tested with DSH 0.2.3-alpha.2. All `/conductor` routes require DSH host admission through `connection.admit` and an owner session. The panel denies access if verification is unavailable.
-
-## Interface language
-
-In DSH, open **Settings → General → Language** and choose **English** or **中文**. Commander switches with DSH, including group setup, Bot profiles, the mention picker, CLI connections, and delivery controls. Group names, Bot names, and conversation history remain in their original language.
-
-## Navigate Commander
-
-- Select **Commander · Chats & Bots** in the left sidebar to open the current or most recently active group. Start with **+** at the top of the middle column to create a Bot or group.
-- Switch between **Groups**, **Bots**, and **Fleet** without leaving the conversation. Select **Pending** to see groups with questions, failed deliveries to retry, or suggested preferences to review. Select it again to show all groups.
-- Select a group to open it, a Bot to chat privately, or the pencil icon to edit a Bot in **Bots**. Ordinary DSH sessions hide the Commander column and restore the model picker.
+Check **Plugins** for **0.8.0 or later**. This version adds DSH access checks to all Commander HTTP routes. Native group chat was tested on DSH 0.2.3-alpha.2. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
 ## Create Bots and start a group
 
-1. Open **Bots → Create Bot**. Choose a DSH model or a saved CLI connection, then set a nickname, role, and avatar. A model Bot's display name combines its nickname and model, such as **小审-DeepSeek V4 Pro**. If the model list fails to load, choose **Reload models**. Your edits and saved binding stay intact.
-2. Choose **+ → Create group** in the middle column. Select members, confirm the supervisor, and link a workspace if needed. Select **Create and open** to go straight into the new conversation. A Bot can join multiple groups.
-3. Use the new group's starter guide or send your own task. Without a Bot mention, the supervisor replies and can delegate in parallel, wait for results, and summarize them. Type `@` to address one or more Bots, or choose **Everyone**. Select the recipients in the composer to add a mention to the draft. Bot direct chats display the Bot's model or CLI connection. Ordinary DSH sessions keep the model picker.
-4. Open the avatar stack in the chat header to manage members, review assignments and delivery failures, or change group settings. Click a message avatar to mention that Bot or start a direct chat.
+1. **Create a supervisor.** In **Bots → Create Bot**, select a DSH model and give it a nickname and role. Create two more Bots for review and testing. They can use the same model, different models or [CLI connections](#add-a-cli-bot-to-a-group).
+2. **Create a group.** Select **+ → Create group**, add the Bots and choose a **model Bot** as supervisor. Link the project workspace for file-based tasks, then select **Create and open**.
+3. **Try a task with no setup files.** Paste the example below without an `@` mention. The supervisor receives it first. Open **Assignments** in the chat header to see who did what.
 
-![The group-member picker opens above the DSH composer when typing an @ mention](docs/images/group-mention.png)
+```text
+A CSV import replaces all contacts, even if the file is empty.
+Ask one teammate to find the main risk and another to design a test.
+Wait for both replies. In two sentences, tell me whether to ship.
+```
 
-### Questions and delivery retries
+### Who replies?
 
-When a model Bot asks for clarification during a task, answer in the question card next to the group composer. The Bot resumes that task with your answer.
+| Your message | Who receives it |
+| --- | --- |
+| No Bot mention | The supervisor, who can delegate and summarize |
+| `@Patch` or several mentions | Only the selected group members |
+| **Everyone** in the `@` picker | Every Bot in the group, including the supervisor |
+| Direct message | That Bot in its own conversation |
 
-If a delivery stalls or times out, open **View delivery and retry**, then click **Retry failed deliveries**. Available partial output stays with the failed result. The retry targets failed deliveries in the latest eligible round.
+| Pick a teammate | Check the results |
+| --- | --- |
+| ![The mention picker shows Bots, files and chats above the composer](docs/images/group-mention-en.png) | ![The task board shows two returned assignments and a link to each result](docs/images/group-details-en.png) |
+| Type `@`, move with ↑ ↓ and press Enter to insert. Esc closes the picker. | Open **Assignments → View result** and choose **Follow up in group** to quote a result in a draft. |
 
-### Group details and history
-
-The Commander column stays in place while group details open on the right. The **Assignments** tab shows each assignment, its status, and the Bot's result.
-
-![The group details view displays completed assignments while the Commander column remains visible](docs/images/group-details.png)
-
-Groups linked to the same workspace can share its saved project rules, which take precedence over general Bot preferences. Each group and direct chat has its own history. A Bot's general preferences can be edited in its profile. When a Bot suggests a new preference from a group conversation, you decide whether to save it for reuse.
-
-The model picker shows the model’s logo, the provider logo, or an initial. Bot profiles and chat messages use round character portraits. In **Change avatar**, choose a model portrait, a classic crew portrait, or an uploaded image. **Follow model** or **Follow CLI** restores automatic selection. Your personal choice stays separate from the model picker. See the [portrait sources and usage terms](assets/models/NOTICE.md).
-
-Use **Groups → Legacy groups to upgrade** to migrate an old group. Its original messages and task cards are available under **Group details → Archived group history**.
+The native DSH composer supports attachments, file and session references, and Skills. The recipient control shows who will reply. Click a Bot's avatar to mention it or start a direct chat.
 
 ## Dispatch to external CLIs
 
+Commander supports **12 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy and [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`).
+
 ### Add a CLI Bot to a group
 
-Open **CLI connections** at the bottom of the middle column or choose a CLI in **Fleet**. Add and check a local CLI connection, with an optional absolute executable path and a 30-, 60-, or 120-minute default. Several Bots can share one connection. Sign-in and tool permissions are managed by the CLI. A Codex connection can also select a Codex model.
+1. Install and sign in to the CLI you want. In **CLI connections** at the bottom of Commander, choose **Add connection**. Use PATH detection or enter an absolute executable path.
+2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share a connection. Codex also supports choosing a model.
+3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the group's avatar stack. Mention it directly or ask the supervisor to delegate.
 
-Select **Create CLI Bot** on a saved connection to preselect it. Add it as a group member and select a model Bot as the supervisor. You can mention the CLI Bot directly or have the supervisor delegate and summarize its result. CLI Bots accept text tasks, including paths to files in the group's workspace. Each dispatch uses context from the current conversation, applicable project rules, and the Bot's general preferences.
+<img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
+
+CLI Bots take **text tasks**. To work on a file, link the workspace and include its path in the prompt. A dispatch can include relevant text from the current conversation, project rules and the Bot's general preferences.
 
 ### Dispatch a separate task
 
-Open **Fleet → Fleet activity** to see which CLIs DSH can find and follow runs started through `conductor_dispatch`. **Connect** and **Dispatch** open editable DSH drafts. Review the workspace and task before sending.
+Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect output or stop a task. **Connect** and **Dispatch** prepare editable DSH drafts. Include the context the CLI needs and check the workspace before sending.
 
-The bundle supports Codex, Claude Code, TraeCode, OpenCode, Gemini CLI, Cursor CLI, Kimi CLI, Qwen Code, Copilot CLI, WorkBuddy, Grok CLI, and Oh My Pi (`omp`). Install and sign in to the tools you plan to use. Detecting an executable only confirms that DSH can find it. Runs use the target CLI account's quota. [Oh My Pi installation](https://github.com/can1357/oh-my-pi#install)
+The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes the last 4,000 characters or fewer from each output stream. The fleet log saves these excerpts, completed-run summaries and your retention setting locally.
 
-Each dispatch defaults to **30 minutes**. For a long task, choose **60** or **120 minutes** in the Dispatch dialog, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` directly to `conductor_dispatch`. If the task times out, the tool returns the error along with bounded excerpts of stdout and stderr already received.
+## Navigate Commander
 
-The fleet log shows recent runs and lets you inspect results or stop a running task. Completed-run summaries, the last 4,000 characters per stream for timed-out runs, and the retention setting are saved locally. The standalone Skill below writes results to its calling session.
+- Select **Commander** to open the current or most recently active group. **Pending** filters for questions, failed deliveries and preference suggestions. Select it again to clear the filter.
+- **Bots** lets you edit profiles with the pencil icon or open a private chat. Reuse a Bot in multiple groups. Its display name includes the model, such as **Skipper-DeepSeek V4 Pro**.
+- **Review** lets you paste a draft or pick a long reply with **Review this draft**. Choose a model Bot to leave feedback on a specific paragraph.
+- **Ordinary DSH sessions** hide the middle column and bring back the model picker. Direct chats show the Bot's bound model or CLI.
+
+### Questions and delivery retries
+
+| When this happens | What to do |
+| --- | --- |
+| A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
+| Delivery stalls or times out | Open **View delivery and retry → Retry failed deliveries**. Only failed deliveries in the latest eligible round are retried. Available partial output is retained. |
+| The model list won't load | Select **Reload models**. The form preserves your edits and saved binding. |
+| You have a legacy group | Use **Groups → Legacy groups to upgrade**. Find original messages and task cards in **Group details → Archived group history**. |
+
+### Interface language
+
+Choose **English** or **中文** in **Settings → General → Language**. Names and past messages stay in their original language.
+
+<details>
+<summary>Bot portraits and model icons</summary>
+
+Model pickers show the model logo, provider logo or an initial. Bot profiles and messages use round portraits. In **Change avatar**, choose a model portrait, a classic portrait or an upload. **Follow model** and **Follow CLI** restore automatic selection. [Artwork credits and terms](assets/models/NOTICE.md)
+
+</details>
 
 ### Use the standalone Skill
 
-Copy the Skill into the project or global DSH skills directory. It uses Python's standard library.
+<details>
+<summary>Install the Python Skill from a checkout and preview a dispatch</summary>
+
+From the repository root, copy the Skill into the project or use `~/.dsh/skills/conductor/` for global installation. The script uses the Python standard library. On Windows, use it for CLIs that only provide npm `.cmd` shims.
 
 ```sh
 mkdir -p .dsh/skills/conductor
 cp -R skills/conductor/. .dsh/skills/conductor/
-```
-
-In a DSH conversation, try “Ask Codex to review this README.” From the terminal, you can check CLI availability with `doctor` and preview a dispatch with `--dry-run`.
-
-```sh
 python3 skills/conductor/scripts/dispatch.py doctor
 python3 skills/conductor/scripts/dispatch.py --dry-run codex "Review this README for clarity."
+```
+
+For a live task, ask DSH to have Codex review the README or run the following command with Oh My Pi installed.
+
+```sh
 python3 skills/conductor/scripts/dispatch.py --timeout-minutes 60 omp "Review this README for clarity."
 ```
 
-The target CLI receives the task and a working directory. Include the relevant context, files, and acceptance criteria in the prompt.
-
-<details>
-<summary>Workspace, model, and Windows settings</summary>
-
-- The bundle uses the active session's workspace first and falls back to `CONDUCTOR_CWD` when needed. The standalone script uses `CONDUCTOR_CWD` when set.
-- Set `CONDUCTOR_CODEX_MODEL` to override the Codex model. See the [Skill reference](skills/conductor/SKILL.md) for configuration details.
-- On Windows, use the standalone Skill for CLIs available only through npm `.cmd` shims.
+The Skill returns results to the calling session. Include files and acceptance criteria in the prompt. The plugin prefers the active workspace and falls back to `CONDUCTOR_CWD`. The script uses that variable when set. Set `CONDUCTOR_CODEX_MODEL` to override the Codex model. [Skill reference](skills/conductor/SKILL.md)
 
 </details>
 
 ## Data and verification
 
-Group settings and history are stored by your DSH instance. Messages and attachments sent to a Bot use its configured model connection. Tasks sent to external CLIs go to those tools and their providers. Avoid including credentials in messages or dispatch prompts.
+Each group and direct chat has its own history in DSH. Set rules for one group or share project rules across groups linked to a workspace. Both take precedence over general Bot preferences. Edit preferences in the Bot profile or approve a suggestion before reusing it across groups.
+
+Model requests and attachments go through the configured model connection. External tasks go to the selected CLI and its provider. Keep credentials out of prompts. All `/conductor` routes require DSH admission via `connection.admit` and an owner session. If DSH cannot verify access, Commander refuses the request.
 
 ```sh
 npm test
 python3 -m unittest discover -s tests
 ```
 
-Group chat borrows patterns and utilities from [DS-Bot](vendor/ds-bot/ORIGIN.md). The fleet uses [character art generated for this project](assets/crew-atlas.webp). The project is under the [MIT License](LICENSE).
+The cover illustration was generated with AI using the project's [captain](assets/captain.webp) as a reference. Group chat uses patterns and utilities from [DS-Bot](vendor/ds-bot/ORIGIN.md). [Fleet artwork](assets/crew-atlas.webp) · [Portrait credits](assets/models/NOTICE.md) · [MIT license for code](LICENSE)
+
+If Commander saved you a round of copy-pasting between terminals, [give it a star](https://github.com/MJorgin/dsh-agent-conductor). [Feedback and bug reports](https://github.com/MJorgin/dsh-agent-conductor/issues) are welcome.

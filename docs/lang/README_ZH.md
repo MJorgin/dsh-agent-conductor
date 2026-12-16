@@ -1,124 +1,145 @@
-# dsh-agent-conductor · 大肥鱼指挥官
+![大肥鱼指挥官，让模型和 CLI 在同一个群里协作](../images/commander-zh.webp)
 
-**在 DeepSeek Harness 里建群、管理 Bot，也可以派任务给外部 CLI。**
+[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [12 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
 
-[English](../../README.md) · [安装](#在-dsh-中安装) · [界面语言](#界面语言) · [指挥官导航](#指挥官导航) · [外部-cli-派遣](#外部-cli-派遣)
+[![npm 版本](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT 代码许可](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
-[![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml)
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+**大肥鱼指挥官**（`dsh-agent-conductor`）是 **DeepSeek Harness（DSH）** 的多智能体群聊插件。把 Codex、Claude Code、OpenCode 和 DSH 里的模型拉进同一个群。你发一条消息，主管 Bot 就能安排成员并行处理，收齐回复后在群里汇总。
 
-![DSH 群聊三栏，左侧是工作区和原生会话，中间是指挥官，右侧是群聊消息和原生发送栏](../images/group-chat.png)
+> **CSV 导入能上线吗？** 请让小审看改动，小测查测试，最后汇总风险。先别改文件。
 
-左边是 DSH 工作区和会话列表，中间是指挥官，右边直接聊天。图片、文件和会话引用、Skill 都可以通过 DSH 原生发送栏使用。配图使用演示工作区。
+![上线评审示例。Codex 发现空文件可能清空名单，Claude Code 找出漏测场景，DeepSeek 主管建议先别上线。](../images/group-chat.png)
+
+*配图使用指挥官组件和演示数据，聚焦中栏与对话区。实际使用时，DSH 左侧的工作区和会话列表仍然保留。*
 
 ## 在 DSH 中安装
 
-**请升级到 0.8.0 或更高版本**，以便由 DSH 校验指挥官所有 HTTP 路由的访问权限。安装后可在「插件」中核对版本。[npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor) · [GitHub 发布页](https://github.com/MJorgin/dsh-agent-conductor/releases)
+先在 DSH 配好一个可用模型。**只用模型 Bot 就能建群**，需要接入外部工具时再安装 CLI。
 
-1. 在 DSH 左栏打开「插件」，进入「已安装」，点击「添加插件」。
-2. 输入 `https://github.com/MJorgin/dsh-agent-conductor`，点「安装」。
-3. 如有提示，重启 DSH，再从左栏打开「**指挥官 · 群聊与 Bot**」。
+打开「插件 → 已安装 → 添加插件」，粘贴下方仓库地址并安装。按提示重启 DSH 后，从左栏打开「指挥官 · 群聊与 Bot」。
 
-命令行也可以把插件装到桌面配置。
+```text
+https://github.com/MJorgin/dsh-agent-conductor
+```
+
+也可以在终端用一条命令装到桌面配置。
 
 ```sh
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-原生群聊已在 DSH 0.2.3-alpha.2 上验证。所有 `/conductor` 路由均通过 DSH 宿主的 `connection.admit` 校验请求，且仅允许所有者会话访问。鉴权不可用时，面板会拒绝访问。
-
-## 界面语言
-
-在 DSH 打开「设置 → 通用设置 → 语言」，选择「中文」或「English」。指挥官的建群流程、Bot 资料、提及浮窗、CLI 连接和投递操作会随 DSH 一起切换。群名、Bot 名称和聊天记录仍按原文显示。
-
-## 指挥官导航
-
-- 点左栏「指挥官 · 群聊与 Bot」，右侧会打开当前群或最近有活动的群。第一次使用时，点中栏顶部的「＋」创建 Bot 或群聊。
-- 在中栏切换「群聊」「Bot」「舰队」时，右侧对话保留。点「待处理」只看有提问、投递待重试或偏好建议待确认的群，再点一次恢复全部。
-- 点群名打开群聊，点 Bot 名称打开私聊，点铅笔图标编辑资料。切到普通 DSH 会话时，中栏自动收起，发送栏恢复模型选择。
+请在「插件」中确认版本为 **0.8.0 或更高**。从 0.8.0 开始，指挥官的全部 HTTP 路由都由 DSH 校验访问权限。原生群聊已在 DSH 0.2.3-alpha.2 验证。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
 
 ## 创建 Bot 和群聊
 
-1. 打开「Bot → 创建 Bot」，选择 DSH 模型或已保存的 CLI 连接，填写昵称和分工，也可以更换头像。模型 Bot 的显示名由昵称和模型名组成，例如「小审-DeepSeek V4 Pro」。如果模型列表加载失败，点「重新加载模型」。重试会保留已填写的内容和原有绑定。
-2. 在中栏点「＋ → 创建群聊」，挑选成员、确认主管，可按需关联工作区。点「创建并打开」会直接进入新群。同一只 Bot 可以加入多个群。
-3. 新群有上手指南，也可以直接发任务。不点名时由主管接手，主管可以并行派工，等成员交回结果后汇总。输入 `@` 可以点名一位或多位 Bot，也可以选「所有人」。也可以点击发送栏的回复对象，把成员提及插入草稿。Bot 私聊显示绑定的模型或 CLI，普通 DSH 会话照常选模型。
-4. 点聊天标题旁的头像组，管理成员、查看分工和失败投递、调整群设置。点消息旁边的头像，可以提及这只 Bot 或和它单独对话。
+1. **创建主管。** 打开「Bot → 创建 Bot」，选一个 DSH 模型，填昵称和分工。再建两只 Bot，分别负责审查和测试。可以用同一个模型，也可以选不同模型或[接入 CLI](#让-cli-加入群聊)。
+2. **拉群。** 点中栏「＋ → 创建群聊」，选好成员，指定一只**模型 Bot** 担任主管。需要读写项目文件时，关联对应工作区。点「创建并打开」进入群聊。
+3. **试一次派工。** 直接粘贴下面的任务，不用准备文件，也不用逐个 `@`。主管先接手，点聊天标题旁的「分工」就能查看进度和回执。
 
-![在 DSH 原生发送栏输入 @ 后，成员候选浮窗贴着发送栏打开](../images/group-mention.png)
+```text
+CSV 导入会替换整个联系人名单，空文件也会覆盖。
+请安排一位成员指出最大的风险，另一位给出一条测试用例。
+等两位都回复后，用两句话告诉我能不能上线。
+```
 
-### 群内提问与失败重试
+### 谁会回复
 
-模型 Bot 在任务中需要你确认时，会在群聊发送栏旁显示问题卡片。提交答案后，同一只 Bot 会继续这项任务。
+| 你怎么发 | 谁来接手 |
+| --- | --- |
+| 不点名 | 主管接手，可以派工后汇总 |
+| `@小审` 或同时点名几位成员 | 只有被点名的成员回复 |
+| 在 `@` 浮窗中选「所有人」 | 全部群成员，包括主管 |
+| 点 Bot 私聊 | 只有这只 Bot 在独立会话中回复 |
 
-投递停滞或超时后，可以打开「查看投递与重试」，点击「重试失败投递」。已收到的部分输出会随失败结果保留。重试会处理最近一个仍可重试轮次中的失败投递。
+| 点名找人 | 查看分工 |
+| --- | --- |
+| ![输入 @ 后，在浮窗中选择成员、文件或对话](../images/group-mention.png) | ![值班板展示两项已交回的任务和各自的结果入口](../images/group-details.png) |
+| 输入 `@`，按 ↑ ↓ 选择，回车插入，Esc 收起。 | 打开「分工 → 查看结果」，点「带回群里追问」把回执引入草稿。 |
 
-### 群详情与历史
-
-群详情在右侧打开，中栏继续显示群聊和 Bot。「分工」里可以查看每项任务的状态和交回结果。
-
-![群详情的分工页展示两项已交回任务，中间的指挥官栏仍然可见](../images/group-details.png)
-
-同一工作区内的群可以共享明确保存的项目规则，项目规则优先于 Bot 的通用偏好。群聊与私聊分别保留自己的历史。Bot 的通用偏好可以手动编辑。Bot 从群聊提出新偏好时，由你确认是否同步。
-
-模型选择框和列表优先显示模型图标，缺失时使用连接方图标或首字。Bot 资料和消息使用圆形角色头像。在「更换头像」中可以选择模型头像、经典头像，或上传自己的图片。手选头像只影响这只 Bot，不会改变模型列表。点「跟随模型」或「跟随 CLI」可恢复自动匹配。[头像来源与使用条件](../../assets/models/NOTICE.md)
-
-已有旧群可以从「群聊 → 待升级的旧群」迁移。原消息和任务卡可以在「群详情」里的「旧群记录」查看。
+DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底部显示本条消息的回复对象。点消息旁的头像可以提及这只 Bot，或和它私聊。
 
 ## 外部 CLI 派遣
 
+**支持 12 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy 和 [Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）。
+
 ### 让 CLI 加入群聊
 
-点中栏底部的「CLI 连接」，或在「舰队」里选一个 CLI，添加连接并检测。可以留空可执行路径让 DSH 从 PATH 查找，也可以填写绝对路径。连接可设定 30、60 或 120 分钟的默认时限，由多个 Bot 共用。CLI 登录和工具权限由各自的程序管理。Codex 可在连接里指定模型。
+1. 在本机安装并登录要用的 CLI。点指挥官中栏底部的「CLI 连接 → 添加连接」，可从 PATH 自动查找，也可填写可执行文件的绝对路径。
+2. 保存后点「检测」。检测只确认程序可执行。登录、额度和工具权限由对应 CLI 管理。同一个连接可供多只 Bot 复用，Codex 还可以指定模型。
+3. 在已保存的连接下点「创建 CLI Bot」，再从群标题旁的头像组把它加进群。你可以直接 `@` 它，也可以让主管派工。
 
-在已保存的连接下点「创建 CLI Bot」，会自动选中该连接。创建后即可加入群聊。群主管由模型 Bot 担任。你可以 `@` CLI Bot，也可以让主管派工，CLI 回执会出现在群里，主管收到结果后再汇总。CLI Bot 支持文字任务。需要处理工作区文件时，可以在任务中提供路径。
+<img src="../images/cli-connections.png" width="635" alt="Codex 和 Claude Code 的连接、已绑定的 Bot 和创建 CLI Bot 入口">
 
-CLI Bot 的私聊、不同群的消息和分工分别保留。派工只带入当前会话的相关文字、适用的项目规则和 Bot 的通用偏好。
+CLI Bot 接收**文字任务**。需要处理文件时，先关联工作区，再在消息里写明文件路径。派工可以带入当前会话的相关文字、适用的项目规则和 Bot 通用偏好。
 
 ### 单独派遣
 
-打开「舰队 → 派工记录」，可查看本机能找到哪些 CLI，以及通过 `conductor_dispatch` 发出的任务进度。「连接」和「派遣」会打开一条可编辑的 DSH 草稿，核对工作区和任务后再发送。
+打开「舰队 → 派工记录」，查看 `conductor_dispatch` 的任务进度、检查输出或终止运行。「连接」和「派遣」会打开可以编辑的 DSH 草稿，补齐任务背景，核对工作区后再发送。
 
-支持 Codex、Claude Code、TraeCode、OpenCode、Gemini CLI、Cursor CLI、Kimi CLI、Qwen Code、Copilot CLI、WorkBuddy、Grok CLI 和 Oh My Pi（`omp`）。使用哪个 CLI，就安装并登录哪个。舰队页能检测可执行程序，登录状态由各 CLI 自己管理，任务消耗目标 CLI 的账号额度。[Oh My Pi 安装说明](https://github.com/can1357/oh-my-pi#install)
+默认时限为 **30 分钟**。长任务可选 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时后，回执会保留标准输出和错误输出的末尾内容，每路最多 4,000 个字符。输出摘录、已完成任务摘要和日志保留设置都保存在本机。
 
-单次派遣默认 **30 分钟**。长任务可以在「派遣」窗口选择 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时回执会附上已收到的标准输出和错误输出摘录。
+## 指挥官导航
 
-航海日志可以查看最近的任务回执，也能终止正在跑的任务。完成摘要、保留设置，以及超时任务的两路输出尾部（每路最多 4,000 字符）存放在本机。下面的独立 Skill 会把结果交回调用它的会话。
+- **群聊**。点左栏的指挥官，打开当前群或最近有活动的群。点「待处理」筛选待回答的问题、失败投递和待确认的偏好，再点一次恢复全部。
+- **Bot**。点铅笔编辑资料，点 Bot 名称私聊。同一只 Bot 可以加入多个群，显示名包含昵称和模型，例如「小舟-DeepSeek V4 Pro」。
+- **批点**。粘贴一份稿件，或在长回复下点「审校此稿」，选一只模型 Bot 针对具体段落留批注。
+- 切到**普通 DSH 会话**时，中栏自动收起，发送栏恢复模型选择。私聊显示 Bot 绑定的模型或 CLI。
+
+### 群内提问与失败重试
+
+| 遇到的问题 | 处理方法 |
+| --- | --- |
+| 模型 Bot 需要你补充信息 | 在发送栏旁的问题卡片中作答，Bot 会继续原任务。 |
+| 投递停滞或超时 | 点「查看投递与重试 → 重试失败投递」。只重试最近一个可重试轮次中的失败投递，保留已有的部分输出。 |
+| 模型列表没加载出来 | 点「重新加载模型」，保留已填内容和原有绑定。 |
+| 想迁移旧群 | 打开「群聊 → 待升级的旧群」。升级后在「群详情 → 旧群记录」查看原消息和任务卡。 |
+
+### 界面语言
+
+在 DSH「设置 → 通用设置 → 语言」中选择「中文」或「English」。群名、Bot 名和历史消息保留原文。
+
+<details>
+<summary>Bot 头像和模型图标</summary>
+
+选模型时优先显示模型图标，缺失时用连接方图标或首字。Bot 资料和消息使用圆形头像。点「更换头像」，可选模型头像、经典头像或上传图片。点「跟随模型」或「跟随 CLI」恢复自动匹配。[头像来源与使用条件](../../assets/models/NOTICE.md)
+
+</details>
 
 ### 单独使用 Skill
 
-把 Skill 复制到项目的 DSH 技能目录，也可以放进全局的 `~/.dsh/skills/`。脚本仅使用 Python 标准库。
+<details>
+<summary>从源码安装 Python Skill，预览一次派工</summary>
+
+在仓库根目录把 Skill 复制到项目中。全局安装可放到 `~/.dsh/skills/conductor/`。脚本只用 Python 标准库。在 Windows 上，如果某个 CLI 仅提供 npm 的 `.cmd` 入口，可以走这个方式。
 
 ```sh
 mkdir -p .dsh/skills/conductor
 cp -R skills/conductor/. .dsh/skills/conductor/
-```
-
-安装后，可以在 DSH 里说「让 Codex 检查一下这份 README 是否容易上手」。从终端使用时，`doctor` 检查本机 CLI，`--dry-run` 预览派发命令。
-
-```sh
 python3 skills/conductor/scripts/dispatch.py doctor
 python3 skills/conductor/scripts/dispatch.py --dry-run codex "检查这份 README 是否容易上手"
+```
+
+实际派工时，可以在 DSH 里说「让 Codex 检查 README 是否容易上手」。已安装 Oh My Pi 时，也可以运行下面的命令。
+
+```sh
 python3 skills/conductor/scripts/dispatch.py --timeout-minutes 60 omp "检查这份 README 是否容易上手"
 ```
 
-外部 CLI 能看到派发时指定的任务和工作区。派工时把目标、相关文件和验收条件写清楚。
-
-<details>
-<summary>工作目录、模型与 Windows 配置</summary>
-
-- 插件优先使用当前会话的工作区，取不到时读取 `CONDUCTOR_CWD`。单独运行脚本时，可用这个变量指定工作目录。
-- 可用 `CONDUCTOR_CODEX_MODEL` 指定 Codex 模型。配置方式见 [Skill 说明](../../skills/conductor/SKILL.md)。
-- Windows 上如果某个 CLI 只提供 npm 的 `.cmd` 启动入口，可用独立 Skill 派遣。
+Skill 会把结果交回调用它的会话。派工时写清相关文件和验收条件。插件优先使用当前会话的工作区，取不到时读取 `CONDUCTOR_CWD`。独立脚本优先读取这个变量。可用 `CONDUCTOR_CODEX_MODEL` 指定 Codex 模型。[Skill 说明](../../skills/conductor/SKILL.md)
 
 </details>
 
 ## 数据与验证
 
-群设置和历史由你的 DSH 实例保存。发给 Bot 的消息和附件会走该 Bot 配置的模型连接；派给外部 CLI 的任务会交给相应的 CLI 和服务商。发消息或派任务时请避免附带密钥。
+群聊与私聊各自保留历史，由你的 DSH 实例保存。可以单独设置群规则，也可以让关联到同一工作区的群共享明确保存的项目规则。两者都优先于 Bot 的通用偏好。通用偏好可手动编辑。Bot 从对话中提出的新偏好，由你确认后才会跨群复用。
+
+消息和附件通过所选模型连接发送。外部任务会交给对应的 CLI 及其服务商。请避免在消息和派工内容中附带密钥。所有 `/conductor` 路由都通过 DSH 的 `connection.admit` 校验，仅允许所有者会话访问。无法校验时拒绝请求。
 
 ```sh
 npm test
 python3 -m unittest discover -s tests
 ```
 
-群聊交互参考了 [DS-Bot](../../vendor/ds-bot/ORIGIN.md)，并复用了部分工具代码。舰队使用 [为本项目生成的角色头像](../../assets/crew-atlas.webp)。项目采用 [MIT 协议](../../LICENSE)。
+封面由 AI 参考项目原有的[船长形象](../../assets/captain.webp)生成。群聊参考了 [DS-Bot](../../vendor/ds-bot/ORIGIN.md) 的交互，并复用了部分工具代码。[舰队角色](../../assets/crew-atlas.webp) · [头像来源](../../assets/models/NOTICE.md) · [代码采用 MIT 许可](../../LICENSE)
+
+如果指挥官帮你省去了在终端之间来回复制的麻烦，欢迎[给项目点个 Star](https://github.com/MJorgin/dsh-agent-conductor)，或[分享用法、反馈问题](https://github.com/MJorgin/dsh-agent-conductor/issues)。

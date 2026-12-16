@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose docs/social-preview.png - fully self-drawn, no AI background needed."""
+"""Compose an optional programmatic alternative to docs/social-preview.jpg."""
 import random
 from pathlib import Path
 
@@ -14,10 +14,10 @@ GOLD_SOFT = (232, 205, 128)
 TEXT = (245, 247, 255)
 SUBTEXT = (208, 216, 246)
 
-TITLE = "dsh-agent-conductor"
-SUB_EN = "Dispatch work to 11 external agent CLIs from inside your DSH session"
-SUB_ZH = "在会话里指挥 11 家外部 agent CLI —— Codex · Claude Code · TraeCode 派活秒回"
-TAGS = ["Zero-install skill", "11 agent CLIs", "Auto-triggered", "Headless dispatch"]
+TITLE = "Commander for DeepSeek Harness"
+SUB_EN = "Bring Codex, Claude Code and other coding agents into one group chat."
+SUB_ZH = "大肥鱼指挥官让模型和 CLI 在群里分工，由主管汇总结果。"
+TAGS = ["Group chat", "CLI Bots", "Parallel tasks", "Draft review"]
 
 FONT_BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 FONT_REG = "/System/Library/Fonts/Supplemental/Arial.ttf"
