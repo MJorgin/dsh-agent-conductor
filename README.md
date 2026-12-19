@@ -78,6 +78,14 @@ Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect ou
 
 The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes the last 4,000 characters or fewer from each output stream. The fleet log saves these excerpts, completed-run summaries and your retention setting locally.
 
+### Supervisor review and rework
+
+In a group, the supervisor can attach `acceptanceCriteria` to each item passed to `conductor_delegate`. After a member returns a result, the supervisor reviews that assignment with `conductor_review_assignment`: `approve` accepts it, while `reject` requires a `reviewNote` and concrete `fixInstructions`, and automatically starts the next round with the same member or with `reassignTo`. A rework prompt includes the acceptance criteria, the review note and the fix instructions; for CLI Bots or when the work is reassigned to another member, it also includes a bounded excerpt (up to 4,000 characters) of the previous output. Reviews for the same member are serialized.
+
+`maxAttempts` (**1–5**, default **3**) can be set on one delegated task, for a new group (`create`), or for an existing group with the `max-attempts` command; each task keeps the limit it was created with. When a task reaches its limit, `reject` does not start another round: it returns `escalated` and asks the supervisor to use a question card so the user can choose to accept the current version, take over, or approve more work. Only after explicit user approval may the supervisor reject again with `allowExtraAttempt: true`; each such approval adds one round, up to the absolute cap of **8** rounds.
+
+Delegation previews are capped at 4,800 characters. The plugin stores up to **20,000 characters** of each assignment's output, which the supervisor can page through with `conductor_read_assignment`; characters beyond that storage limit are not retained. Group details report the attempt number, `maxAttempts`, `reviewStatus` and truncated-output metadata so the supervisor knows when to read more or escalate.
+
 ## Navigate Commander
 
 - Select **Commander** to open the current or most recently active group. **Pending** filters for questions, failed deliveries and preference suggestions. Select it again to clear the filter.
