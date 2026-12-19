@@ -1,6 +1,6 @@
 ![大肥鱼指挥官，让模型和 CLI 在同一个群里协作](../images/commander-zh.webp)
 
-[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [12 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
+[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [13 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT 代码许可](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -60,13 +60,15 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 
 ## 外部 CLI 派遣
 
-**支持 12 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy 和 [Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）。
+**支持 13 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy、[Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）和 Antigravity CLI（`agy`）。
 
 ### 让 CLI 加入群聊
 
 1. 在本机安装并登录要用的 CLI。点指挥官中栏底部的「CLI 连接 → 添加连接」，可从 PATH 自动查找，也可填写可执行文件的绝对路径。
-2. 保存后点「检测」。检测只确认程序可执行。登录、额度和工具权限由对应 CLI 管理。同一个连接可供多只 Bot 复用，Codex 还可以指定模型。
+2. 保存后点「检测」。检测只确认程序可执行。登录、额度和工具权限由对应 CLI 管理。同一个连接可供多只 Bot 复用，Codex、Gemini CLI 和 Antigravity CLI 还可以指定模型；Antigravity CLI 还支持在连接和 Bot 两级设置推理强度（`low`、`medium`、`high`、`xhigh`、`max`）。
 3. 在已保存的连接下点「创建 CLI Bot」，再从群标题旁的头像组把它加进群。你可以直接 `@` 它，也可以让主管派工。
+
+模型和思考强度支持两级设置：连接提供默认值，每只 Codex、Gemini CLI 或 Antigravity CLI Bot 都可以覆盖模型（Antigravity CLI Bot 还可以覆盖思考强度）；清空 Bot 覆盖会回退到连接的设置。Antigravity CLI 的编辑器会运行 `agy models` 自动发现可用模型，提供模型下拉框、联动的思考强度下拉框、刷新按钮和自定义输入兜底。探测默认 **30 秒**超时，成功结果在内存中缓存 **30 分钟**；手动刷新会跳过缓存。探测失败时（离线、未登录或输出格式异常），刷新失败不会丢弃上一次的有效缓存，仍可手动输入模型和思考强度。若所选模型不支持当前思考强度，编辑器会自动重置强度并给出提示。
 
 <img src="../images/cli-connections.png" width="635" alt="Codex 和 Claude Code 的连接、已绑定的 Bot 和创建 CLI Bot 入口">
 
