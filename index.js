@@ -35,6 +35,7 @@ const AGENTS = [
   { id: 'trae', name: 'TraeCode', argv: ['traecli', 'exec', '{task}'], install: 'TraeCode CLI：https://docs.trae.cn/cli_command-line-parameters' },
   { id: 'opencode', name: 'OpenCode', argv: ['opencode', 'run', '{task}'], install: 'npm i -g opencode-ai' },
   { id: 'gemini', name: 'Gemini CLI', argv: ['gemini', '-p', '{task}'], install: 'npm i -g @google/gemini-cli' },
+  { id: 'antigravity', name: 'Antigravity CLI', argv: ['agy', '-p', '{task}'], modelsArgv: ['agy', 'models'], install: '见 https://antigravity.google/docs/cli/reference/（安装后执行 agy login）' },
   { id: 'cursor', name: 'Cursor CLI', argv: ['cursor-agent', '-p', '{task}'], install: 'cursor.com/install' },
   { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'], install: 'npm i -g @moonshot-ai/kimi-code' },
   { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'], install: 'npm i -g @qwen-code/qwen-code' },
@@ -204,6 +205,17 @@ function buildArgv(agent, task, env = process.env) {
   if (agent.id === 'codex') {
     const model = env?.CONDUCTOR_CODEX_MODEL?.trim()
     if (model) argv.splice(2, 0, '-m', model) // codex exec -m <model> <task>
+  } else if (agent.id === 'gemini') {
+    const model = env?.CONDUCTOR_GEMINI_MODEL?.trim()
+    if (model) argv.splice(1, 0, '-m', model) // gemini -m <model> -p <task>
+  } else if (agent.id === 'antigravity') {
+    // Antigravity CLI (agy): optional model and reasoning effort go before -p.
+    const model = env?.CONDUCTOR_AGY_MODEL?.trim()
+    const effort = env?.CONDUCTOR_AGY_EFFORT?.trim()
+    const options = []
+    if (model) options.push('--model', model)
+    if (['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) options.push('--effort', effort)
+    if (options.length) argv.splice(1, 0, ...options) // agy --model <model> --effort <level> -p <task>
   }
   return argv
 }
@@ -228,6 +240,211 @@ async function resolveArgv0(subprocess, agent, argv, platform = process.platform
     throw new Error(`${agent.name} 只提供了 Windows npm shim（${executable}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
   }
   return [executable, ...argv.slice(1)]
+}
+
+/* ------------------------------------------------------------------ */
+/* CLI model discovery (declare modelsArgv on an AGENTS entry)          */
+/* ------------------------------------------------------------------ */
+
+/** Canonical order for Antigravity reasoning effort suffixes. */
+const AGY_EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max']
+// Real `agy models` startup/network latency measured at ~9.1s on success and
+// ~21.5s before reporting a login error; keep one bounded default above both.
+const MODEL_PROBE_TIMEOUT_MS = 30_000
+const MODEL_PROBE_TTL_MS = 30 * 60_000
+const MODEL_PROBE_STDOUT_LIMIT = 64_000
+const MODEL_PROBE_STDERR_LIMIT = 8_000
+const MODEL_PROBE_CACHE = new Map()
+const ANSI_ESCAPE = /\u001B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g
+const MODEL_TOKEN = /[A-Za-z][A-Za-z0-9]*(?:[._/-][A-Za-z0-9]+)+/g
+const MODEL_HEADER_WORDS = new Set([
+  'model', 'models', 'model-id', 'model-ids', 'model-name', 'model-names', 'model_id', 'model_name',
+  'id', 'ids', 'slug', 'slugs', 'identifier', 'name', 'names', 'label', 'labels', 'provider', 'providers',
+  'description', 'descriptions', 'effort', 'efforts', 'reasoning', 'reasoning-effort', 'reasoning-efforts',
+  'status', 'available', 'default', 'notes', 'comment', 'comments', 'supported', 'thinking', 'context',
+])
+
+/** Remove terminal styling without touching regular model identifiers. */
+function stripModelAnsi(text) {
+  return String(text).replace(ANSI_ESCAPE, '').replace(/\u001B\][^\u0007]*(?:\u0007|\u001B\\)/g, '')
+}
+
+/**
+ * Parse `agy models` output into deduplicated model records. Accepts plain
+ * slugs, list bullets, markdown emphasis and table rows; a trailing effort
+ * suffix (low|medium|high|xhigh|max) is folded into the base model's efforts.
+ * Unrecognised prose and headers produce no entries, so error text yields [].
+ *
+ * @param {string} stdout
+ * @returns {Array<{ id: string, label: string, efforts: string[] }>}
+ */
+export function parseAgyModelsOutput(stdout) {
+  if (typeof stdout !== 'string' || stdout.trim() === '') return []
+  const found = new Map()
+  const add = (token) => {
+    const suffix = /^(.*?)[-_.](low|medium|xhigh|high|max)$/i.exec(token)
+    const id = suffix ? suffix[1] : token
+    const effort = suffix ? suffix[2].toLowerCase() : null
+    if (!id || AGY_EFFORT_ORDER.includes(id.toLowerCase())) return
+    const key = id.toLowerCase()
+    let item = found.get(key)
+    if (!item) {
+      item = { id, label: id, efforts: new Set() }
+      found.set(key, item)
+    }
+    if (effort) item.efforts.add(effort)
+  }
+  for (const raw of stdout.split(/\r?\n/)) {
+    let line = stripModelAnsi(raw).replace(/[*`]/g, ' ').trim()
+    if (line === '') continue
+    // Long description cells must not trigger pathological regex backtracking.
+    if (line.length > 4096) line = line.slice(0, 4096)
+    // Comments and diagnostics can mention model-looking words; never surface them.
+    if (/^(?:#|\/\/)/.test(line)) continue
+    if (/^[|\s+\-=_─━═┄┅┈┉┌┐└┘├┤┬┴┼╭╮╰╯│┃┏┓┗┛┡┩┲┳┻┣┫]+$/.test(line)) continue
+    if (/^(?:error|fatal|panic|failed|failure|warning|warn|unavailable|please|no models?)\b/i.test(line)) continue
+    line = line.replace(/^[-*•·›>]+\s*/, '')
+    let picked = null
+    for (const match of line.matchAll(MODEL_TOKEN)) {
+      const token = match[0].replace(/[._-]+$/, '')
+      if (token.length > 160) continue
+      if (MODEL_HEADER_WORDS.has(token.toLowerCase())) continue
+      if (/^v\d+(?:\.\d+)+$/i.test(token)) continue
+      picked = token
+      break
+    }
+    if (!picked) {
+      // Also allow a bare single-token model id such as `gpt4` (must carry a digit).
+      for (const word of line.split(/\s+/)) {
+        const token = word.replace(/^[([{'"]+|[)\]}'",;:]+$/g, '')
+        if (/^[A-Za-z][A-Za-z0-9]*\d[A-Za-z0-9]*$/.test(token) && !MODEL_HEADER_WORDS.has(token.toLowerCase())) {
+          picked = token
+          break
+        }
+      }
+    }
+    if (picked) add(picked)
+  }
+  return [...found.values()].map(({ id, label, efforts }) => ({
+    id, label, efforts: AGY_EFFORT_ORDER.filter(level => efforts.has(level)),
+  }))
+}
+
+function cloneModelProbe(result) {
+  return {
+    ...result,
+    models: (result.models || []).map(model => ({ ...model, efforts: [...(model.efforts || [])] })),
+  }
+}
+
+function modelProbeFailure(agent, error) {
+  return { ok: false, supported: true, error, models: [] }
+}
+
+function describeModelProbeException(agent, error) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/Windows npm shim|\.cmd|\.bat/i.test(message) && /shim|PATHEXT|cannot|不能直接启动/i.test(message)) {
+    return 'Windows 的 .cmd/.bat shim 无法用于模型探测，请使用原生可执行文件或配置绝对路径'
+  }
+  if (/未安装|不在 PATH|ENOENT|not found|cannot find|not installed/i.test(message)) {
+    return `未找到 ${agent.name} 可执行文件，请确认已安装并在 PATH 中`
+  }
+  return `无法获取 ${agent.name} 模型列表，请手动输入模型名称`
+}
+
+function classifyModelProbeFailure(agent, stdout, stderr, outcome, error) {
+  const diagnostic = `${stderr}\n${stdout}\n${error instanceof Error ? error.message : String(error ?? '')}`
+  if (/(?:please\s+sign\s+in|sign\s+in|not\s+logged\s+in|login\s+required|not\s+authenticated|unauthenticated|unauthorized|authentication|请先登录|未登录)/i.test(diagnostic)) {
+    return `未登录 ${agent.name}，请先在终端登录后刷新模型列表`
+  }
+  if (/ENOENT|not found|not installed/i.test(diagnostic)) {
+    return `未找到 ${agent.name} 可执行文件，请确认已安装并在 PATH 中`
+  }
+  if (outcome?.signal) return `${agent.name} 模型探测进程被终止（${outcome.signal}）`
+  if (typeof outcome?.exitCode === 'number') return `获取 ${agent.name} 模型列表失败（退出码 ${outcome.exitCode}），请检查登录状态或手动输入`
+  return `获取 ${agent.name} 模型列表失败，请手动输入模型名称`
+}
+
+/**
+ * Discover models for a CLI whose AGENTS entry declares `modelsArgv`.
+ * Never throws: callers receive a structured result suitable for the panel.
+ * Successful live results are cached in-process by agent + executable; failed
+ * refreshes return an error object without replacing a still-valid cache entry.
+ */
+export async function probeCliModels(agent, {
+  executable, subprocess, platform = process.platform, timeoutMs = MODEL_PROBE_TIMEOUT_MS, refresh = false, ttlMs = MODEL_PROBE_TTL_MS,
+} = {}) {
+  if (!agent || typeof agent.id !== 'string' || agent.id === '') {
+    return { ok: false, supported: false, error: '未知的 CLI 类型', models: [] }
+  }
+  if (!Array.isArray(agent.modelsArgv) || agent.modelsArgv.length === 0) {
+    return { ok: true, supported: false, models: [] }
+  }
+  const override = typeof executable === 'string' ? executable.trim() : ''
+  const defaultExecutable = Array.isArray(agent.argv) && agent.argv[0] ? agent.argv[0] : agent.modelsArgv[0]
+  const key = `${agent.id}::${override || defaultExecutable}`
+  const now = Date.now()
+  const cached = MODEL_PROBE_CACHE.get(key)
+  if (!refresh && cached && cached.expiresAt > now) {
+    return { ...cloneModelProbe(cached.result), source: 'cache' }
+  }
+  if (!refresh && cached && cached.expiresAt <= now) MODEL_PROBE_CACHE.delete(key)
+  if (!subprocess || typeof subprocess.spawn !== 'function') {
+    return modelProbeFailure(agent, '宿主未提供子进程服务，无法获取模型列表')
+  }
+  const waitMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Math.floor(Number(timeoutMs)) : MODEL_PROBE_TIMEOUT_MS
+  const ttl = Number.isFinite(Number(ttlMs)) && Number(ttlMs) >= 0 ? Number(ttlMs) : MODEL_PROBE_TTL_MS
+  const template = [...agent.modelsArgv]
+  if (override) template[0] = override
+  let child
+  let timer
+  try {
+    const spawnArgv = await resolveArgv0(subprocess, agent, template, platform)
+    child = subprocess.spawn({
+      argv: spawnArgv,
+      cwd: process.cwd(),
+      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
+      graceMs: Math.min(waitMs, 2000),
+    })
+    if (!child) return modelProbeFailure(agent, `无法启动 ${agent.name} 探测模型列表`)
+    const out = { text: '', total: 0 }
+    const err = { text: '', total: 0 }
+    const capture = (target, limit, chunk) => {
+      const text = typeof chunk === 'string' ? chunk : String(chunk)
+      if (text === '') return
+      target.total += text.length
+      if (target.text.length >= limit) return
+      target.text += text.length <= limit - target.text.length ? text : text.slice(0, limit - target.text.length)
+    }
+    child.stdout?.setEncoding?.('utf8')
+    child.stdout?.on('data', chunk => capture(out, MODEL_PROBE_STDOUT_LIMIT, chunk))
+    child.stderr?.setEncoding?.('utf8')
+    child.stderr?.on('data', chunk => capture(err, MODEL_PROBE_STDERR_LIMIT, chunk))
+    try { child.stdin?.end() } catch { /* stdin may already be closed */ }
+    const settled = await Promise.race([
+      Promise.resolve(child.done).then(outcome => ({ kind: 'done', outcome }), error => ({ kind: 'error', error })),
+      new Promise(resolve => { timer = setTimeout(() => resolve({ kind: 'timeout' }), waitMs) }),
+    ])
+    clearTimeout(timer)
+    timer = null
+    if (settled.kind === 'timeout') {
+      try { child.terminate?.() } catch { /* process already gone */ }
+      return modelProbeFailure(agent, `获取 ${agent.name} 模型列表超时（${waitMs} 毫秒），请检查网络或手动输入模型名称`)
+    }
+    if (settled.kind === 'error' || !settled.outcome || settled.outcome.exitCode !== 0) {
+      try { child.terminate?.() } catch { /* process already gone */ }
+      return modelProbeFailure(agent, classifyModelProbeFailure(agent, out.text, err.text, settled.outcome, settled.error))
+    }
+    const models = parseAgyModelsOutput(out.text)
+    if (models.length === 0) return modelProbeFailure(agent, `未从 ${agent.name} 输出中解析到模型，请手动输入模型名称`)
+    const result = { ok: true, supported: true, source: 'live', fetchedAt: new Date().toISOString(), models }
+    MODEL_PROBE_CACHE.set(key, { result, expiresAt: Date.now() + ttl })
+    return cloneModelProbe(result)
+  } catch (error) {
+    if (timer) clearTimeout(timer)
+    try { child?.terminate?.() } catch { /* process already gone */ }
+    return modelProbeFailure(agent, describeModelProbeException(agent, error))
+  }
 }
 
 /**
@@ -633,8 +850,20 @@ export function apply(ctx) {
   const native = createNativeGroups({
     file: join(dirname(groupsPath()), 'conductor-native.json'), controller: getController, catalog: getCatalog, legacy: groups,
     cli: {
-      agents: AGENTS.map(({ id, name, argv, install }) => ({ id, name, bin: argv[0], install })),
+      agents: AGENTS.map(agent => ({
+        id: agent.id, name: agent.name, bin: agent.argv[0], install: agent.install,
+        modelsDiscovery: Boolean(agent.modelsArgv),
+      })),
       timeouts: DISPATCH_TIMEOUT_MINUTES,
+      async probeModels(options = {}) {
+        const agent = AGENTS.find(entry => entry.id === options.agentId)
+        if (!agent) return { ok: false, supported: false, error: '未知的 CLI 类型', models: [] }
+        let subprocess = null
+        try { subprocess = ctx.get('subprocess') } catch { /* service unavailable */ }
+        return probeCliModels(agent, {
+          executable: options.executable, subprocess, platform: process.platform, refresh: options.refresh === true,
+        })
+      },
       check(connection) {
         const agent = AGENTS.find(entry => entry.id === connection.agentId)
         return probeAgentAvailability({ ...agent, argv: [connection.executable || agent.argv[0]] }, ctx.get('subprocess'))
@@ -712,7 +941,12 @@ export function apply(ctx) {
       if (!agent) {
         throw new Error(`未知 agent "${args.agent}"；可用：${AGENTS.map((e) => e.id).join(', ')}`)
       }
-      let argv = buildArgv(agent, args.task, connection ? { CONDUCTOR_CODEX_MODEL: connection.model } : undefined)
+      let argv = buildArgv(agent, args.task, connection ? {
+        CONDUCTOR_CODEX_MODEL: connection.model,
+        CONDUCTOR_GEMINI_MODEL: connection.model,
+        CONDUCTOR_AGY_MODEL: connection.model,
+        CONDUCTOR_AGY_EFFORT: connection.effort,
+      } : undefined)
       if (connection?.executable) argv[0] = connection.executable
       // Enabling a Bot in chat does not grant Copilot unattended tool approval.
       if (connection && agent.id === 'copilot') argv = argv.slice(0, -1)

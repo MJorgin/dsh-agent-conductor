@@ -1,6 +1,6 @@
 ![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [12 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
+[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
 [![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -60,13 +60,15 @@ The native DSH composer supports attachments, file and session references, and S
 
 ## Dispatch to external CLIs
 
-Commander supports **12 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy and [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`).
+Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
 
 ### Add a CLI Bot to a group
 
 1. Install and sign in to the CLI you want. In **CLI connections** at the bottom of Commander, choose **Add connection**. Use PATH detection or enter an absolute executable path.
-2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share a connection. Codex also supports choosing a model.
+2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share a connection. Codex, Gemini CLI and Antigravity CLI also support choosing a model; Antigravity CLI additionally supports a reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`) on both the connection and each Bot.
 3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the group's avatar stack. Mention it directly or ask the supervisor to delegate.
+
+Model and reasoning effort can be set at two levels: a connection provides the defaults, and each Codex, Gemini CLI or Antigravity CLI Bot can override the model (Antigravity CLI Bots can also override reasoning effort). Clearing a Bot override falls back to its connection. For Antigravity CLI, the editor discovers available models by running `agy models`, then offers a model dropdown with a linked reasoning-effort dropdown, a refresh button and a custom-input fallback. Discovery times out after **30 seconds** and successful results are cached in memory for **30 minutes**. A manual refresh bypasses the cache; if discovery fails (offline, signed out or an unexpected output format), a failed refresh preserves the last valid cache and you can still enter a model and effort manually. When a selected model does not support the chosen effort, the editor resets the effort and shows a notice.
 
 <img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
 
