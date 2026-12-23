@@ -809,9 +809,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   async function delegate(sessionId, assignments, toolSignal) {
     if (!canDelegate(sessionId)) throw Error('只有正在处理群消息的主管可以派工')
     const coordination = pending.get(sessionId).coordination
-    const { room, target, message, references, signal, previous, recent, publish } = coordination
+    const { room, target, signal } = coordination
     if (!Array.isArray(assignments) || !assignments.length || assignments.length > 7) throw Error('每次请选择 1 到 7 位成员')
     const names = roster(room)
+    const history = target.tasks ??= []
     const seen = new Set()
     const planned = assignments.map(input => {
       const member = names.find(bot => bot.id === input?.memberId)
@@ -820,15 +821,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         throw Error('请为每位其他群成员指定一项具体任务，成员 ID 不能重复')
       }
       seen.add(member.id)
-      return { member, goal, acceptanceCriteria: clean(input?.acceptanceCriteria, 2000), maxAttempts: input?.maxAttempts }
+      // A repeated delegation can name either the original assignee or a later reviewer.
+      const matches = task => task.memberId === member.id && task.goal === goal
+      const existing = history.find(task => !task.parentTaskId && matches(task)) || history.findLast(matches)
+      return { member, goal, existing, acceptanceCriteria: clean(input?.acceptanceCriteria, 2000), maxAttempts: input?.maxAttempts }
     })
     coordination.calls = (coordination.calls || 0) + 1
     if (coordination.calls > MAX_DELEGATE_CALLS) throw Error('本次群消息的派工已结束，请根据收到的结果汇总')
-    const history = target.tasks ??= []
-    const fresh = planned.filter(({ member, goal }) => !history.some(task => !task.parentTaskId && task.memberId === member.id && task.goal === goal))
+    const fresh = planned.filter(item => !item.existing)
     if (history.length + fresh.length > MAX_TASKS_PER_ROUND) throw Error('本次群消息最多派出 ' + MAX_TASKS_PER_ROUND + ' 项分工')
-    const jobs = planned.map(({ member, goal, acceptanceCriteria, maxAttempts }) => {
-      const existing = history.find(task => !task.parentTaskId && task.memberId === member.id && task.goal === goal)
+    const jobs = planned.map(({ member, goal, acceptanceCriteria, maxAttempts, existing }) => {
       if (existing) return latestSubmission(history, existing)
       const task = createTaskRecord({
         id: randomUUID(), member, goal, acceptanceCriteria,
@@ -915,7 +917,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (task.reviewStatus === 'approved') {
       return JSON.stringify({ taskId: task.id, verdict: 'approved', reviewNote: task.reviewNote || reviewNote, alreadyApproved: true })
     }
-    if (verdict === 'approve') {
+    if (verdict === 'approve' && task.reviewStatus !== 'escalated') {
       task.reviewStatus = 'approved'
       task.reviewNote = reviewNote
       save()
@@ -925,7 +927,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const attempt = task.attempt || 1
     const baseMax = Math.min(coordination.maxAttempts, normalizeMaxAttempts(task.maxAttempts))
     const budgetReached = history.length >= MAX_TASKS_PER_ROUND
-    if (attempt >= baseMax || budgetReached) {
+    if (task.reviewStatus === 'escalated' || attempt >= baseMax || budgetReached) {
       if (task.reviewStatus !== 'escalated') {
         task.reviewStatus = 'escalated'
         task.reviewNote = reviewNote

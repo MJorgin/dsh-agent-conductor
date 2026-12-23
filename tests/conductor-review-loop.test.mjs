@@ -144,6 +144,8 @@ test('review ignores stale verdicts and duplicate requests even after reassignme
       assert.equal(JSON.parse(duplicate).id, current.id)
       assert.equal(JSON.parse(await n.reviewAssignment(sessionId, { ...reject, verdict: 'approve' })).id, current.id)
       assert.equal(JSON.parse(await n.delegate(sessionId, args))[0].id, current.id)
+      const toNewMember = [{ memberId: other.id, goal: args[0].goal }]
+      assert.equal(JSON.parse(await n.delegate(sessionId, toNewMember))[0].id, current.id)
       const approval = { taskId: current.id, verdict: 'approve', reviewNote: '完成' }
       assert.equal(JSON.parse(await n.reviewAssignment(sessionId, approval)).verdict, 'approved')
       assert.equal(JSON.parse(await n.reviewAssignment(sessionId, approval)).alreadyApproved, true)
@@ -366,6 +368,11 @@ test('hard stop after escalation, reassigned model context, output truncation an
       assert.equal(t3.attempt, 2)
       assert.equal(t3.maxAttempts, 2)
       assert.equal(t3.verdict, 'escalated')
+      const approveAfterStop = JSON.parse(await n.reviewAssignment(sessionId, {
+        taskId: t2.id, verdict: 'approve', reviewNote: '主管试图自行确认',
+      }))
+      assert.equal(approveAfterStop.verdict, 'escalated')
+      assert.equal(approveAfterStop.reviewNote, '仍有边界问题')
 
       // Finding 3: 20,000-char CLI output is readable all the way to _TAIL; 25,000-char reports storageTruncated + originalTotal
       const [c1] = JSON.parse(await n.delegate(sessionId, [{ memberId: cliBotId, goal: '输出两万字报告' }]))
