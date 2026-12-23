@@ -128,6 +128,7 @@ window.__ModuleLoader__.load({
       "正在获取模型列表…": "Loading models…",
       "正在刷新模型…": "Refreshing models…",
       "刷新模型": "Refresh models",
+      "路径已更改，点击「刷新模型」读取新列表。": "Path changed. Click “Refresh models” to load the new list.",
       "未能自动获取模型列表，可手动输入": "Could not load models automatically. You can enter one manually.",
       "可继续手动输入": "You can still enter a model manually.",
       "原思考强度不受新模型支持，已重置为默认": "The new model does not support the previous reasoning effort, so it was reset to default.",
@@ -1815,8 +1816,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     // Shared by the CLI connection editor and the CLI Bot form. Only agents
     // whose metadata opts into modelsDiscovery trigger a request; failures
     // surface a hint and leave the manual input path available.
-    function useCliModelDiscovery({ enabled, agentId, connectionId, executable }) {
-      const scope = `${agentId || ''}::${connectionId || ''}`
+    function useCliModelDiscovery({ enabled, agentId, connectionId, executable, manual = false }) {
+      const scope = JSON.stringify([agentId, connectionId, executable])
       const [state, setState] = React.useState({ scope: '', models: [], loading: false, loaded: false, error: '' })
       const requestRef = React.useRef(0)
       const load = async (refresh, reset = false) => {
@@ -1853,15 +1854,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         }
       }
       React.useEffect(() => {
-        if (!enabled) {
-          requestRef.current += 1
+        // Typing a draft executable path must never launch it. Clear stale choices
+        // and wait for the user to explicitly request a refresh.
+        if (!enabled || manual) {
           setState(previous => previous.scope === '' && !previous.loading && !previous.loaded && previous.models.length === 0 && !previous.error
             ? previous : { scope: '', models: [], loading: false, loaded: false, error: '' })
-          return undefined
+        } else {
+          load(false, true)
         }
-        load(false, true)
         return () => { requestRef.current += 1 }
-      }, [enabled, scope])
+      }, [enabled, scope, manual])
       const visible = enabled && state.scope === scope ? state : { models: [], loading: false, loaded: false, error: '' }
       return { ...visible, refresh: () => load(true, false) }
     }
@@ -2087,9 +2089,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const modelIsCustom = customModel || (cliModel !== '' && !discovery.models.some(item => item.id === cliModel))
       const cliModelSelectValue = modelIsCustom ? '__custom__' : cliModel
       const supportedEfforts = cliEffortChoices(discovery.models, modelIsCustom ? '__custom__' : cliModel)
-      const updateCliModel = value => {
-        if (value === '__custom__') { setCustomModel(true); return }
-        setCustomModel(false)
+      const updateCliModel = (value, typing = false) => {
+        if (!typing && value === '__custom__') { setCustomModel(true); return }
+        setCustomModel(typing)
         setCliModel(value)
         if (effort && !cliEffortChoices(discovery.models, value).includes(effort)) {
           setEffort('')
@@ -2161,13 +2163,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                         ...discovery.models.map(item => option(item.id, item.label || item.id)),
                         option('__custom__', t('自定义输入…'))),
                       modelIsCustom && h('input', {
-                        name: 'cliModel', value: cliModel, onChange: e => updateCliModel(e.target.value), maxLength: 160,
+                        name: 'cliModel', value: cliModel, onChange: e => updateCliModel(e.target.value, true), maxLength: 160,
                         placeholder: t('自定义输入…'),
                       }))
                     : h('input', {
                       name: 'cliModel',
                       value: cliModel,
-                      onChange: e => updateCliModel(e.target.value),
+                      onChange: e => setCliModel(e.target.value),
                       maxLength: 160,
                       placeholder: connection.agentId === 'gemini'
                         ? t('留空跟随连接默认；可填 pro / flash 或 settings.json 自定义别名')
@@ -2350,13 +2352,17 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const [effortNotice, setEffortNotice] = React.useState(false)
       const agent = cliAgents.find(item => item.id === agentId)
       const discoveryEnabled = Boolean(editor) && agent?.modelsDiscovery === true
-      const discovery = useCliModelDiscovery({ enabled: discoveryEnabled, agentId, connectionId: editor?.id || '', executable })
+      const pathChanged = executable.trim() !== (editor?.executable || '')
+      const discovery = useCliModelDiscovery({
+        enabled: discoveryEnabled, agentId, executable: executable.trim(),
+        connectionId: pathChanged ? '' : editor?.id || '', manual: pathChanged,
+      })
       const modelIsCustom = customModel || (model !== '' && !discovery.models.some(item => item.id === model))
       const modelSelectValue = modelIsCustom ? '__custom__' : model
       const supportedEfforts = cliEffortChoices(discovery.models, modelIsCustom ? '__custom__' : model)
-      const updateModel = value => {
-        if (value === '__custom__') { setCustomModel(true); return }
-        setCustomModel(false)
+      const updateModel = (value, typing = false) => {
+        if (!typing && value === '__custom__') { setCustomModel(true); return }
+        setCustomModel(typing)
         setModel(value)
         if (effort && !cliEffortChoices(discovery.models, value).includes(effort)) {
           setEffort('')
@@ -2430,6 +2436,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             h('fieldset', { disabled: busy, className: 'dshc-profile-form' },
               h('label', null, 'CLI', h('select', { value: agentId, disabled: Boolean(editor.id || focusAgent), onChange: e => {
                 setAgent(e.target.value)
+                setExecutable('')
                 setModel('')
                 setEffort('')
                 setCustomModel(false)
@@ -2438,6 +2445,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 ...cliAgents.map(item => option(item.id, item.name)))),
               h('label', null, t('连接名称'), h('input', { name: 'name', defaultValue: editor.name, maxLength: 60, placeholder: agent?.name })),
               h('label', null, t('可执行文件路径（可选）'), h('input', { name: 'executable', value: executable, onChange: e => setExecutable(e.target.value), placeholder: t('留空，从 PATH 查找 ') + (agent?.bin || '') })),
+              discoveryEnabled && pathChanged && !discovery.loaded && !discovery.loading &&
+                h('p', { role: 'status', className: 'dshc-dialog-note' }, t('路径已更改，点击「刷新模型」读取新列表。')),
               h('label', null, t('默认任务时限'), h('select', { name: 'timeoutMinutes', defaultValue: editor.timeoutMinutes || 30 },
                 ...[30, 60, 120].map(n => option(n, n + t(' 分钟'))))),
               ['codex', 'gemini', 'antigravity'].includes(agentId) && h(React.Fragment, null,
@@ -2450,15 +2459,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                         ...discovery.models.map(item => option(item.id, item.label || item.id)),
                         option('__custom__', t('自定义输入…'))),
                       modelIsCustom && h('input', {
-                        name: 'model', value: model, onChange: e => updateModel(e.target.value), maxLength: 160, placeholder: t('自定义输入…'),
+                        name: 'model', value: model, onChange: e => updateModel(e.target.value, true), maxLength: 160, placeholder: t('自定义输入…'),
                       }))
-                    : discoveryEnabled
-                      ? h('input', {
-                        name: 'model', value: model, onChange: e => updateModel(e.target.value), maxLength: 160,
-                        placeholder: t(agentId === 'gemini' ? '留空使用默认；可填 pro / flash 或 customAliases 别名' : agentId === 'antigravity' ? '留空使用默认；如 gemini-4-neon、gemini-4-carbon' : '留空，使用 Codex 默认配置'),
-                      })
-                      : h('input', {
-                        name: 'model', defaultValue: editor.model, maxLength: 160,
+                    : h('input', {
+                        name: 'model', value: model, onChange: e => setModel(e.target.value), maxLength: 160,
                         placeholder: t(agentId === 'gemini' ? '留空使用默认；可填 pro / flash 或 customAliases 别名' : agentId === 'antigravity' ? '留空使用默认；如 gemini-4-neon、gemini-4-carbon' : '留空，使用 Codex 默认配置'),
                       }),
                   discoveryEnabled && h('button', {

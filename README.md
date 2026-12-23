@@ -68,7 +68,11 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share a connection. Codex, Gemini CLI and Antigravity CLI also support choosing a model; Antigravity CLI additionally supports a reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`) on both the connection and each Bot.
 3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the group's avatar stack. Mention it directly or ask the supervisor to delegate.
 
-Model and reasoning effort can be set at two levels: a connection provides the defaults, and each Codex, Gemini CLI or Antigravity CLI Bot can override the model (Antigravity CLI Bots can also override reasoning effort). Clearing a Bot override falls back to its connection. For Antigravity CLI, the editor discovers available models by running `agy models`, then offers a model dropdown with a linked reasoning-effort dropdown, a refresh button and a custom-input fallback. Discovery times out after **30 seconds** and successful results are cached in memory for **30 minutes**. A manual refresh bypasses the cache; if discovery fails (offline, signed out or an unexpected output format), a failed refresh preserves the last valid cache and you can still enter a model and effort manually. When a selected model does not support the chosen effort, the editor resets the effort and shows a notice.
+A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort. Clear an override to inherit that setting from the connection.
+
+The Antigravity editor uses `agy models` to load models and available effort levels. Discovery times out after **30 seconds** and caches successful results for **30 minutes**. **Refresh models** bypasses the cache. If a refresh fails, you can keep the last list for the same executable or enter a model manually.
+
+After editing the executable path, click **Refresh models** to load from the new location. Clearing the path uses `PATH`. Typing a path never launches it. Manual entries stay intact when you change the path. Switching to a different CLI while creating a connection clears the previous executable, model and effort.
 
 <img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
 

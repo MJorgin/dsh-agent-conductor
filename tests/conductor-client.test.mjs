@@ -520,7 +520,7 @@ function commanderFixture(options = {}) {
   }
   let slot, state, effects
   const react = {
-    ...fakeReact(), useId: () => 'test', useRef: current => ({ current }), useLayoutEffect() {},
+    ...fakeReact(), useId: () => 'test', useRef(current) { return state[slot++] ??= { current } }, useLayoutEffect() {},
     useSyncExternalStore(_subscribe, snapshot) {
       const value = snapshot()
       return value?.rooms ? { ...value, rooms } : value
@@ -740,7 +740,7 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   drawer().button('编辑').props.onClick()
   const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
   const select = name => drawer().find(node => node.type === 'select' && node.props.name === name)
-  assert.equal(input('model').props.defaultValue, 'gemini-4-carbon')
+  assert.equal(input('model').props.value, 'gemini-4-carbon')
   assert.equal(input('model').props.placeholder, '留空使用默认；如 gemini-4-neon、gemini-4-carbon')
   assert.equal(select('effort').props.defaultValue, 'high')
   for (const level of ['low', 'medium', 'high', 'xhigh', 'max']) {
@@ -754,7 +754,7 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   assert.ok(drawer().find(node => node.type?.name === 'Dialog'))
   assert.equal(drawer().find(node => node.type === 'select' && node.props.name === undefined).props.value, 'antigravity')
   assert.equal(select('effort').props.defaultValue, '')
-  assert.equal(input('model').props.defaultValue, undefined)
+  assert.equal(input('model').props.value, '')
   assert.ok(input('model').props.placeholder.includes('gemini-4-neon'))
   drawer().find(node => node.type === 'select' && node.props.name === undefined).props.onChange({ target: { value: 'codex' } })
   assert.equal(select('effort'), undefined)
@@ -762,6 +762,42 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   assert.ok(!drawer().find(node => node.type === 'label' && node.children.includes('推理强度（可选）')))
   drawer().find(node => node.type === 'select' && node.props.name === undefined).props.onChange({ target: { value: 'gemini' } })
   assert.equal(input('model').props.placeholder, '留空使用默认；可填 pro / flash 或 customAliases 别名')
+})
+
+test('switching CLI clears the draft executable and model, while editing the same CLI path keeps the model', async t => {
+  const data = {
+    bots: [], connections: [],
+    cliAgents: [{ id: 'codex', name: 'Codex' }, { id: 'gemini', name: 'Gemini' },
+      { id: 'antigravity', name: 'Antigravity', modelsDiscovery: true }],
+  }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(path, '/conductor/native/cli-models')
+    requests.push(JSON.parse(init.body))
+    return { ok: true, status: 200, json: async () => ({ ok: true, models: [] }) }
+  })
+  const { dock, render } = commanderFixture({ data })
+  dock().button('CLI 连接').props.onClick()
+  const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
+  drawer().button('＋ 添加连接').props.onClick()
+  const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
+  const changeAgent = value => drawer().find(node => node.type === 'select' && !node.props.name).props.onChange({ target: { value } })
+  input('executable').props.onChange({ target: { value: '/bin/codex' } })
+  changeAgent('gemini')
+  assert.equal(input('executable').props.value, '')
+  input('model').props.onChange({ target: { value: 'flash' } })
+  input('executable').props.onChange({ target: { value: '/bin/gemini' } })
+  assert.equal(input('model').props.value, 'flash')
+  changeAgent('codex')
+  assert.equal(input('model').props.value, '')
+  input('model').props.onChange({ target: { value: 'local-alias' } })
+  input('executable').props.onChange({ target: { value: '/bin/codex' } })
+  changeAgent('antigravity')
+  assert.equal(input('executable').props.value, '')
+  assert.equal(input('model').props.value, '')
+  drawer().effects[0]()
+  await tick()
+  assert.deepEqual(requests, [{ agentId: 'antigravity', refresh: false }])
 })
 
 const DISCOVERED_MODELS = [
@@ -775,6 +811,7 @@ test('model discovery dictionaries cover selectors, refresh, fallback, and effor
   makeExports(fakeReact()).apply(ctx)
   const english = dictionaries[0].dictionary.en
   assert.equal(english['刷新模型'], 'Refresh models')
+  assert.equal(english['路径已更改，点击「刷新模型」读取新列表。'], 'Path changed. Click “Refresh models” to load the new list.')
   assert.equal(english['正在刷新模型…'], 'Refreshing models…')
   assert.equal(english['自定义输入…'], 'Custom input…')
   assert.equal(english['沿用连接默认'], 'Use connection default')
@@ -837,6 +874,9 @@ test('CLI Bot form discovers models, narrows efforts, resets incompatible effort
   assert.equal(input('cliModel').props.value, 'gemini-4-carbon')
   assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
   assert.equal(select('reasoningEffort').props.value, 'high')
+  input('cliModel').props.onChange({ target: { value: '' } })
+  assert.equal(select('cliModel').props.value, '__custom__')
+  assert.equal(input('cliModel').props.value, '')
   input('cliModel').props.onChange({ target: { value: 'my-team-custom-model' } })
   assert.equal(select('cliModel').props.value, '__custom__')
   assert.equal(input('cliModel').props.value, 'my-team-custom-model')
@@ -943,6 +983,9 @@ test('CLI connection editor auto-loads models for a new Antigravity connection, 
   assert.equal(select('model').props.value, '__custom__')
   assert.equal(input('model').props.value, 'gemini-4-carbon')
   assert.deepEqual(select('effort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
+  input('model').props.onChange({ target: { value: '' } })
+  assert.equal(select('model').props.value, '__custom__')
+  assert.equal(input('model').props.value, '')
   input('model').props.onChange({ target: { value: 'my-new-model' } })
   assert.equal(input('model').props.value, 'my-new-model')
   assert.deepEqual(select('effort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
@@ -989,7 +1032,65 @@ test('CLI connection editor resolves saved connections by id, keeps a saved lega
   drawer().effects[0]()
   await tick(); await tick()
   assert.equal(requests.length, before)
-  assert.equal(input('model').props.defaultValue, undefined)
+  assert.equal(input('model').props.value, '')
+})
+
+test('editing a saved executable hides old models and only probes the draft path on explicit refresh', async t => {
+  const data = {
+    bots: [], connections: [{ id: 'saved', name: 'Agy', agentId: 'antigravity', executable: '/old/agy', model: 'private' }],
+    cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', modelsDiscovery: true }],
+  }
+  const requests = []
+  const pending = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(path, '/conductor/native/cli-models')
+    requests.push(JSON.parse(init.body))
+    const id = await new Promise(resolve => pending.push(resolve))
+    return { ok: true, status: 200, json: async () => ({ ok: true, models: [{ id }] }) }
+  })
+  const { dock, render } = commanderFixture({ data })
+  dock().button('CLI 连接').props.onClick()
+  const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
+  const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
+  const list = () => drawer().find(node => node.type === 'select' && node.props.name === 'model')
+  const refresh = () => drawer().button('刷新模型').props.onClick()
+  drawer().button('编辑').props.onClick()
+  let cleanup = drawer().effects[0]()
+  const changePath = value => {
+    input('executable').props.onChange({ target: { value } })
+    assert.equal(list(), undefined, 'a different executable must not keep the previous model list')
+    cleanup?.()
+    cleanup = drawer().effects[0]()
+  }
+  assert.deepEqual(requests, [{ agentId: 'antigravity', refresh: false, connectionId: 'saved' }])
+  pending[0]('saved-model')
+  await tick()
+  assert.ok(list())
+  changePath('/draft/agy')
+  assert.equal(list(), undefined)
+  assert.equal(input('model').props.value, 'private')
+  assert.equal(requests.length, 1)
+  refresh()
+  assert.deepEqual(requests[1], { agentId: 'antigravity', refresh: true, executable: '/draft/agy' })
+  changePath('C:/Program Files/agy.exe')
+  assert.equal(requests.length, 2)
+  refresh()
+  assert.deepEqual(requests[2], { agentId: 'antigravity', refresh: true, executable: 'C:/Program Files/agy.exe' })
+  pending[2]('current')
+  await tick()
+  pending[1]('late')
+  await tick()
+  assert.deepEqual(list().children.map(option => option.props.value), ['', 'current', '__custom__'])
+  changePath('')
+  refresh()
+  assert.deepEqual(requests[3], { agentId: 'antigravity', refresh: true })
+  pending[3]('from-path')
+  await tick()
+  changePath('/old/agy')
+  assert.deepEqual(requests[4], requests[0])
+  pending[4]('saved-model')
+  await tick()
+  assert.equal(input('model').props.value, 'private')
 })
 
 test('saved incompatible effort is reset to default with a notice after discovery loads in both dialogs', async t => {
