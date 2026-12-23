@@ -133,6 +133,10 @@ test('apply registers the panel row above 更多 and its main page', () => {
   assert.equal(en['CLI 连接'], 'CLI connections')
   assert.equal(en['群内待回答的问题'], 'Questions waiting for an answer')
   assert.equal(en['重试失败投递'], 'Retry failed deliveries')
+  assert.equal(en['自动审查'], 'Automatic review')
+  assert.equal(en['第 {n}/{max} 次提交'], 'Submission {n}/{max}')
+  assert.equal(en['待审查'], 'Awaiting review')
+  assert.equal(en['待你确认'], 'Needs your decision')
 })
 
 test('desktop mode reserves the 274 px Commander column beside the host sidebar', () => {
@@ -542,6 +546,8 @@ function commanderFixture() {
     return {
       rows: tree.filter(node => node.props['data-dshc-result'] !== undefined).map(node => node.props.title),
       find: match => tree.find(match),
+      all: match => tree.filter(match),
+      registered: id => registrations.find(item => (item.spec.id || item.spec.key) === id),
       button: label => tree.find(node => node.type === 'button' && (node.children.includes(label) || node.props['aria-label'] === label)),
       effects,
     }
@@ -633,6 +639,99 @@ test('model and classic avatar choices share one round renderer and respect Bot 
   for (const label of ['DeepSeek', 'MiniMax', 'Ark Code', 'Codex', 'Oh My Pi']) {
     assert.ok(gallery().button(label + ' 头像'))
   }
+})
+
+function groupDetailsFixture(room) {
+  const { dock, render } = commanderFixture()
+  const calls = []
+  const mounted = id => {
+    const { spec, component } = dock().registered(id)
+    return render({ type: component, props: spec.inject(room.id) }, [{ room }])()
+  }
+  const details = mounted('conductor-room-details').find(node => node.type?.name === 'RoomDetails')
+  const panel = initialPanel => render({ ...details, props: { ...details.props, initialPanel,
+    run: (...args) => calls.push(args) } })()
+  return {
+    settings: () => panel('settings'), calls,
+    work: () => render(panel('work').find(node => node.type?.name === 'RoomWork'))(),
+    header: () => mounted('conductor-members'),
+  }
+}
+
+test('automatic review is off by default and the room switch and submission limit update independently', () => {
+  const room = { id: 'one', members: [{ id: 'cli', kind: 'cli' }] }
+  const { settings, calls } = groupDetailsFixture(room)
+  const toggle = () => settings().find(node => node.props.role === 'switch')
+  const limit = () => settings().find(node => node.props.name === 'maxAttempts')
+  assert.equal(toggle().props['aria-checked'], false)
+  assert.equal(limit(), undefined)
+  assert.ok(settings().find(node => node.children.some(text => typeof text === 'string' && text.includes('修改文件'))))
+  toggle().props.onClick()
+  room.autoReview = true
+  assert.equal(toggle().props['aria-checked'], true)
+  assert.equal(limit().props.value, 3)
+  assert.ok(settings().find(node => node.children.some(text => typeof text === 'string' && text.includes('7 项分工'))))
+  assert.deepEqual(limit().children.map(option => option.props.value), [1, 2, 3, 4, 5])
+  limit().props.onChange({ target: { value: '2' } })
+  room.maxAttempts = 2
+  assert.equal(limit().props.value, 2)
+  toggle().props.onClick()
+  assert.deepEqual(calls, [
+    ['max-attempts', { roomId: 'one', autoReview: true }],
+    ['max-attempts', { roomId: 'one', maxAttempts: 2 }],
+    ['max-attempts', { roomId: 'one', autoReview: false }],
+  ])
+})
+
+test('work cards group reassignments and count the latest submission using the task’s original review policy', () => {
+  const first = { id: 'a', name: '甲', goal: '核查', status: 'done', reply: '初稿', reviewNote: '需要来源',
+    attempt: 1, maxAttempts: 3, autoReview: true, reviewStatus: 'rejected' }
+  const second = { ...first, id: 'b', name: '乙', parentTaskId: 'a', attempt: 2, reply: '节选',
+    originalReplyChars: 45000, reviewStatus: 'pending', reviewNote: '' }
+  const ordinary = { id: 'c', name: '丙', goal: '整理', status: 'done', reviewStatus: 'pending' }
+  const room = { id: 'one', members: [], autoReview: false, work: [first, ordinary, second] }
+  const { work, header } = groupDetailsFixture(room)
+  const progress = () => header().find(node => node.type === 'b').children[0]
+  const includes = label => Boolean(work().find(node => node.children.includes(label)))
+  assert.equal(work().all(node => node.props.className === 'dshc-duty-receipt').length, 2)
+  assert.equal(progress(), '1/2')
+  assert.ok(includes('待审查'))
+  assert.ok(includes('第 2/3 次提交'))
+  assert.ok(includes('需要来源'))
+  assert.ok(includes('上次退回原因'))
+  assert.ok(includes('仅显示已保存的部分内容'))
+  assert.ok(work().find(node => node.type === 'details' && node.props.className === 'dshc-duty-history'))
+  room.autoReview = true
+  second.reviewStatus = 'escalated'
+  assert.ok(includes('待你确认'))
+  assert.equal(progress(), '1/2')
+  second.reviewStatus = 'approved'
+  second.reviewNote = '引文正确'
+  assert.ok(includes('已通过'))
+  assert.ok(!includes('上次退回原因'))
+  assert.ok(includes('引文正确'))
+  assert.equal(progress(), '2/2')
+  room.work = [second]
+  assert.equal(progress(), '1/1')
+  assert.ok(includes('第 2/3 次提交'))
+  assert.ok(!work().find(node => node.props.className === 'dshc-duty-history'))
+})
+
+test('only the latest attempt affects active work and failed reviews never count as completed', () => {
+  const workItem = { autoReview: true, status: 'done', name: '程序员', goal: '修复问题', maxAttempts: 3, reviewStatus: 'rejected' }
+  const room = { id: 'one', members: [], work: [
+    { ...workItem, id: '1', attempt: 1 },
+    { ...workItem, id: '2', parentTaskId: '1', attempt: 2 },
+    { ...workItem, id: '3', parentTaskId: '2', attempt: 3, status: 'running', reviewStatus: 'pending' },
+  ] }
+  const { work, header } = groupDetailsFixture(room)
+  const active = () => header().find(node => node.props['data-active'] !== undefined).props['data-active']
+  assert.equal(active(), true)
+  assert.ok(work().find(node => node.children.includes('之前的提交（2）')))
+  room.work.at(-1).status = 'failed'
+  assert.equal(active(), false)
+  assert.equal(header().find(node => node.type === 'b').children[0], '0/1')
+  assert.ok(work().find(node => node.children.includes('未完成')))
 })
 
 test('round surfaces opt out of the host superellipse in light and dark modes', () => {

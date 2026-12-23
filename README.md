@@ -80,11 +80,11 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 
 ### Supervisor review and rework
 
-In a group, the supervisor can attach `acceptanceCriteria` to each item passed to `conductor_delegate`. After a member returns a result, the supervisor reviews that assignment with `conductor_review_assignment`: `approve` accepts it, while `reject` requires a `reviewNote` and concrete `fixInstructions`, and automatically starts the next round with the same member or with `reassignTo`. A rework prompt includes the acceptance criteria, the review note and the fix instructions; for CLI Bots or when the work is reassigned to another member, it also includes a bounded excerpt (up to 4,000 characters) of the previous output. Reviews for the same member are serialized.
+Turn on **Group details → Settings → Automatic review** to let the supervisor check delegated work and request revisions. Review starts off for both new and existing groups. Changes apply from the next message. Direct chats and messages addressed to a member keep their usual routing.
 
-`maxAttempts` (**1–5**, default **3**) can be set on one delegated task, for a new group (`create`), or for an existing group with the `max-attempts` command; each task keeps the limit it was created with. When a task reaches its limit, `reject` does not start another round: it returns `escalated` and asks the supervisor to use a question card so the user can choose to accept the current version, take over, or approve more work. Only after explicit user approval may the supervisor reject again with `allowExtraAttempt: true`; each such approval adds one round, up to the absolute cap of **8** rounds.
+Choose **1–5 submissions per assignment** (default **3**, including the first draft). Set it to 1 for review without automatic revisions. The supervisor can lower the limit for a task. Each message allows at most **7 assignments**, including revisions and reassignments. A CLI Bot may run commands and change files again during a revision.
 
-Delegation previews are capped at 4,800 characters. The plugin stores up to **20,000 characters** of each assignment's output, which the supervisor can page through with `conductor_read_assignment`; characters beyond that storage limit are not retained. Group details report the attempt number, `maxAttempts`, `reviewStatus` and truncated-output metadata so the supervisor knows when to read more or escalate.
+Open the assignment board to see the latest submission, review notes and earlier drafts on one card. Only the latest submission counts toward progress. At either limit, revisions stop and the current result stays available. Send a new message to continue. The supervisor can read up to **20,000 characters** of stored output per submission, including a **4,800-character** preview.
 
 ## Navigate Commander
 

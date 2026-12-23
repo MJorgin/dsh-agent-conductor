@@ -7,9 +7,8 @@
 
 export const DEFAULT_MAX_ATTEMPTS = 3
 export const MAX_ATTEMPTS_LIMIT = 5
-export const MAX_EXTENDED_ATTEMPTS = 8
-export const MAX_DELEGATE_CALLS = 8
-export const MAX_TASKS_PER_ROUND = 20
+export const MAX_DELEGATE_CALLS = 4
+export const MAX_TASKS_PER_ROUND = 7
 export const REPLY_PREVIEW_LIMIT = 4800
 export const TASK_REPLY_STORAGE_LIMIT = 20_000
 
@@ -21,13 +20,9 @@ export function normalizeMaxAttempts(value) {
   return Math.min(n, MAX_ATTEMPTS_LIMIT)
 }
 
-export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', parentTask = null, maxAttempts = DEFAULT_MAX_ATTEMPTS, allowExtended = false }) {
+export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', parentTask = null, maxAttempts, autoReview = false }) {
   const criteria = clean(acceptanceCriteria, 2000)
   const attempt = parentTask ? (Number(parentTask.attempt) || 1) + 1 : 1
-  const rawLimit = Number(maxAttempts ?? parentTask?.maxAttempts)
-  const limit = allowExtended && Number.isInteger(rawLimit) && rawLimit >= 1
-    ? Math.min(rawLimit, MAX_EXTENDED_ATTEMPTS)
-    : normalizeMaxAttempts(parentTask?.maxAttempts ?? maxAttempts)
   return {
     id,
     memberId: member.id,
@@ -36,7 +31,8 @@ export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', pa
     ...(criteria ? { acceptanceCriteria: criteria } : {}),
     ...(parentTask ? { parentTaskId: parentTask.id } : {}),
     attempt,
-    maxAttempts: limit,
+    maxAttempts: normalizeMaxAttempts(parentTask?.maxAttempts ?? maxAttempts),
+    autoReview: parentTask?.autoReview ?? autoReview,
     status: 'queued',
     reviewStatus: 'pending',
   }
@@ -116,13 +112,11 @@ export function readTaskOutput(task, { offset = 0, limit = REPLY_PREVIEW_LIMIT }
   }
 }
 
-export function formatReviewCard({ task, verdict, reviewNote, nextTask = null, extraApproved = false }) {
+export function formatReviewCard({ task, verdict, reviewNote, nextTask = null, budgetReached = false }) {
   const header = verdict === 'approved'
     ? `**核验通过 · ${task.name}（第 ${task.attempt || 1} 轮）**`
     : verdict === 'escalated'
-      ? `**核验未通过 · 已达返工上限（${task.attempt || 1}/${task.maxAttempts || DEFAULT_MAX_ATTEMPTS}） · ${task.name}**`
-      : extraApproved
-        ? `**用户授权继续返工 · ${nextTask?.name || task.name}（第 ${nextTask?.attempt}/${nextTask?.maxAttempts} 轮）**`
-        : `**核验打回 · ${nextTask?.name || task.name}（返工第 ${nextTask?.attempt || ((task.attempt || 1) + 1)}/${task.maxAttempts || DEFAULT_MAX_ATTEMPTS} 轮）**`
+      ? `**核验未通过 · ${budgetReached ? '本条消息的分工次数已用完' : '已达返工上限'}（${task.attempt || 1}/${task.maxAttempts || DEFAULT_MAX_ATTEMPTS}） · ${task.name}**`
+      : `**核验打回 · ${nextTask.name}（第 ${nextTask.attempt}/${nextTask.maxAttempts} 次提交）**`
   return [header, clean(reviewNote, 2000)].filter(Boolean).join('\n\n')
 }

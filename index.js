@@ -930,7 +930,7 @@ export function apply(ctx) {
             memberId: { type: 'string', description: '本群可委派成员的 ID' },
             goal: { type: 'string', description: '该成员要完成的一项具体任务' },
             acceptanceCriteria: { type: 'string', description: '可选：该任务的明确验收标准，用于后续核验' },
-            maxAttempts: { type: 'integer', minimum: 1, maximum: 5, description: '可选：该任务允许的最大尝试轮次（1-5，默认跟随群设置 3）' },
+            maxAttempts: { type: 'integer', minimum: 1, maximum: 5, description: '可选：本项提交次数上限（含首稿），只能调低本群上限。' },
           } },
         },
       },
@@ -952,13 +952,12 @@ export function apply(ctx) {
         reviewNote: { type: 'string', description: '核验通过依据或未通过原因' },
         fixInstructions: { type: 'string', description: '当 verdict 为 reject 时必填：给执行成员的具体修改要求' },
         reassignTo: { type: 'string', description: '可选：打回时改派给本群另一位成员的 ID' },
-        allowExtraAttempt: { type: 'boolean', description: '可选：当任务已达 maxAttempts 触发 escalated 且用户通过提问卡片明确同意继续返工后，传 true 追加 1 轮返工' },
       },
     },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
     execute: (args, exec) => native.reviewAssignment(exec.agent?.id, args, exec.signal),
-  }, { when: ({ agent }) => native.canDelegate(agent.id) })
+  }, { when: ({ agent }) => native.canReviewAssignment(agent.id) })
 
   if (ctx.on && ctx.effect) ctx.tools.register({
     name: 'conductor_read_assignment',
