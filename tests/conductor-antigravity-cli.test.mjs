@@ -11,7 +11,7 @@ const AGENTS = [
   { id: 'codex', name: 'Codex CLI' },
 ]
 
-function createHarness(t, { onLead, onMember, onCli } = {}) {
+function createHarness(t, { onLead, onMember, onCli, probeModels } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-antigravity-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const sessions = new Map()
@@ -48,6 +48,7 @@ function createHarness(t, { onLead, onMember, onCli } = {}) {
       timeouts: [30, 60, 120],
       check: async () => ({ status: 'available' }),
       run: async req => (onCli ? onCli(req) : 'CLI 默认完成'),
+      ...(probeModels ? { probeModels } : {}),
     },
     catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }),
   })
@@ -365,5 +366,288 @@ test('Gemini CLI connections and Bots exercise end-to-end model/alias override a
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+  }
+})
+
+test('Antigravity one-way override validates inherited effort against final model without blocking offline or manual values', async t => {
+  const { EventEmitter } = await import('node:events')
+  const { apply } = await import('../index.js')
+  const seen = []
+  const probeCalls = []
+  let probeResponse = {
+    ok: true,
+    supported: true,
+    source: 'cache',
+    models: [
+      { id: 'gemini-4-neon', label: 'gemini-4-neon', efforts: ['low', 'medium', 'high', 'xhigh'] },
+      { id: 'gemini-4-carbon', label: 'gemini-4-carbon', efforts: ['low', 'medium', 'high'] },
+      { id: 'gemini-pro-orchestrator-neon', label: 'gemini-pro-orchestrator-neon', efforts: [] },
+    ],
+  }
+  const customExe = join(tmpdir(), 'custom-agy-compat-test.exe')
+  let dispatchTool
+  const prevHome = process.env.DSH_HOME
+  const dispatchDir = mkdtempSync(join(tmpdir(), 'conductor-agy-compat-dispatch-'))
+  process.env.DSH_HOME = dispatchDir
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    rmSync(dispatchDir, { recursive: true, force: true })
+  })
+  apply({
+    tools: { register(tool) { if (tool.name === 'conductor_dispatch') dispatchTool = tool } },
+    get() { return null },
+  })
+  const previewArgv = async (connection, task = '只回复 OK') => {
+    const output = await dispatchTool.execute({ agent: 'antigravity', task, dryRun: true }, {}, { connection })
+    const match = output.match(/^\s*Arguments\s*:\s*(.+)$/m)
+    assert.ok(match, 'dry-run output should include the Arguments line')
+    return JSON.parse(match[1])
+  }
+
+  let targets = []
+  const { native } = createHarness(t, {
+    probeModels: async options => {
+      probeCalls.push(options)
+      if (probeResponse instanceof Error) throw probeResponse
+      return probeResponse
+    },
+    onCli: async ({ connection, task }) => {
+      seen.push({ model: connection.model, effort: connection.effort, task, argv: await previewArgv(connection) })
+      return `model=${connection.model || 'default'};effort=${connection.effort || 'none'}`
+    },
+    onLead: async ({ sessionId, native }) => {
+      const results = JSON.parse(await native.delegate(sessionId, targets))
+      return results.map(result => result.reply).join(' / ')
+    },
+  })
+
+  // Connection default: gemini-4-neon + xhigh
+  const { connection } = await native.command('cli-save', {
+    agentId: 'antigravity', name: 'Antigravity 兼容测试', executable: customExe, model: 'gemini-4-neon', effort: 'xhigh',
+  })
+  const lead = (await native.command('bot', { model: 'm', provider: 'p', nickname: '主管' })).bot
+  // (a) Override model only (effort empty): Carbon does not support xhigh.
+  const modelOnlyBot = (await native.command('bot', {
+    kind: 'cli', connectionId: connection.id, nickname: '仅改模型', cliModel: 'gemini-4-carbon', reasoningEffort: '',
+  })).bot
+  // (a) Override model only to unknown/offline custom model.
+  const customModelBot = (await native.command('bot', {
+    kind: 'cli', connectionId: connection.id, nickname: '自定义模型', cliModel: 'my-offline-custom-model', reasoningEffort: '',
+  })).bot
+  // (a) Override model only to known model with empty efforts list.
+  const noEffortsBot = (await native.command('bot', {
+    kind: 'cli', connectionId: connection.id, nickname: '无强度列表', cliModel: 'gemini-pro-orchestrator-neon', reasoningEffort: '',
+  })).bot
+  // (b) Override effort only (model empty): inherits gemini-4-neon.
+  const effortOnlyBot = (await native.command('bot', {
+    kind: 'cli', connectionId: connection.id, nickname: '仅改强度', cliModel: '', reasoningEffort: 'medium',
+  })).bot
+  const { room } = await native.command('create', {
+    title: '单向继承校验群', leadId: lead.id,
+    memberIds: [modelOnlyBot.id, customModelBot.id, noEffortsBot.id, effortOnlyBot.id],
+  })
+  const byGoal = goal => seen.find(entry => entry.task.includes(goal))
+
+  // Round 1: (a) drops incompatible inherited xhigh for Carbon; unknown/empty-effort models keep xhigh; (b) keeps inherited model + Bot effort without probing.
+  targets = [
+    { memberId: modelOnlyBot.id, goal: '方向A-碳模型不兼容' },
+    { memberId: customModelBot.id, goal: '方向A-离线自定义模型' },
+    { memberId: noEffortsBot.id, goal: '方向A-空强度列表' },
+    { memberId: effortOnlyBot.id, goal: '方向B-仅改强度' },
+  ]
+  await sendGroupMessage(native, room.id, '校验一轮', 'compat-r1')
+  const aCarbon = byGoal('方向A-碳模型不兼容')
+  const aCustom = byGoal('方向A-离线自定义模型')
+  const aEmpty = byGoal('方向A-空强度列表')
+  const bEffort = byGoal('方向B-仅改强度')
+  assert.deepEqual({ model: aCarbon.model, effort: aCarbon.effort }, { model: 'gemini-4-carbon', effort: '' })
+  assert.deepEqual(aCarbon.argv, [customExe, '--model', 'gemini-4-carbon', '-p', '只回复 OK'])
+  assert.deepEqual({ model: aCustom.model, effort: aCustom.effort }, { model: 'my-offline-custom-model', effort: 'xhigh' })
+  assert.deepEqual(aCustom.argv, [customExe, '--model', 'my-offline-custom-model', '--effort', 'xhigh', '-p', '只回复 OK'])
+  assert.deepEqual({ model: aEmpty.model, effort: aEmpty.effort }, { model: 'gemini-pro-orchestrator-neon', effort: 'xhigh' })
+  assert.deepEqual({ model: bEffort.model, effort: bEffort.effort }, { model: 'gemini-4-neon', effort: 'medium' })
+  assert.deepEqual(bEffort.argv, [customExe, '--model', 'gemini-4-neon', '--effort', 'medium', '-p', '只回复 OK'])
+  // probeModels called only for the 3 inherited-effort calls, never for Bot-overridden effort (b).
+  assert.equal(probeCalls.length, 3)
+  assert.deepEqual(probeCalls[0], { agentId: 'antigravity', executable: customExe, refresh: false })
+
+  // Round 2: Compatible inherited effort (high) on Carbon is preserved.
+  await native.command('cli-save', {
+    id: connection.id, agentId: 'antigravity', name: 'Antigravity 兼容测试', executable: customExe, model: 'gemini-4-neon', effort: 'high',
+  })
+  seen.length = 0
+  probeCalls.length = 0
+  targets = [{ memberId: modelOnlyBot.id, goal: '方向A-碳模型兼容high' }]
+  await sendGroupMessage(native, room.id, '校验二轮', 'compat-r2')
+  const aHigh = byGoal('方向A-碳模型兼容high')
+  assert.deepEqual({ model: aHigh.model, effort: aHigh.effort }, { model: 'gemini-4-carbon', effort: 'high' })
+  assert.deepEqual(aHigh.argv, [customExe, '--model', 'gemini-4-carbon', '--effort', 'high', '-p', '只回复 OK'])
+
+  // Round 3: Offline discovery failure and thrown discovery error never block dispatch.
+  await native.command('cli-save', {
+    id: connection.id, agentId: 'antigravity', name: 'Antigravity 兼容测试', executable: customExe, model: 'gemini-4-neon', effort: 'xhigh',
+  })
+  for (const [index, failure] of [
+    { ok: false, supported: true, error: 'offline', models: [] },
+    new Error('probe boom'),
+  ].entries()) {
+    probeResponse = failure
+    seen.length = 0
+    targets = [{ memberId: modelOnlyBot.id, goal: `方向A-离线容错-${index}` }]
+    await sendGroupMessage(native, room.id, `离线容错-${index}`, `compat-offline-${index}`)
+    const fallback = byGoal(`方向A-离线容错-${index}`)
+    assert.deepEqual({ model: fallback.model, effort: fallback.effort }, { model: 'gemini-4-carbon', effort: 'xhigh' })
+  }
+
+  // Round 4: (b) Explicit Bot effort override on an incompatible inherited connection model is NOT blocked or discarded.
+  probeResponse = {
+    ok: true,
+    supported: true,
+    source: 'cache',
+    models: [{ id: 'gemini-4-carbon', label: 'gemini-4-carbon', efforts: ['low', 'medium', 'high'] }],
+  }
+  await native.command('cli-save', {
+    id: connection.id, agentId: 'antigravity', name: 'Antigravity 兼容测试', executable: customExe, model: 'gemini-4-carbon', effort: 'high',
+  })
+  await native.command('bot', {
+    id: effortOnlyBot.id, kind: 'cli', connectionId: connection.id, nickname: '仅改强度', cliModel: '', reasoningEffort: 'xhigh',
+  })
+  seen.length = 0
+  probeCalls.length = 0
+  targets = [{ memberId: effortOnlyBot.id, goal: '方向B-显式覆盖不阻断' }]
+  await sendGroupMessage(native, room.id, '校验四轮', 'compat-r4')
+  const bExplicit = byGoal('方向B-显式覆盖不阻断')
+  assert.deepEqual({ model: bExplicit.model, effort: bExplicit.effort }, { model: 'gemini-4-carbon', effort: 'xhigh' })
+  assert.deepEqual(bExplicit.argv, [customExe, '--model', 'gemini-4-carbon', '--effort', 'xhigh', '-p', '只回复 OK'])
+  assert.equal(probeCalls.length, 0)
+
+  // Round 5: Full index.js apply() -> native -> probeCliModels -> subprocess.spawn argv verification.
+  const e2eDir = mkdtempSync(join(tmpdir(), 'conductor-agy-compat-e2e-'))
+  const prevE2eHome = process.env.DSH_HOME
+  process.env.DSH_HOME = e2eDir
+  const e2eExe = join(e2eDir, 'agy-e2e.exe')
+  const spawned = []
+  let route
+  const makeStream = () => { const s = new EventEmitter(); s.setEncoding = () => {}; return s }
+  const host = {
+    async resolveExecutable(cmd) { return cmd },
+    spawn(options) {
+      spawned.push(options.argv)
+      const child = new EventEmitter()
+      child.stdout = makeStream()
+      child.stderr = makeStream()
+      child.stdin = { end() {} }
+      child.terminate = () => {}
+      const isModels = options.argv[1] === 'models'
+      child.done = new Promise(resolve => setImmediate(() => {
+        child.stdout.emit('data', isModels
+          ? 'gemini-4-neon-xhigh\ngemini-4-neon-medium\ngemini-4-carbon-high\ngemini-4-carbon-low\n'
+          : 'OK\n')
+        resolve({ exitCode: 0 })
+      }))
+      return child
+    },
+  }
+  const sessions = new Map()
+  const controller = {
+    async create({ sessionId, cwd }) {
+      const agent = {
+        session: { header: { cwd }, snapshotEvents: () => [] },
+        model: { select() {} },
+        inject() {},
+        followup(message) {
+          eventBus.get('session/event')?.({ id: sessionId }, { type: 'user/message', data: message })
+          void (async () => {
+            eventBus.get('session/event')?.({ id: sessionId }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'ok' }] } } })
+            eventBus.get('session/event')?.({ id: sessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+          })()
+        },
+      }
+      sessions.set(sessionId, agent)
+      return { sessionId }
+    },
+    async rename() {},
+    async resolveAgent(id) { return { agent: sessions.get(id) } },
+  }
+  const eventBus = new Map()
+  try {
+    apply({
+      tools: { register() {} },
+      effect(fn) { fn() },
+      on(name, fn) { eventBus.set(name, fn); return () => eventBus.delete(name) },
+      get(key) {
+        if (key === 'subprocess') return host
+        if (key === 'sessionController') return controller
+        if (key === 'modelController') {
+          return { catalog: async () => ({ groups: [{ id: 'p', name: 'P', models: [{ id: 'm', name: 'Model' }] }], default: null, failures: [] }) }
+        }
+        return undefined
+      },
+      inject(_deps, cb) {
+        cb({
+          connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) },
+          effect(fn) { fn() },
+          webServer: { register(value) { route = value; return () => {} } },
+        })
+      },
+    })
+    const post = async (url, body) => {
+      const res = { writeHead(status) { this.status = status }, end(data) { this.data = data } }
+      await route.handler({
+        method: 'POST', url, headers: { host: '127.0.0.1:56109' },
+        async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(body)) },
+      }, res, { principal: { kind: 'owner' } })
+      return JSON.parse(res.data)
+    }
+    const savedConn = (await post('/conductor/native/cli-save', {
+      agentId: 'antigravity', name: 'E2E', executable: e2eExe, model: 'gemini-4-neon', effort: 'xhigh',
+    })).connection
+    const e2eLead = (await post('/conductor/native/bot', {
+      model: 'm', provider: 'p', nickname: 'E2E主管',
+    })).bot
+    const botA = (await post('/conductor/native/bot', {
+      kind: 'cli', connectionId: savedConn.id, nickname: 'A模型覆盖', cliModel: 'gemini-4-carbon', reasoningEffort: '',
+    })).bot
+    const botB = (await post('/conductor/native/bot', {
+      kind: 'cli', connectionId: savedConn.id, nickname: 'B强度覆盖', cliModel: '', reasoningEffort: 'medium',
+    })).bot
+    const createRes = await post('/conductor/native/create', {
+      title: 'E2E群', leadId: e2eLead.id, memberIds: [botA.id, botB.id],
+    })
+    const e2eRoom = createRes.room
+    assert.ok(e2eRoom, JSON.stringify(createRes))
+
+    const relay = eventBus.get('llm/stream')
+    const runMsg = async (id, text) => {
+      for await (const _chunk of relay({
+        sessionId: e2eRoom.id,
+        signal: AbortSignal.timeout(5000),
+        messages: [{ id, role: 'user', content: [{ type: 'text', text }], source: { kind: 'user' } }],
+      }, () => { throw Error('unexpected fallback') })) { /* drain */ }
+    }
+    // (a) Dispatch to botA: probes once, caches, drops incompatible inherited xhigh -> no --effort in spawned argv.
+    await runMsg('e2e-a', `@${botA.nickname} 只回复 OK`)
+    const modelsCalls = spawned.filter(argv => argv[1] === 'models')
+    const runA = spawned.find(argv => argv[1] !== 'models')
+    assert.equal(modelsCalls.length, 1)
+    assert.deepEqual(modelsCalls[0], [e2eExe, 'models'])
+    assert.equal(runA[0], e2eExe)
+    assert.equal(runA.includes('--effort'), false)
+    assert.equal(runA.includes('--model'), true)
+    assert.equal(runA[runA.indexOf('--model') + 1], 'gemini-4-carbon')
+
+    // (b) Dispatch to botB: inherits gemini-4-neon, applies Bot effort medium, does not re-probe.
+    spawned.length = 0
+    await runMsg('e2e-b', `@${botB.nickname} 只回复 OK`)
+    assert.equal(spawned.filter(argv => argv[1] === 'models').length, 0)
+    const runB = spawned[0]
+    assert.equal(runB[0], e2eExe)
+    assert.equal(runB[runB.indexOf('--model') + 1], 'gemini-4-neon')
+    assert.equal(runB[runB.indexOf('--effort') + 1], 'medium')
+  } finally {
+    if (prevE2eHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevE2eHome
+    rmSync(e2eDir, { recursive: true, force: true })
   }
 })

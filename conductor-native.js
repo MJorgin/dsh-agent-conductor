@@ -11,6 +11,47 @@ export { displayName, recipients } from './conductor-recipients.js'
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
 /** Reasoning effort levels accepted by the native Antigravity CLI (agy --effort). */
 const CLI_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/**
+ * Merge a CLI connection's defaults with a Bot's overrides, then drop an
+ * inherited Antigravity effort when discovery confirms the final effective
+ * model does not support it. Unknown/offline models and explicit Bot overrides
+ * are never blocked or silently discarded.
+ */
+async function resolveEffectiveCliConnection(connection, profile, probeModels) {
+  const effectiveConnection = {
+    ...connection,
+    ...(profile.cliModel ? { model: profile.cliModel } : {}),
+    ...(profile.reasoningEffort ? { effort: profile.reasoningEffort } : {}),
+  }
+  const effectiveModel = typeof effectiveConnection.model === 'string' ? effectiveConnection.model.trim() : ''
+  const effortInherited = !profile.reasoningEffort && Boolean(effectiveConnection.effort)
+  if (
+    connection.agentId === 'antigravity' &&
+    effectiveModel !== '' &&
+    effortInherited &&
+    typeof probeModels === 'function'
+  ) {
+    try {
+      const discovery = await probeModels({
+        agentId: connection.agentId,
+        executable: connection.executable || '',
+        refresh: false,
+      })
+      if (discovery?.ok === true && discovery.supported !== false && Array.isArray(discovery.models)) {
+        const key = effectiveModel.toLowerCase()
+        const entry = discovery.models.find(item => typeof item?.id === 'string' && item.id.trim().toLowerCase() === key)
+        const offered = Array.isArray(entry?.efforts) ? entry.efforts.filter(level => CLI_EFFORT_LEVELS.includes(level)) : []
+        if (offered.length > 0 && !offered.includes(effectiveConnection.effort)) {
+          effectiveConnection.effort = ''
+        }
+      }
+    } catch {
+      // Offline or failed discovery must never block dispatch or manual values.
+    }
+  }
+  return effectiveConnection
+}
 const REVIEW_LIMIT = 24_000
 function validateAvatar(value) {
   const match = typeof value === 'string' && value.length < 150000 && /^data:image\/(webp|png);base64,([a-z0-9+/]+={0,2})$/i.exec(value)
@@ -652,11 +693,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       signal?.throwIfAborted()
       target.requestId ||= randomUUID()
       save()
-      const effectiveConnection = {
-        ...connection,
-        ...(profile.cliModel ? { model: profile.cliModel } : {}),
-        ...(profile.reasoningEffort ? { effort: profile.reasoningEffort } : {}),
-      }
+      const effectiveConnection = await resolveEffectiveCliConnection(connection, profile, cli.probeModels)
+      signal?.throwIfAborted()
       const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal })).trim()
       return output || '（CLI 无文字输出）'
     } finally {
