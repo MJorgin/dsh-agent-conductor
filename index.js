@@ -252,9 +252,12 @@ const AGY_EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max']
 // ~21.5s before reporting a login error; keep one bounded default above both.
 const MODEL_PROBE_TIMEOUT_MS = 30_000
 const MODEL_PROBE_TTL_MS = 30 * 60_000
+const MODEL_PROBE_FAILURE_TTL_MS = 60_000
 const MODEL_PROBE_STDOUT_LIMIT = 64_000
 const MODEL_PROBE_STDERR_LIMIT = 8_000
 const MODEL_PROBE_CACHE = new Map()
+const MODEL_PROBE_FAILURE_CACHE = new Map()
+const MODEL_PROBE_INFLIGHT = new Map()
 const ANSI_ESCAPE = /\u001B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g
 const MODEL_TOKEN = /[A-Za-z][A-Za-z0-9]*(?:[._/-][A-Za-z0-9]+)+/g
 const MODEL_HEADER_WORDS = new Set([
@@ -368,11 +371,13 @@ function classifyModelProbeFailure(agent, stdout, stderr, outcome, error) {
 /**
  * Discover models for a CLI whose AGENTS entry declares `modelsArgv`.
  * Never throws: callers receive a structured result suitable for the panel.
- * Successful live results are cached in-process by agent + executable; failed
- * refreshes return an error object without replacing a still-valid cache entry.
+ * Successful live results are cached in-process by agent + executable;
+ * concurrent non-refresh probes share one in-flight process; when
+ * `failureTtlMs` is positive, failures are negatively cached without replacing
+ * a still-valid success cache entry.
  */
 export async function probeCliModels(agent, {
-  executable, subprocess, platform = process.platform, timeoutMs = MODEL_PROBE_TIMEOUT_MS, refresh = false, ttlMs = MODEL_PROBE_TTL_MS,
+  executable, subprocess, platform = process.platform, timeoutMs = MODEL_PROBE_TIMEOUT_MS, refresh = false, ttlMs = MODEL_PROBE_TTL_MS, failureTtlMs = 0,
 } = {}) {
   if (!agent || typeof agent.id !== 'string' || agent.id === '') {
     return { ok: false, supported: false, error: '未知的 CLI 类型', models: [] }
@@ -384,66 +389,97 @@ export async function probeCliModels(agent, {
   const defaultExecutable = Array.isArray(agent.argv) && agent.argv[0] ? agent.argv[0] : agent.modelsArgv[0]
   const key = `${agent.id}::${override || defaultExecutable}`
   const now = Date.now()
-  const cached = MODEL_PROBE_CACHE.get(key)
-  if (!refresh && cached && cached.expiresAt > now) {
-    return { ...cloneModelProbe(cached.result), source: 'cache' }
+  const ttl = Number.isFinite(Number(ttlMs)) && Number(ttlMs) >= 0 ? Number(ttlMs) : MODEL_PROBE_TTL_MS
+  const failTtl = Number.isFinite(Number(failureTtlMs)) && Number(failureTtlMs) >= 0 ? Number(failureTtlMs) : 0
+  if (!refresh) {
+    const cached = MODEL_PROBE_CACHE.get(key)
+    if (cached && cached.expiresAt > now) {
+      return { ...cloneModelProbe(cached.result), source: 'cache' }
+    }
+    if (cached && cached.expiresAt <= now) MODEL_PROBE_CACHE.delete(key)
+    if (failTtl > 0) {
+      const failed = MODEL_PROBE_FAILURE_CACHE.get(key)
+      if (failed && failed.expiresAt > now) {
+        return { ...cloneModelProbe(failed.result), source: 'cache' }
+      }
+      if (failed && failed.expiresAt <= now) MODEL_PROBE_FAILURE_CACHE.delete(key)
+    }
   }
-  if (!refresh && cached && cached.expiresAt <= now) MODEL_PROBE_CACHE.delete(key)
   if (!subprocess || typeof subprocess.spawn !== 'function') {
     return modelProbeFailure(agent, '宿主未提供子进程服务，无法获取模型列表')
   }
+  if (!refresh) {
+    const inflight = MODEL_PROBE_INFLIGHT.get(key)
+    if (inflight) {
+      return cloneModelProbe(await inflight)
+    }
+  }
   const waitMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Math.floor(Number(timeoutMs)) : MODEL_PROBE_TIMEOUT_MS
-  const ttl = Number.isFinite(Number(ttlMs)) && Number(ttlMs) >= 0 ? Number(ttlMs) : MODEL_PROBE_TTL_MS
-  const template = [...agent.modelsArgv]
-  if (override) template[0] = override
-  let child
-  let timer
+  const runProbe = async () => {
+    const template = [...agent.modelsArgv]
+    if (override) template[0] = override
+    let child
+    let timer
+    try {
+      const spawnArgv = await resolveArgv0(subprocess, agent, template, platform)
+      child = subprocess.spawn({
+        argv: spawnArgv,
+        cwd: process.cwd(),
+        stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
+        graceMs: Math.min(waitMs, 2000),
+      })
+      if (!child) return modelProbeFailure(agent, `无法启动 ${agent.name} 探测模型列表`)
+      const out = { text: '', total: 0 }
+      const err = { text: '', total: 0 }
+      const capture = (target, limit, chunk) => {
+        const text = typeof chunk === 'string' ? chunk : String(chunk)
+        if (text === '') return
+        target.total += text.length
+        if (target.text.length >= limit) return
+        target.text += text.length <= limit - target.text.length ? text : text.slice(0, limit - target.text.length)
+      }
+      child.stdout?.setEncoding?.('utf8')
+      child.stdout?.on('data', chunk => capture(out, MODEL_PROBE_STDOUT_LIMIT, chunk))
+      child.stderr?.setEncoding?.('utf8')
+      child.stderr?.on('data', chunk => capture(err, MODEL_PROBE_STDERR_LIMIT, chunk))
+      try { child.stdin?.end() } catch { /* stdin may already be closed */ }
+      const settled = await Promise.race([
+        Promise.resolve(child.done).then(outcome => ({ kind: 'done', outcome }), error => ({ kind: 'error', error })),
+        new Promise(resolve => { timer = setTimeout(() => resolve({ kind: 'timeout' }), waitMs) }),
+      ])
+      clearTimeout(timer)
+      timer = null
+      if (settled.kind === 'timeout') {
+        try { child.terminate?.() } catch { /* process already gone */ }
+        return modelProbeFailure(agent, `获取 ${agent.name} 模型列表超时（${waitMs} 毫秒），请检查网络或手动输入模型名称`)
+      }
+      if (settled.kind === 'error' || !settled.outcome || settled.outcome.exitCode !== 0) {
+        try { child.terminate?.() } catch { /* process already gone */ }
+        return modelProbeFailure(agent, classifyModelProbeFailure(agent, out.text, err.text, settled.outcome, settled.error))
+      }
+      const models = parseAgyModelsOutput(out.text)
+      if (models.length === 0) return modelProbeFailure(agent, `未从 ${agent.name} 输出中解析到模型，请手动输入模型名称`)
+      const result = { ok: true, supported: true, source: 'live', fetchedAt: new Date().toISOString(), models }
+      MODEL_PROBE_CACHE.set(key, { result, expiresAt: Date.now() + ttl })
+      MODEL_PROBE_FAILURE_CACHE.delete(key)
+      return result
+    } catch (error) {
+      if (timer) clearTimeout(timer)
+      try { child?.terminate?.() } catch { /* process already gone */ }
+      return modelProbeFailure(agent, describeModelProbeException(agent, error))
+    }
+  }
+  const task = runProbe().then(result => {
+    if (!result.ok && failTtl > 0) {
+      MODEL_PROBE_FAILURE_CACHE.set(key, { result, expiresAt: Date.now() + failTtl })
+    }
+    return result
+  })
+  MODEL_PROBE_INFLIGHT.set(key, task)
   try {
-    const spawnArgv = await resolveArgv0(subprocess, agent, template, platform)
-    child = subprocess.spawn({
-      argv: spawnArgv,
-      cwd: process.cwd(),
-      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
-      graceMs: Math.min(waitMs, 2000),
-    })
-    if (!child) return modelProbeFailure(agent, `无法启动 ${agent.name} 探测模型列表`)
-    const out = { text: '', total: 0 }
-    const err = { text: '', total: 0 }
-    const capture = (target, limit, chunk) => {
-      const text = typeof chunk === 'string' ? chunk : String(chunk)
-      if (text === '') return
-      target.total += text.length
-      if (target.text.length >= limit) return
-      target.text += text.length <= limit - target.text.length ? text : text.slice(0, limit - target.text.length)
-    }
-    child.stdout?.setEncoding?.('utf8')
-    child.stdout?.on('data', chunk => capture(out, MODEL_PROBE_STDOUT_LIMIT, chunk))
-    child.stderr?.setEncoding?.('utf8')
-    child.stderr?.on('data', chunk => capture(err, MODEL_PROBE_STDERR_LIMIT, chunk))
-    try { child.stdin?.end() } catch { /* stdin may already be closed */ }
-    const settled = await Promise.race([
-      Promise.resolve(child.done).then(outcome => ({ kind: 'done', outcome }), error => ({ kind: 'error', error })),
-      new Promise(resolve => { timer = setTimeout(() => resolve({ kind: 'timeout' }), waitMs) }),
-    ])
-    clearTimeout(timer)
-    timer = null
-    if (settled.kind === 'timeout') {
-      try { child.terminate?.() } catch { /* process already gone */ }
-      return modelProbeFailure(agent, `获取 ${agent.name} 模型列表超时（${waitMs} 毫秒），请检查网络或手动输入模型名称`)
-    }
-    if (settled.kind === 'error' || !settled.outcome || settled.outcome.exitCode !== 0) {
-      try { child.terminate?.() } catch { /* process already gone */ }
-      return modelProbeFailure(agent, classifyModelProbeFailure(agent, out.text, err.text, settled.outcome, settled.error))
-    }
-    const models = parseAgyModelsOutput(out.text)
-    if (models.length === 0) return modelProbeFailure(agent, `未从 ${agent.name} 输出中解析到模型，请手动输入模型名称`)
-    const result = { ok: true, supported: true, source: 'live', fetchedAt: new Date().toISOString(), models }
-    MODEL_PROBE_CACHE.set(key, { result, expiresAt: Date.now() + ttl })
-    return cloneModelProbe(result)
-  } catch (error) {
-    if (timer) clearTimeout(timer)
-    try { child?.terminate?.() } catch { /* process already gone */ }
-    return modelProbeFailure(agent, describeModelProbeException(agent, error))
+    return cloneModelProbe(await task)
+  } finally {
+    if (MODEL_PROBE_INFLIGHT.get(key) === task) MODEL_PROBE_INFLIGHT.delete(key)
   }
 }
 
@@ -862,6 +898,7 @@ export function apply(ctx) {
         try { subprocess = ctx.get('subprocess') } catch { /* service unavailable */ }
         return probeCliModels(agent, {
           executable: options.executable, subprocess, platform: process.platform, refresh: options.refresh === true,
+          failureTtlMs: options.failureTtlMs ?? MODEL_PROBE_FAILURE_TTL_MS,
         })
       },
       check(connection) {
