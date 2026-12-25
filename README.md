@@ -1,10 +1,10 @@
 ![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
+[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
 [![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Put Codex, Claude Code, OpenCode and your DSH models in one conversation. The supervisor Bot can delegate tasks in parallel and summarize the replies.
+**Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Put Codex, Claude Code, OpenCode and your DSH models in one conversation. A supervisor Bot can split the work, collect replies and summarize the result. You choose whether it should also review the work or request revisions.
 
 > **Can we ship the CSV import?** Ask Patch to review the diff and Scout to check the tests. Summarize the risks. No edits.
 
@@ -58,6 +58,36 @@ Wait for both replies. In two sentences, tell me whether to ship.
 
 The native DSH composer supports attachments, file and session references, and Skills. The recipient control shows who will reply. Click a Bot's avatar to mention it or start a direct chat.
 
+## Supervisor review and rework
+
+Click the group avatars and open **Group details → Settings → Supervisor review**. Choose a mode for this group. It applies to new messages starting with the next one. Direct chats and messages addressed to other members keep their usual routing.
+
+| Mode | What happens after a teammate replies |
+| --- | --- |
+| **Summarize only** (default) | The supervisor gathers the replies and reports back. |
+| **Review and suggest** | The supervisor checks each result and suggests changes. You decide whether to send another request. |
+| **Review and revise automatically** | The supervisor can return work to its author or reassign it. CLI revisions require separate permission. |
+
+**Try it with the CSV example.** Choose **Review and suggest** and add this requirement to the prompt.
+
+> Each test must include the input file, the expected number of contacts and a way to verify that no contacts were lost.
+
+In **Assignments**, open a card to compare versions and read the review notes. When a decision is needed, **Accept this version** keeps the result without another run. **Continue revising** puts the request in the composer for you to edit and send.
+
+**Automatic revisions** allow **1–5 submissions per assignment**, including the first (default **3**). The supervisor can lower the limit for an assignment. Each message allows **7 runs** total across initial assignments, revisions and reassignments. At a limit, revisions stop and the results stay available.
+
+> [!IMPORTANT]
+> **Allow automatic CLI revisions** is off by default. Enable it separately for each group only if a CLI may run commands or edit files again. Turning it off, leaving automatic mode or setting the limit to 1 revokes permission for pending revisions. Running commands continue. Initial assignments and direct `@` mentions still work.
+
+<details>
+<summary>Review history and long results</summary>
+
+Only the latest version counts toward progress. The supervisor sees a preview of up to 4,800 characters and can page through the first 20,000 saved characters of each submission.
+
+The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21), building on [liuyifeng-code’s contribution in #18](https://github.com/MJorgin/dsh-agent-conductor/pull/18). If the selector is missing, [update from GitHub](#install-in-dsh) and restart DSH.
+
+</details>
+
 ## Dispatch to external CLIs
 
 Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
@@ -65,10 +95,10 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 ### Add a CLI Bot to a group
 
 1. Install and sign in to the CLI you want. In **CLI connections** at the bottom of Commander, choose **Add connection**. Use PATH detection or enter an absolute executable path.
-2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share a connection. Codex, Gemini CLI and Antigravity CLI also support choosing a model; Antigravity CLI additionally supports a reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`) on both the connection and each Bot.
+2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share one connection.
 3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the group's avatar stack. Mention it directly or ask the supervisor to delegate.
 
-A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort. Clear an override to inherit that setting from the connection.
+A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`). Clear an override to inherit that setting from the connection.
 
 If Antigravity reports that a Bot's model cannot use the connection's effort level, Commander omits `--effort` for that task and lets the model decide. An explicit Bot override is still sent. If you see an incompatibility warning, choose a supported level or clear the override. Opening or refreshing the editor preserves saved values.
 
@@ -85,14 +115,6 @@ CLI Bots take **text tasks**. To work on a file, link the workspace and include 
 Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect output or stop a task. **Connect** and **Dispatch** prepare editable DSH drafts. Include the context the CLI needs and check the workspace before sending.
 
 The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes the last 4,000 characters or fewer from each output stream. The fleet log saves these excerpts, completed-run summaries and your retention setting locally.
-
-### Supervisor review and rework
-
-Turn on **Group details → Settings → Automatic review** to let the supervisor check delegated work and request revisions. Review starts off for both new and existing groups. Changes apply from the next message. Direct chats and messages addressed to a member keep their usual routing.
-
-Choose **1–5 submissions per assignment** (default **3**, including the first draft). Set it to 1 for review without automatic revisions. The supervisor can lower the limit for a task. Each message allows at most **7 assignments**, including revisions and reassignments. A CLI Bot may run commands and change files again during a revision.
-
-Open the assignment board to see the latest submission, review notes and earlier drafts on one card. Only the latest submission counts toward progress. At either limit, revisions stop and the current result stays available. Send a new message to continue. The supervisor can read up to **20,000 characters** of stored output per submission, including a **4,800-character** preview.
 
 ## Navigate Commander
 

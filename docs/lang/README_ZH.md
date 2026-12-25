@@ -1,10 +1,10 @@
 ![大肥鱼指挥官，让模型和 CLI 在同一个群里协作](../images/commander-zh.webp)
 
-[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [13 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
+[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [主管审查](#主管审查与返工) · [13 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT 代码许可](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
-**大肥鱼指挥官**（`dsh-agent-conductor`）是 **DeepSeek Harness（DSH）** 的多智能体群聊插件。把 Codex、Claude Code、OpenCode 和 DSH 里的模型拉进同一个群。你发一条消息，主管 Bot 就能安排成员并行处理，收齐回复后在群里汇总。
+**大肥鱼指挥官**（`dsh-agent-conductor`）是 **DeepSeek Harness（DSH）** 的多智能体群聊插件。把 Codex、Claude Code、OpenCode 和 DSH 里的模型拉进同一个群。主管 Bot 可以拆分任务，让成员并行处理，收齐回复后汇总。要不要逐项审查、退回修改，由你为每个群单独设置。
 
 > **CSV 导入能上线吗？** 请让小审看改动，小测查测试，最后汇总风险。先别改文件。
 
@@ -58,6 +58,36 @@ CSV 导入会替换整个联系人名单，空文件也会覆盖。
 
 DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底部显示本条消息的回复对象。点消息旁的头像可以提及这只 Bot，或和它私聊。
 
+## 主管审查与返工
+
+点击群标题旁的成员头像，打开「群详情 → 设置 → 主管审查」。每个群单独设置，从下一条新消息起生效。私聊和直接 `@` 其他成员的消息仍由对方接收。
+
+| 模式 | 成员交稿后，主管怎么做 |
+| --- | --- |
+| **仅汇总**（默认） | 收齐回复，汇总结论。 |
+| **审查并提出建议** | 逐项检查，写明修改建议。是否继续由你决定。 |
+| **自动审查与返工** | 可以退回原作者修改，也可以改派其他成员。交给 CLI 返工需单独授权。 |
+
+**用上面的 CSV 例子试一下。** 选「审查并提出建议」，在原任务里加一句验收要求。
+
+> 每条测试用例都要写明输入文件、导入后应有的联系人数量，以及如何验证原有联系人没有丢失。
+
+点群标题旁的「分工」，在同一张卡片里对照历次提交和审查意见。需要你决定时，点「接受当前稿」即可保留结果，不会再次执行。点「继续修改」会把要求填入输入框，你可以编辑后再发送。
+
+**自动返工的上限**是每项 **1–5 次提交**，默认 **3 次，含首稿**。主管可以调低单项上限。每条消息最多执行 **7 次**，首次派工、返工和改派都计入总数。达到上限后停止返工，保留已有成果。
+
+> [!IMPORTANT]
+> **「允许 CLI 自动返工」默认关闭。** 开启后，本群 CLI 可能再次运行命令、修改文件。关闭开关、退出自动模式或将上限设为 1，都会立即撤销尚未启动的返工授权。已运行的命令会继续执行。首次派工和直接 `@` CLI 仍可正常使用。
+
+<details>
+<summary>历史版本与长结果</summary>
+
+进度只统计每项分工的最新稿。主管先看到最多 4,800 字的预览，可分页读取每次提交保存的前 20,000 字。
+
+三种模式随 [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21) 合入主分支，基于 [liuyifeng-code 在 #18 中的贡献](https://github.com/MJorgin/dsh-agent-conductor/pull/18) 实现。看不到审查选项时，请[从 GitHub 更新插件](#在-dsh-中安装)并重启 DSH。
+
+</details>
+
 ## 外部 CLI 派遣
 
 **支持 13 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy、[Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）和 Antigravity CLI（`agy`）。
@@ -65,10 +95,10 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 ### 让 CLI 加入群聊
 
 1. 在本机安装并登录要用的 CLI。点指挥官中栏底部的「CLI 连接 → 添加连接」，可从 PATH 自动查找，也可填写可执行文件的绝对路径。
-2. 保存后点「检测」。检测只确认程序可执行。登录、额度和工具权限由对应 CLI 管理。同一个连接可供多只 Bot 复用，Codex、Gemini CLI 和 Antigravity CLI 还可以指定模型；Antigravity CLI 还支持在连接和 Bot 两级设置推理强度（`low`、`medium`、`high`、`xhigh`、`max`）。
+2. 保存后点「检测」。检测只确认程序可执行。登录、额度和工具权限由对应 CLI 管理。同一个连接可供多只 Bot 复用。
 3. 在已保存的连接下点「创建 CLI Bot」，再从群标题旁的头像组把它加进群。你可以直接 `@` 它，也可以让主管派工。
 
-Codex、Gemini CLI 和 Antigravity CLI Bot 默认使用连接中配置的模型，也可以单独指定模型。Antigravity CLI Bot 还能单独设置思考强度。清空某项设置后，该项跟随连接。
+Codex、Gemini CLI 和 Antigravity CLI Bot 默认使用连接中配置的模型，也可以单独指定模型。Antigravity CLI Bot 还能单独设置推理强度（`low`、`medium`、`high`、`xhigh`、`max`）。清空某项设置后，该项跟随连接。
 
 如果 Antigravity 确认 Bot 的模型不支持连接默认的推理强度，指挥官派工时会省略 `--effort`，让模型自行决定。Bot 单独指定的强度仍会发送。看到不兼容提示时，可以改选支持的强度或清空该项。打开编辑器或刷新列表都会保留已保存的设置。
 
@@ -85,14 +115,6 @@ CLI Bot 接收**文字任务**。需要处理文件时，先关联工作区，�
 打开「舰队 → 派工记录」，查看 `conductor_dispatch` 的任务进度、检查输出或终止运行。「连接」和「派遣」会打开可以编辑的 DSH 草稿，补齐任务背景，核对工作区后再发送。
 
 默认时限为 **30 分钟**。长任务可选 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时后，回执会保留标准输出和错误输出的末尾内容，每路最多 4,000 个字符。输出摘录、已完成任务摘要和日志保留设置都保存在本机。
-
-### 主管审查与返工
-
-在 **群详情 → 设置 → 自动审查** 中开启后，主管会检查分工成果，必要时退回修改。新群和已有群默认关闭，从下一条新消息起按新设置执行。私聊和直接 @ 成员的方式保持不变。
-
-每项分工最多提交 **1–5 次**，默认 **3 次，含首稿**。选 1 次时主管只审查，不自动返工。主管可为单项任务调低上限。每条群消息最多执行 **7 项分工**，返工和改派也计入总数。CLI Bot 返工时可能再次运行命令并修改文件。
-
-打开「分工」可在同一张卡片查看最新结果、审查意见和历史提交。进度只按每项分工的最新稿计算。达到任一上限后，系统停止返工并保留当前成果。需要继续时，请发一条新消息。回执预览最多显示 **4,800 字**，主管可分页读取每次提交保存的前 **20,000 字**。
 
 ## 指挥官导航
 
