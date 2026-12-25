@@ -28,7 +28,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-请在「插件」中确认版本为 **0.8.0 或更高**。从 0.8.0 开始，指挥官的全部 HTTP 路由都由 DSH 校验访问权限。原生群聊已在 DSH 0.2.3-alpha.2 验证。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
+**指挥官 0.9.0** 支持 DSH **0.2.3（从 alpha.1 起）和 0.3.x**。旧版宿主无法向群聊面板提供权限校验所需的所有者身份。使用 DSH 0.2.2 或更早版本时，请先升级 DSH。[独立 Skill](#单独使用-skill) 可单独使用。
+
+0.9.0 加入[主管审查](#主管审查与返工)和 Antigravity CLI 支持。自 0.8.0 起，全部 HTTP 路由都由 DSH 校验访问权限。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
 
 ## 创建 Bot 和群聊
 
