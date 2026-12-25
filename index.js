@@ -1216,16 +1216,16 @@ export function apply(ctx) {
 
   if (ctx.on && ctx.effect) ctx.tools.register({
     name: 'conductor_review_assignment',
-    description: '主管对已完成的分工任务进行核验：approve 标记通过，或 reject 打回并自动派发返工（超过最大返工次数时返回 escalated，由主管通过提问卡片请用户裁决）。',
+    description: '主管逐项核验最新稿。approve 表示通过，reject 记录修改意见。建议模式只给出意见，自动模式按群内权限和次数限制返工。需要确认或达到上限时请停止新增派工并汇总。',
     parameters: {
       type: 'object',
       required: ['taskId', 'verdict', 'reviewNote'],
       properties: {
         taskId: { type: 'string', description: '要核验的分工任务 ID（来自 conductor_delegate 返回值）' },
-        verdict: { type: 'string', enum: ['approve', 'reject'], description: '核验结论：approve 通过，reject 打回返工' },
+        verdict: { type: 'string', enum: ['approve', 'reject'], description: 'approve 通过，reject 提出修改要求' },
         reviewNote: { type: 'string', description: '核验通过依据或未通过原因' },
         fixInstructions: { type: 'string', description: '当 verdict 为 reject 时必填：给执行成员的具体修改要求' },
-        reassignTo: { type: 'string', description: '可选：打回时改派给本群另一位成员的 ID' },
+        reassignTo: { type: 'string', description: '自动返工时可改派给本群另一位成员。CLI 自动返工需用户在群设置中单独开启。' },
       },
     },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },

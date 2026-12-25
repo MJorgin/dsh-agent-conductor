@@ -20,7 +20,44 @@ export function normalizeMaxAttempts(value) {
   return Math.min(n, MAX_ATTEMPTS_LIMIT)
 }
 
-export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', parentTask = null, maxAttempts, autoReview = false }) {
+// A missing setting is the pre-review default. The earlier boolean flag only
+// enabled model review and is never sufficient to authorize a CLI rerun.
+export function reviewModeOf(value) {
+  if (value.reviewMode === undefined) return value.autoReview === true ? 'auto' : 'summary'
+  return ['auto', 'suggest'].includes(value.reviewMode) ? value.reviewMode : 'summary'
+}
+
+export function reviewSettings(room, changes = {}) {
+  if (changes.reviewMode !== undefined && !['summary', 'suggest', 'auto'].includes(changes.reviewMode)) {
+    throw Error('未知审查模式')
+  }
+  if (changes.allowCliRework !== undefined && typeof changes.allowCliRework !== 'boolean') {
+    throw Error('请明确选择是否允许 CLI 自动返工')
+  }
+  const reviewMode = changes.reviewMode ?? (typeof changes.autoReview === 'boolean'
+    ? reviewModeOf(changes) : reviewModeOf(room))
+  const maxAttempts = normalizeMaxAttempts(changes.maxAttempts ?? room.maxAttempts)
+  const allowCliRework = reviewMode === 'auto' && maxAttempts > 1 &&
+    (changes.allowCliRework ?? (reviewModeOf(room) === 'auto' && room.allowCliRework === true))
+  return { reviewMode, maxAttempts, allowCliRework }
+}
+
+// Keep the history window bounded without cutting through earlier attempts
+// of any assignment whose latest submission is still visible.
+export function recentWork(rounds) {
+  const tasks = rounds.flatMap(round => round.targets.flatMap(target => target.tasks || []))
+  const visible = tasks.slice(-24)
+  const parents = new Set(visible.map(item => item.parentTaskId).filter(Boolean))
+  for (let i = tasks.length - visible.length - 1; i >= 0 && parents.size; i--) {
+    const item = tasks[i]
+    if (!parents.delete(item.id)) continue
+    visible.unshift(item)
+    if (item.parentTaskId) parents.add(item.parentTaskId)
+  }
+  return visible
+}
+
+export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', parentTask = null, maxAttempts, reviewMode = 'summary' }) {
   const criteria = clean(acceptanceCriteria, 2000)
   const attempt = parentTask ? (Number(parentTask.attempt) || 1) + 1 : 1
   return {
@@ -32,7 +69,8 @@ export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', pa
     ...(parentTask ? { parentTaskId: parentTask.id } : {}),
     attempt,
     maxAttempts: normalizeMaxAttempts(parentTask?.maxAttempts ?? maxAttempts),
-    autoReview: parentTask?.autoReview ?? autoReview,
+    reviewMode: parentTask?.reviewMode ?? reviewMode,
+    autoReview: parentTask?.autoReview ?? (reviewMode !== 'summary'),
     status: 'queued',
     reviewStatus: 'pending',
   }
@@ -79,6 +117,7 @@ export function serializeTaskResult(task) {
     ...(task.parentTaskId ? { parentTaskId: task.parentTaskId } : {}),
     ...(task.acceptanceCriteria ? { acceptanceCriteria: task.acceptanceCriteria } : {}),
     ...(task.reviewNote ? { reviewNote: task.reviewNote } : {}),
+    ...(task.fixInstructions ? { fixInstructions: task.fixInstructions } : {}),
     reply: previewTruncated
       ? reply.slice(0, REPLY_PREVIEW_LIMIT) + '…（已截断，可用 conductor_read_assignment 分页读取已保存的输出）'
       : reply,
@@ -113,6 +152,11 @@ export function readTaskOutput(task, { offset = 0, limit = REPLY_PREVIEW_LIMIT }
 }
 
 export function formatReviewCard({ task, verdict, reviewNote, nextTask = null, budgetReached = false }) {
+  if (verdict === 'suggested' || verdict === 'cli_confirmation') {
+    const title = verdict === 'suggested' ? '建议修改' : 'CLI 自动返工未授权'
+    return ['**' + title + ' · ' + task.name + '**', clean(reviewNote, 2000), task.fixInstructions,
+      '已保留当前稿。可在「分工」中接受或继续修改。'].filter(Boolean).join('\n\n')
+  }
   const header = verdict === 'approved'
     ? `**核验通过 · ${task.name}（第 ${task.attempt || 1} 轮）**`
     : verdict === 'escalated'

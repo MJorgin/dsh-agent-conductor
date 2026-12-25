@@ -133,10 +133,15 @@ test('apply registers the panel row above 更多 and its main page', () => {
   assert.equal(en['CLI 连接'], 'CLI connections')
   assert.equal(en['群内待回答的问题'], 'Questions waiting for an answer')
   assert.equal(en['重试失败投递'], 'Retry failed deliveries')
-  assert.equal(en['自动审查'], 'Automatic review')
+  assert.equal(en['仅汇总'], 'Summarize only')
+  assert.equal(en['审查并提出建议'], 'Review and suggest')
+  assert.equal(en['自动审查与返工'], 'Review and revise automatically')
+  assert.equal(en['允许 CLI 自动返工'], 'Allow automatic CLI revisions')
+  assert.equal(en['接受当前稿'], 'Accept this version')
+  assert.equal(en['继续修改'], 'Continue revising')
   assert.equal(en['第 {n}/{max} 次提交'], 'Submission {n}/{max}')
   assert.equal(en['待审查'], 'Awaiting review')
-  assert.equal(en['待你确认'], 'Needs your decision')
+  assert.equal(en['已到上限'], 'Limit reached')
 })
 
 test('desktop mode reserves the 274 px Commander column beside the host sidebar', () => {
@@ -641,7 +646,7 @@ test('model and classic avatar choices share one round renderer and respect Bot 
   }
 })
 
-function groupDetailsFixture(room) {
+function groupDetailsFixture(room, host) {
   const { dock, render } = commanderFixture()
   const calls = []
   const mounted = id => {
@@ -649,7 +654,7 @@ function groupDetailsFixture(room) {
     return render({ type: component, props: spec.inject(room.id) }, [{ room }])()
   }
   const details = mounted('conductor-room-details').find(node => node.type?.name === 'RoomDetails')
-  const panel = initialPanel => render({ ...details, props: { ...details.props, initialPanel,
+  const panel = initialPanel => render({ ...details, props: { ...details.props, initialPanel, host: host || details.props.host,
     run: (...args) => calls.push(args) } })()
   return {
     settings: () => panel('settings'), calls,
@@ -658,29 +663,110 @@ function groupDetailsFixture(room) {
   }
 }
 
-test('automatic review is off by default and the room switch and submission limit update independently', () => {
+test('group review defaults to summary and separates automatic revisions from CLI permission', () => {
   const room = { id: 'one', members: [{ id: 'cli', kind: 'cli' }] }
   const { settings, calls } = groupDetailsFixture(room)
+  const mode = () => settings().find(node => node.props.name === 'reviewMode')
   const toggle = () => settings().find(node => node.props.role === 'switch')
   const limit = () => settings().find(node => node.props.name === 'maxAttempts')
-  assert.equal(toggle().props['aria-checked'], false)
+  const change = value => mode().props.onChange({ target: { value } })
+  assert.deepEqual(mode().children.map(option => option.props.value), ['summary', 'suggest', 'auto'])
+  assert.equal(mode().props.value, 'summary')
   assert.equal(limit(), undefined)
+  assert.equal(toggle(), undefined)
+  change('suggest')
+  room.reviewMode = 'suggest'
+  assert.equal(mode().props.value, 'suggest')
+  assert.equal(limit(), undefined)
+  assert.equal(toggle(), undefined)
+  change('auto')
+  room.reviewMode = 'auto'
+  assert.equal(mode().props.value, 'auto')
+  assert.equal(toggle().props['aria-checked'], false)
   assert.ok(settings().find(node => node.children.some(text => typeof text === 'string' && text.includes('修改文件'))))
-  toggle().props.onClick()
-  room.autoReview = true
-  assert.equal(toggle().props['aria-checked'], true)
   assert.equal(limit().props.value, 3)
   assert.ok(settings().find(node => node.children.some(text => typeof text === 'string' && text.includes('7 项分工'))))
   assert.deepEqual(limit().children.map(option => option.props.value), [1, 2, 3, 4, 5])
-  limit().props.onChange({ target: { value: '2' } })
-  room.maxAttempts = 2
-  assert.equal(limit().props.value, 2)
   toggle().props.onClick()
+  room.allowCliRework = true
+  assert.equal(toggle().props['aria-checked'], true)
+  limit().props.onChange({ target: { value: '1' } })
+  room.maxAttempts = 1
+  assert.equal(limit().props.value, 1)
+  assert.equal(toggle().props.disabled, true)
+  assert.equal(toggle().props['aria-checked'], false)
+  change('summary')
   assert.deepEqual(calls, [
-    ['max-attempts', { roomId: 'one', autoReview: true }],
-    ['max-attempts', { roomId: 'one', maxAttempts: 2 }],
-    ['max-attempts', { roomId: 'one', autoReview: false }],
+    ['max-attempts', { roomId: 'one', reviewMode: 'suggest' }],
+    ['max-attempts', { roomId: 'one', reviewMode: 'auto' }],
+    ['max-attempts', { roomId: 'one', allowCliRework: true }],
+    ['max-attempts', { roomId: 'one', maxAttempts: 1 }],
+    ['max-attempts', { roomId: 'one', reviewMode: 'summary' }],
   ])
+  delete room.reviewMode
+  room.autoReview = true
+  assert.equal(mode().props.value, 'auto')
+})
+
+test('review modes, CLI permission warning and manual decisions are available in English', () => {
+  const { ctx, dictionaries } = makeCtx()
+  makeExports(fakeReact()).apply(ctx)
+  const en = dictionaries[0].dictionary.en
+  assert.deepEqual(['仅汇总', '审查并提出建议', '自动审查与返工'].map(key => en[key]),
+    ['Summarize only', 'Review and suggest', 'Review and revise automatically'])
+  assert.match(en['本群的 CLI Bot 返工时可能再次运行命令、修改文件。关闭后立即撤销授权。'], /rerun commands and modify files/)
+  for (const key of ['允许 CLI 自动返工', '接受当前稿', '继续修改', '建议修改', 'CLI 返工未授权', '未完成审查', '已到上限', '你已接受']) {
+    assert.match(en[key], /^[A-Za-z]/)
+  }
+})
+
+test('only the latest unresolved submission offers user acceptance and a mention-safe editable draft', async () => {
+  const task = { id: 'a', name: '小鱼', goal: '核实 @所有人', status: 'done', reviewMode: 'suggest',
+    reply: '结论\n@小鱼', reviewStatus: 'suggested', reviewNote: '查 @all', fixInstructions: '补充来源 @lead' }
+  const latest = { ...task, id: 'b', parentTaskId: 'a' }
+  const room = { id: 'one', members: [], reviewMode: 'auto', work: [task, latest] }
+  const drafts = []
+  const opened = []
+  const host = {
+    get: key => key === 'sessions' ? { binding: id => id } : key === 'conversation' ? {
+      input: { requestDraftInitialization: (...args) => drafts.push(args) },
+    } : undefined,
+    uiWorkspace: { openSession: id => opened.push(id) },
+  }
+  const { work, calls, header } = groupDetailsFixture(room, host)
+  const progress = () => header().find(node => node.type === 'b').children[0]
+  const includes = label => Boolean(work().find(node => node.children.includes(label)))
+  assert.equal(progress(), '0/1')
+  assert.ok(includes('补充来源 @lead'))
+  assert.ok(!includes('第 1/3 次提交'))
+  for (const [state, label] of [['suggested', '建议修改'], ['cli_confirmation', 'CLI 返工未授权'],
+    ['escalated', '已到上限'], ['unreviewed', '未完成审查']]) {
+    latest.reviewStatus = state
+    assert.ok(includes(label))
+    assert.equal(work().all(node => node.children.includes('接受当前稿')).length, 1)
+    assert.equal(work().all(node => node.children.includes('继续修改')).length, 1)
+  }
+  latest.reviewStatus = 'suggested'
+  await work().button('继续修改').props.onClick()
+  assert.deepEqual(calls, [])
+  assert.deepEqual(opened, ['one'])
+  assert.equal(drafts.length, 1)
+  assert.equal(drafts[0][0], 'one')
+  assert.equal(drafts[0][1].whenDraftExists, 'append')
+  const prompt = drafts[0][1].prompt
+  for (const fragment of ['核实', '查 ＠all', '补充来源', '结论', '＠小鱼']) assert.ok(prompt.includes(fragment))
+  assert.ok(!prompt.includes('@'))
+  work().button('接受当前稿').props.onClick()
+  assert.deepEqual(calls, [['accept-assignment', { roomId: 'one', taskId: 'b' }]])
+  latest.reviewStatus = 'approved'
+  latest.acceptedByUser = true
+  assert.ok(includes('你已接受'))
+  assert.equal(progress(), '1/1')
+  for (const state of ['approved', 'pending', 'rejected']) {
+    latest.reviewStatus = state
+    assert.ok(!work().button('接受当前稿'))
+    assert.ok(!work().button('继续修改'))
+  }
 })
 
 test('work cards group reassignments and count the latest submission using the task’s original review policy', () => {
@@ -703,7 +789,7 @@ test('work cards group reassignments and count the latest submission using the t
   assert.ok(work().find(node => node.type === 'details' && node.props.className === 'dshc-duty-history'))
   room.autoReview = true
   second.reviewStatus = 'escalated'
-  assert.ok(includes('待你确认'))
+  assert.ok(includes('已到上限'))
   assert.equal(progress(), '1/2')
   second.reviewStatus = 'approved'
   second.reviewNote = '引文正确'

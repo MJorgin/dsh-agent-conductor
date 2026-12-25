@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNativeGroups } from '../conductor-native.js'
-import { buildReworkPrompt, normalizeMaxAttempts, readTaskOutput } from '../conductor-review-loop.js'
+import { buildReworkPrompt, normalizeMaxAttempts, readTaskOutput, recentWork } from '../conductor-review-loop.js'
 
-function createHarness(t, { onLead, onMember, onCli } = {}) {
+function createHarness(t, { onLead, onMember, onCli, probeModels } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-review-loop-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const sessions = new Map()
@@ -36,7 +36,8 @@ function createHarness(t, { onLead, onMember, onCli } = {}) {
     async resolveAgent(id) { return { agent: sessions.get(id) } },
   })
   const cli = {
-    agents: [{ id: 'codex', name: 'Codex' }],
+    agents: [{ id: 'codex', name: 'Codex' }, { id: 'antigravity', name: 'Antigravity' }],
+    probeModels,
     timeouts: [30, 60, 120],
     check: async () => ({ status: 'available' }),
     run: async req => (onCli ? onCli(req) : 'CLI 默认完成'),
@@ -161,6 +162,7 @@ test('review ignores stale verdicts and duplicate requests even after reassignme
   assert.equal(calls, 2)
   const details = (await native.command('view', { roomId: room.id })).room
   assert.deepEqual(details.work.map(task => task.reviewStatus), ['rejected', 'approved'])
+  await assert.rejects(native.command('accept-assignment', { roomId: room.id, taskId: details.work[0].id }), /最新/)
 })
 
 test('a message shares a single budget across assignments, rework and reassignments', async t => {
@@ -220,7 +222,7 @@ test('supervisor reworks the latest submission and stops at the group limit', as
       }))
       assert.equal(escalated.verdict, 'escalated')
       assert.equal(escalated.attempt, 3)
-      assert.match(escalated.nextAction, /ask_user_question/)
+      assert.match(escalated.nextAction, /停止/)
 
       return '核验闭环完成'
     },
@@ -286,7 +288,7 @@ test('CLI Bot rework receives previous output excerpt and readAssignment reads t
   const lead = (await native.command('bot', { model: 'm', provider: 'p', nickname: '主管' })).bot
   const cliBot = (await native.command('bot', { kind: 'cli', connectionId: connection.id, nickname: '小码' })).bot
   cliBotId = cliBot.id
-  const { room } = await native.command('create', { title: 'CLI 核验群', leadId: lead.id, memberIds: [cliBot.id], autoReview: true })
+  const { room } = await native.command('create', { title: 'CLI 核验群', leadId: lead.id, memberIds: [cliBot.id], reviewMode: 'auto', allowCliRework: true })
 
   const chunks = await sendGroupMessage(native, room.id, '重构解析器')
   assert.match(chunks.at(-1), /CLI 核验通过/)
@@ -342,6 +344,22 @@ test('hard stop after escalation, reassigned model context, output truncation an
 
   const { native } = createHarness(t, {
     async onLead({ sessionId, native: n }) {
+      // 20,000-char CLI output is readable all the way to _TAIL; 25,000-char reports storageTruncated + originalTotal
+      const [c1] = JSON.parse(await n.delegate(sessionId, [{ memberId: cliBotId, goal: '输出两万字报告' }]))
+      assert.equal(c1.totalReplyChars, 20000)
+      assert.equal(c1.storageTruncated, undefined)
+      const tail20k = JSON.parse(await n.readAssignment(sessionId, { taskId: c1.id, offset: 19990, limit: 50 }))
+      assert.equal(tail20k.content, 'aaaaa_TAIL')
+      assert.equal(tail20k.hasMore, false)
+
+      const [c2] = JSON.parse(await n.delegate(sessionId, [{ memberId: cliBotId, goal: '输出超长两万五千字日志' }]))
+      assert.equal(c2.storageTruncated, true)
+      assert.equal(c2.originalReplyChars, 25000)
+      const meta25k = JSON.parse(await n.readAssignment(sessionId, { taskId: c2.id, offset: 0, limit: 10 }))
+      assert.equal(meta25k.total, 20000)
+      assert.equal(meta25k.originalTotal, 25000)
+      assert.equal(meta25k.storageTruncated, true)
+
       // A task may lower the group limit.
       const [t1] = JSON.parse(await n.delegate(sessionId, [{
         memberId: botAId, goal: '写核心模块', acceptanceCriteria: '带完整错误处理', maxAttempts: 2,
@@ -374,22 +392,7 @@ test('hard stop after escalation, reassigned model context, output truncation an
       assert.equal(approveAfterStop.verdict, 'escalated')
       assert.equal(approveAfterStop.reviewNote, '仍有边界问题')
 
-      // Finding 3: 20,000-char CLI output is readable all the way to _TAIL; 25,000-char reports storageTruncated + originalTotal
-      const [c1] = JSON.parse(await n.delegate(sessionId, [{ memberId: cliBotId, goal: '输出两万字报告' }]))
-      assert.equal(c1.totalReplyChars, 20000)
-      assert.equal(c1.storageTruncated, undefined)
-      const tail20k = JSON.parse(await n.readAssignment(sessionId, { taskId: c1.id, offset: 19990, limit: 50 }))
-      assert.equal(tail20k.content, 'aaaaa_TAIL')
-      assert.equal(tail20k.hasMore, false)
-
-      const [c2] = JSON.parse(await n.delegate(sessionId, [{ memberId: cliBotId, goal: '输出超长两万五千字日志' }]))
-      assert.equal(c2.storageTruncated, true)
-      assert.equal(c2.originalReplyChars, 25000)
-      const meta25k = JSON.parse(await n.readAssignment(sessionId, { taskId: c2.id, offset: 0, limit: 10 }))
-      assert.equal(meta25k.total, 20000)
-      assert.equal(meta25k.originalTotal, 25000)
-      assert.equal(meta25k.storageTruncated, true)
-
+      await assert.rejects(n.delegate(sessionId, [{ memberId: cliBotId, goal: '换人继续改' }]), /停止/)
       return '四项边界回归全部通过'
     },
     async onMember({ sessionId, instructions }) {
@@ -424,7 +427,7 @@ test('hard stop after escalation, reassigned model context, output truncation an
   assert.match(chunks.at(-1), /四项边界回归全部通过/)
   const { work } = (await native.command('view', { roomId: room.id })).room
   assert.equal(work.length, 4)
-  assert.equal(work.at(-1).originalReplyChars, 25000)
+  assert.equal(work[1].originalReplyChars, 25000)
 
   // Verify Bot B's rework prompt received Bot A's previous output
   const allPrompts = [...promptsByMember.values()].flat()
@@ -432,3 +435,132 @@ test('hard stop after escalation, reassigned model context, output truncation an
   assert.ok(bReworkPrompt, 'expected Bot B rework prompt')
   assert.match(bReworkPrompt, /A1_SECRET_OUTPUT/)
 })
+
+async function reviewRoom(t, options, handlers) {
+  const calls = []
+  const { native, dir } = createHarness(t, {
+    async onLead(ctx) { return handlers({ ...ctx, room, model, cli }) },
+    async onMember() { calls.push('model'); return '草稿' },
+    async onCli() { calls.push('cli'); return 'CLI 结果' },
+  })
+  const bot = async nickname => (await native.command('bot', { nickname, model: 'm', provider: 'p' })).bot
+  const lead = await bot('主管')
+  const model = await bot('审稿')
+  const { connection } = await native.command('cli-save', { agentId: 'codex' })
+  const { bot: cli } = await native.command('bot', { kind: 'cli', nickname: '工具鱼', connectionId: connection.id })
+  const { room } = await native.command('create', { title: '群', leadId: lead.id, memberIds: [model.id, cli.id], ...options })
+  const send = async (key = 'test') => {
+    const chunks = await sendGroupMessage(native, room.id, '起草并检查', key)
+    assert.match(chunks.at(-1), /汇总完成/)
+    return (await native.command('view', { roomId: room.id })).room
+  }
+  return { native, room, send, calls, dir }
+}
+
+test('review settings default to summary and never implicitly authorize CLI rework', async t => {
+  const { native, room } = await reviewRoom(t, {}, () => {})
+  const configure = async options => (await native.command('max-attempts', { roomId: room.id, ...options })).room
+  assert.equal(room.reviewMode, 'summary')
+  assert.equal(room.allowCliRework, false)
+  assert.equal((await configure({ allowCliRework: true })).allowCliRework, false)
+  assert.equal((await configure({ reviewMode: 'auto' })).allowCliRework, false)
+  assert.equal((await configure({ allowCliRework: true })).allowCliRework, true)
+  assert.equal((await configure({ maxAttempts: 1 })).allowCliRework, false)
+  assert.equal((await configure({ maxAttempts: 3 })).allowCliRework, false)
+  await configure({ allowCliRework: true })
+  assert.equal((await configure({ reviewMode: 'suggest' })).allowCliRework, false)
+  assert.equal((await configure({ reviewMode: 'auto' })).allowCliRework, false)
+  await assert.rejects(configure({ reviewMode: 'invalid' }), /审查模式/)
+})
+
+test('suggestions never launch follow-up work, only the owner can accept a current submission', async t => {
+  const { send, native, room, calls } = await reviewRoom(t, { reviewMode: 'suggest' }, async ({ native: n, model, cli, sessionId, instructions }) => {
+    assert.match(instructions, /建议/)
+    const [draft] = JSON.parse(await n.delegate(sessionId, [{ memberId: model.id, goal: '摘要' }]))
+    const input = { taskId: draft.id, verdict: 'reject', reviewNote: '缺数字', fixInstructions: '补齐出处', reassignTo: cli.id }
+    const result = JSON.parse(await n.reviewAssignment(sessionId, input))
+    assert.equal(result.verdict, 'suggested')
+    assert.equal(JSON.parse(await n.reviewAssignment(sessionId, { ...input, verdict: 'approve' })).verdict, 'suggested')
+    await assert.rejects(n.delegate(sessionId, [{ memberId: cli.id, goal: '重新写一份' }]), /停止/)
+    return '汇总完成'
+  })
+  const details = await send()
+  assert.deepEqual(calls, ['model'])
+  assert.equal(details.work[0].fixInstructions, '补齐出处')
+  const taskId = details.work[0].id
+  await assert.rejects(native.command('accept-assignment', { roomId: room.id, taskId: 'missing' }), /分工/)
+  await native.command('accept-assignment', { roomId: room.id, taskId })
+  const updated = (await native.command('view', { roomId: room.id })).room.work[0]
+  assert.equal(updated.acceptedByUser, true)
+  assert.equal(updated.reviewStatus, 'approved')
+  assert.equal(updated.reviewNote, '缺数字')
+  assert.deepEqual(calls, ['model'])
+})
+
+for (const reassign of [true, false]) {
+  test('CLI rework requires opt-in even with a tool flag, mid-turn grant or reassignment: ' + reassign, async t => {
+    const { send, calls } = await reviewRoom(t, { reviewMode: 'auto' }, async ({ native: n, room, model, cli, sessionId }) => {
+      const [draft] = JSON.parse(await n.delegate(sessionId, [{ memberId: reassign ? model.id : cli.id, goal: '检查' }]))
+      await n.command('max-attempts', { roomId: room.id, allowCliRework: true })
+      const input = { taskId: draft.id, verdict: 'reject', reviewNote: '需要调整', fixInstructions: '调整', reassignTo: cli.id, allowCliRework: true }
+      assert.equal(JSON.parse(await n.reviewAssignment(sessionId, input)).verdict, 'cli_confirmation')
+      await assert.rejects(n.delegate(sessionId, [{ memberId: cli.id, goal: '改个说法再跑' }]), /停止/)
+      return '汇总完成'
+    })
+    const details = await send()
+    assert.equal(details.work[0].reviewStatus, 'cli_confirmation')
+    assert.deepEqual(calls, [reassign ? 'model' : 'cli'])
+  })
+}
+
+test('an omitted review stops showing pending when the supervisor finishes', async t => {
+  const { send } = await reviewRoom(t, { reviewMode: 'suggest' }, async ({ native, sessionId, model }) => {
+    await native.delegate(sessionId, [{ memberId: model.id, goal: '起草' }])
+    return '汇总完成'
+  })
+  assert.equal((await send()).work[0].reviewStatus, 'unreviewed')
+})
+
+test('a recent submission keeps its full revision chain across the board cutoff', () => {
+  const tasks = [{ id: 'a' }, { id: 'b', parentTaskId: 'a' }, { id: 'old' }, { id: 'c', parentTaskId: 'b' }]
+  for (let i = 0; i < 23; i++) tasks.push({ id: String(i) })
+  const work = recentWork([{ targets: [{ tasks }] }])
+  assert.deepEqual(work.slice(0, 4).map(task => task.id), ['a', 'b', 'c', '0'])
+  assert.equal(work.length, 26)
+})
+
+for (const duringProbe of [false, true]) {
+  test('a revoked CLI grant stays revoked ' + (duringProbe ? 'during model discovery' : 'before model discovery'), async t => {
+    let probes = 0
+    let runs = 0
+    const revoke = async () => {
+      await native.command('max-attempts', { roomId: room.id, allowCliRework: false })
+      await native.command('max-attempts', { roomId: room.id, allowCliRework: true })
+    }
+    const { native } = createHarness(t, {
+      async onLead({ sessionId }) {
+        const [draft] = JSON.parse(await native.delegate(sessionId, [{ memberId: model.id, goal: '初稿' }]))
+        const retry = native.reviewAssignment(sessionId, { taskId: draft.id, verdict: 'reject',
+          reviewNote: '缺少依据', fixInstructions: '补上来源', reassignTo: cli.id })
+        if (!duringProbe) await revoke()
+        const result = JSON.parse(await retry)
+        assert.equal(result.status, 'failed')
+        assert.match(result.error, /授权已撤销/)
+        return '保留初稿'
+      },
+      async onMember() { return '初稿内容' },
+      async probeModels() { probes++; if (duringProbe) await revoke(); return { ok: false } },
+      async onCli() { runs++; return '不应执行' },
+    })
+    const bot = async nickname => (await native.command('bot', { nickname, model: 'm', provider: 'p' })).bot
+    const lead = await bot('主管')
+    const model = await bot('作者')
+    const { connection } = await native.command('cli-save', { agentId: 'antigravity', model: 'neon', effort: 'high' })
+    const { bot: cli } = await native.command('bot', { kind: 'cli', nickname: '审查', connectionId: connection.id })
+    const { room } = await native.command('create', { title: '群', leadId: lead.id, memberIds: [model.id, cli.id],
+      reviewMode: 'auto', allowCliRework: true })
+    assert.match((await sendGroupMessage(native, room.id, '检查')).join(''), /保留初稿/)
+    assert.equal(runs, 0)
+    assert.equal(probes, duringProbe ? 1 : 0)
+  })
+}
