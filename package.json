@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-conductor",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Commander for DeepSeek Harness: native group chats, reusable Bots and private conversations, with in-session dispatch to 13 external agent CLIs.",
   "type": "module",
   "main": "index.js",
@@ -42,7 +42,8 @@
     "url": "https://github.com/MJorgin/dsh-agent-conductor/issues"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.19.0",
+    "dsh": "^0.2.3-alpha.1 || ^0.3.0-alpha.1"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

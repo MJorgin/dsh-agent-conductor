@@ -28,7 +28,9 @@ Or install from your terminal into the desktop profile.
 dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
 ```
 
-Check **Plugins** for **0.8.0 or later**. This version adds DSH access checks to all Commander HTTP routes. Native group chat was tested on DSH 0.2.3-alpha.2. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
+**Commander 0.9.0** supports DSH **0.2.3 (from alpha.1) and 0.3.x**. Earlier hosts lack the owner identity required for the chat panel. If you use DSH 0.2.2 or earlier, update DSH before upgrading Commander. The [standalone Skill](#use-the-standalone-skill) works independently of the plugin.
+
+Version 0.9.0 includes [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
 ## Create Bots and start a group
 
