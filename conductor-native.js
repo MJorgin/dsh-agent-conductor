@@ -11,6 +11,73 @@ export { displayName, recipients } from './conductor-recipients.js'
 const clean = (value, limit = 120) => String(value ?? '').trim().slice(0, limit)
 /** Reasoning effort levels accepted by the native Antigravity CLI (agy --effort). */
 const CLI_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
+
+function raceWithSignal(promise, signal) {
+  if (!signal) return promise
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }))
+    signal.addEventListener('abort', onAbort, { once: true })
+    Promise.resolve(promise).then(
+      value => { signal.removeEventListener('abort', onAbort); resolve(value) },
+      error => { signal.removeEventListener('abort', onAbort); reject(error) },
+    )
+  })
+}
+
+/**
+ * Merge a CLI connection's defaults with a Bot's overrides, then drop an
+ * inherited Antigravity effort when discovery confirms the final effective
+ * model does not support it. Unknown/offline models and explicit Bot overrides
+ * are never blocked or silently discarded.
+ */
+async function resolveEffectiveCliConnection(connection, profile, probeModels, signal) {
+  const botModel = typeof profile?.cliModel === 'string' ? profile.cliModel.trim() : ''
+  const botEffort = typeof profile?.reasoningEffort === 'string' ? profile.reasoningEffort.trim() : ''
+  const effectiveConnection = {
+    ...connection,
+    ...(botModel ? { model: botModel } : {}),
+    ...(botEffort ? { effort: botEffort } : {}),
+  }
+  const effectiveModel = typeof effectiveConnection.model === 'string' ? effectiveConnection.model.trim() : ''
+  const effectiveEffort = typeof effectiveConnection.effort === 'string' ? effectiveConnection.effort.trim() : ''
+  const effortInherited = !botEffort && effectiveEffort !== ''
+  if (
+    connection.agentId === 'antigravity' &&
+    effectiveModel !== '' &&
+    effortInherited &&
+    typeof probeModels === 'function'
+  ) {
+    signal?.throwIfAborted()
+    let discovery
+    try {
+      const probe = Promise.resolve().then(() => probeModels({
+        agentId: connection.agentId,
+        executable: connection.executable || '',
+        refresh: false,
+      }))
+      probe.catch(() => {})
+      discovery = await raceWithSignal(probe, signal)
+    } catch (error) {
+      if (signal?.aborted) throw error
+      // Offline or failed discovery must never block dispatch or manual values.
+    }
+    signal?.throwIfAborted()
+    if (discovery?.ok === true && discovery.supported !== false && Array.isArray(discovery.models)) {
+      const key = effectiveModel.toLowerCase()
+      const entry = discovery.models.find(item => typeof item?.id === 'string' && item.id.trim().toLowerCase() === key)
+      const offered = Array.isArray(entry?.efforts)
+        ? entry.efforts
+          .map(level => typeof level === 'string' ? level.trim().toLowerCase() : '')
+          .filter(level => CLI_EFFORT_LEVELS.includes(level))
+        : []
+      if (offered.length > 0 && !offered.includes(effectiveEffort.toLowerCase())) {
+        effectiveConnection.effort = ''
+      }
+    }
+  }
+  return effectiveConnection
+}
 const REVIEW_LIMIT = 24_000
 function validateAvatar(value) {
   const match = typeof value === 'string' && value.length < 150000 && /^data:image\/(webp|png);base64,([a-z0-9+/]+={0,2})$/i.exec(value)
@@ -652,11 +719,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       signal?.throwIfAborted()
       target.requestId ||= randomUUID()
       save()
-      const effectiveConnection = {
-        ...connection,
-        ...(profile.cliModel ? { model: profile.cliModel } : {}),
-        ...(profile.reasoningEffort ? { effort: profile.reasoningEffort } : {}),
-      }
+      const effectiveConnection = await resolveEffectiveCliConnection(connection, profile, cli.probeModels, signal)
+      signal?.throwIfAborted()
       const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal })).trim()
       return output || '（CLI 无文字输出）'
     } finally {
