@@ -520,7 +520,7 @@ function commanderFixture(options = {}) {
   }
   let slot, state, effects
   const react = {
-    ...fakeReact(), useId: () => 'test', useRef: current => ({ current }), useLayoutEffect() {},
+    ...fakeReact(), useId: () => 'test', useRef(current) { return state[slot++] ??= { current } }, useLayoutEffect() {},
     useSyncExternalStore(_subscribe, snapshot) {
       const value = snapshot()
       return value?.rooms ? { ...value, rooms } : value
@@ -740,7 +740,7 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   drawer().button('编辑').props.onClick()
   const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
   const select = name => drawer().find(node => node.type === 'select' && node.props.name === name)
-  assert.equal(input('model').props.defaultValue, 'gemini-4-carbon')
+  assert.equal(input('model').props.value, 'gemini-4-carbon')
   assert.equal(input('model').props.placeholder, '留空使用默认；如 gemini-4-neon、gemini-4-carbon')
   assert.equal(select('effort').props.defaultValue, 'high')
   for (const level of ['low', 'medium', 'high', 'xhigh', 'max']) {
@@ -754,7 +754,7 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   assert.ok(drawer().find(node => node.type?.name === 'Dialog'))
   assert.equal(drawer().find(node => node.type === 'select' && node.props.name === undefined).props.value, 'antigravity')
   assert.equal(select('effort').props.defaultValue, '')
-  assert.equal(input('model').props.defaultValue, undefined)
+  assert.equal(input('model').props.value, '')
   assert.ok(input('model').props.placeholder.includes('gemini-4-neon'))
   drawer().find(node => node.type === 'select' && node.props.name === undefined).props.onChange({ target: { value: 'codex' } })
   assert.equal(select('effort'), undefined)
@@ -762,6 +762,42 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   assert.ok(!drawer().find(node => node.type === 'label' && node.children.includes('推理强度（可选）')))
   drawer().find(node => node.type === 'select' && node.props.name === undefined).props.onChange({ target: { value: 'gemini' } })
   assert.equal(input('model').props.placeholder, '留空使用默认；可填 pro / flash 或 customAliases 别名')
+})
+
+test('switching CLI clears the draft executable and model, while editing the same CLI path keeps the model', async t => {
+  const data = {
+    bots: [], connections: [],
+    cliAgents: [{ id: 'codex', name: 'Codex' }, { id: 'gemini', name: 'Gemini' },
+      { id: 'antigravity', name: 'Antigravity', modelsDiscovery: true }],
+  }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    assert.equal(path, '/conductor/native/cli-models')
+    requests.push(JSON.parse(init.body))
+    return { ok: true, status: 200, json: async () => ({ ok: true, models: [] }) }
+  })
+  const { dock, render } = commanderFixture({ data })
+  dock().button('CLI 连接').props.onClick()
+  const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
+  drawer().button('＋ 添加连接').props.onClick()
+  const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
+  const changeAgent = value => drawer().find(node => node.type === 'select' && !node.props.name).props.onChange({ target: { value } })
+  input('executable').props.onChange({ target: { value: '/bin/codex' } })
+  changeAgent('gemini')
+  assert.equal(input('executable').props.value, '')
+  input('model').props.onChange({ target: { value: 'flash' } })
+  input('executable').props.onChange({ target: { value: '/bin/gemini' } })
+  assert.equal(input('model').props.value, 'flash')
+  changeAgent('codex')
+  assert.equal(input('model').props.value, '')
+  input('model').props.onChange({ target: { value: 'local-alias' } })
+  input('executable').props.onChange({ target: { value: '/bin/codex' } })
+  changeAgent('antigravity')
+  assert.equal(input('executable').props.value, '')
+  assert.equal(input('model').props.value, '')
+  drawer().effects[0]()
+  await tick()
+  assert.deepEqual(requests, [{ agentId: 'antigravity', refresh: false }])
 })
 
 const DISCOVERED_MODELS = [
@@ -775,11 +811,15 @@ test('model discovery dictionaries cover selectors, refresh, fallback, and effor
   makeExports(fakeReact()).apply(ctx)
   const english = dictionaries[0].dictionary.en
   assert.equal(english['刷新模型'], 'Refresh models')
+  assert.equal(english['路径已更改，点击「刷新模型」读取新列表。'], 'Path changed. Click “Refresh models” to load the new list.')
   assert.equal(english['正在刷新模型…'], 'Refreshing models…')
   assert.equal(english['自定义输入…'], 'Custom input…')
   assert.equal(english['沿用连接默认'], 'Use connection default')
   assert.equal(english['默认（CLI 自行决定）'], 'Default (CLI decides)')
   assert.equal(english['未能自动获取模型列表，可手动输入'], 'Could not load models automatically. You can enter one manually.')
+  assert.equal(english['{effort}（不兼容）'], '{effort} (unsupported)')
+  assert.match(english['{model} 不支持连接默认的 {effort}。派工时将使用模型默认强度。'], /model’s default effort/)
+  assert.match(english['{model} 不支持 {effort}。建议选择其他强度或清空。保留此设置仍会发送 {effort}，任务可能失败。'], /sends \{effort\}/)
   assert.equal(english['原思考强度不受新模型支持，已重置为默认'], 'The new model does not support the previous reasoning effort, so it was reset to default.')
 })
 
@@ -809,7 +849,6 @@ test('CLI Bot form discovers models, narrows efforts, resets incompatible effort
   assert.equal(input('cliModel').props.value, 'gemini-4-neon')
   assert.ok(refresh())
   assert.equal(requests.length, 0)
-  assert.equal(form().effects.length, 3)
   await form().effects[1]()
   await tick(); await tick()
   assert.deepEqual(requests[0], { agentId: 'antigravity', refresh: false, connectionId: 'agy' })
@@ -837,6 +876,9 @@ test('CLI Bot form discovers models, narrows efforts, resets incompatible effort
   assert.equal(input('cliModel').props.value, 'gemini-4-carbon')
   assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
   assert.equal(select('reasoningEffort').props.value, 'high')
+  input('cliModel').props.onChange({ target: { value: '' } })
+  assert.equal(select('cliModel').props.value, '__custom__')
+  assert.equal(input('cliModel').props.value, '')
   input('cliModel').props.onChange({ target: { value: 'my-team-custom-model' } })
   assert.equal(select('cliModel').props.value, '__custom__')
   assert.equal(input('cliModel').props.value, 'my-team-custom-model')
@@ -943,6 +985,9 @@ test('CLI connection editor auto-loads models for a new Antigravity connection, 
   assert.equal(select('model').props.value, '__custom__')
   assert.equal(input('model').props.value, 'gemini-4-carbon')
   assert.deepEqual(select('effort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
+  input('model').props.onChange({ target: { value: '' } })
+  assert.equal(select('model').props.value, '__custom__')
+  assert.equal(input('model').props.value, '')
   input('model').props.onChange({ target: { value: 'my-new-model' } })
   assert.equal(input('model').props.value, 'my-new-model')
   assert.deepEqual(select('effort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
@@ -989,45 +1034,161 @@ test('CLI connection editor resolves saved connections by id, keeps a saved lega
   drawer().effects[0]()
   await tick(); await tick()
   assert.equal(requests.length, before)
-  assert.equal(input('model').props.defaultValue, undefined)
+  assert.equal(input('model').props.value, '')
 })
 
-test('saved incompatible effort is reset to default with a notice after discovery loads in both dialogs', async t => {
+test('editing a saved executable hides old models and only probes the draft path on explicit refresh', async t => {
+  const data = {
+    bots: [], connections: [{ id: 'saved', name: 'Agy', agentId: 'antigravity', executable: '/old/agy', model: 'private' }],
+    cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', modelsDiscovery: true }],
+  }
+  const requests = []
+  const pending = []
   t.mock.method(globalThis, 'fetch', async (path, init) => {
     assert.equal(path, '/conductor/native/cli-models')
-    return { ok: true, status: 200, json: async () => ({ ok: true, supported: true, source: 'live', fetchedAt: '2026-12-19T08:00:00.000Z', models: DISCOVERED_MODELS }) }
+    requests.push(JSON.parse(init.body))
+    const id = await new Promise(resolve => pending.push(resolve))
+    return { ok: true, status: 200, json: async () => ({ ok: true, models: [{ id }] }) }
+  })
+  const { dock, render } = commanderFixture({ data })
+  dock().button('CLI 连接').props.onClick()
+  const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
+  const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
+  const list = () => drawer().find(node => node.type === 'select' && node.props.name === 'model')
+  const refresh = () => drawer().button('刷新模型').props.onClick()
+  drawer().button('编辑').props.onClick()
+  let cleanup = drawer().effects[0]()
+  const changePath = value => {
+    input('executable').props.onChange({ target: { value } })
+    assert.equal(list(), undefined, 'a different executable must not keep the previous model list')
+    cleanup?.()
+    cleanup = drawer().effects[0]()
+  }
+  assert.deepEqual(requests, [{ agentId: 'antigravity', refresh: false, connectionId: 'saved' }])
+  pending[0]('saved-model')
+  await tick()
+  assert.ok(list())
+  changePath('/draft/agy')
+  assert.equal(list(), undefined)
+  assert.equal(input('model').props.value, 'private')
+  assert.equal(requests.length, 1)
+  refresh()
+  assert.deepEqual(requests[1], { agentId: 'antigravity', refresh: true, executable: '/draft/agy' })
+  changePath('C:/Program Files/agy.exe')
+  assert.equal(requests.length, 2)
+  refresh()
+  assert.deepEqual(requests[2], { agentId: 'antigravity', refresh: true, executable: 'C:/Program Files/agy.exe' })
+  pending[2]('current')
+  await tick()
+  pending[1]('late')
+  await tick()
+  assert.deepEqual(list().children.map(option => option.props.value), ['', 'current', '__custom__'])
+  changePath('')
+  refresh()
+  assert.deepEqual(requests[3], { agentId: 'antigravity', refresh: true })
+  pending[3]('from-path')
+  await tick()
+  changePath('/old/agy')
+  assert.deepEqual(requests[4], requests[0])
+  pending[4]('saved-model')
+  await tick()
+  assert.equal(input('model').props.value, 'private')
+})
+
+async function antigravityEditor(t, { model, effort, cliModel = '', reasoningEffort = '', models = DISCOVERED_MODELS }) {
+  t.mock.method(globalThis, 'fetch', async path => {
+    assert.equal(path, '/conductor/native/cli-models')
+    return { ok: true, status: 200, json: async () => ({ ok: true, supported: true, models }) }
   })
   const data = {
-    bots: [{ id: 'ag', nickname: '霓虹鱼', kind: 'cli', connectionId: 'agy', modelName: 'Antigravity CLI', cliModel: 'gemini-4-carbon', reasoningEffort: 'xhigh' }],
-    connections: [{ id: 'agy', name: 'Antigravity 默认', agentId: 'antigravity', timeoutMinutes: 60, model: 'gemini-4-carbon', effort: 'xhigh', executable: '' }],
+    bots: [{ id: 'ag', nickname: '霓虹鱼', kind: 'cli', connectionId: 'agy', modelName: 'Antigravity CLI', cliModel, reasoningEffort }],
+    connections: [{ id: 'agy', name: 'Agy', agentId: 'antigravity', model, effort }],
     cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', bin: 'agy', modelsDiscovery: true }],
   }
   const { dock, render } = commanderFixture({ data })
   dock().button('Bot').props.onClick()
   dock().button('编辑 霓虹鱼-Antigravity CLI').props.onClick()
-  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  const element = dock().find(node => node.type?.name === 'BotForm')
+  const saved = []
+  const form = render({ ...element, props: { ...element.props, run: async (_, fields) => { saved.push(fields) } } })
   await form().effects[1]()
-  await tick(); await tick()
-  assert.equal(form().find(node => node.type === 'select' && node.props.name === 'reasoningEffort').props.value, 'xhigh')
-  assert.equal(form().effects.length, 3)
-  form().effects[2]()
   await tick()
-  const botEffort = form().find(node => node.type === 'select' && node.props.name === 'reasoningEffort')
-  assert.equal(botEffort.props.value, '')
-  assert.deepEqual(botEffort.children.map(option => option.props.value), ['', 'high'])
-  assert.ok(form().find(node => node.props.role === 'status' && node.children.includes('原思考强度不受新模型支持，已重置为默认')))
-  form().find(node => node.type === 'button' && node.children.includes('取消')).props.onClick()
+  const select = name => form().find(node => node.type === 'select' && node.props.name === name)
+  const note = role => form().find(node => node.props.role === role)?.children.join(' ') || ''
+  const save = async () => {
+    await form().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
+    return saved.at(-1)
+  }
+  return { dock, render, form, select, note, save }
+}
 
+test('Bot explains an incompatible inherited effort, leaves overrides empty and restores the connection on model change', async t => {
+  const { select, note, save } = await antigravityEditor(t, {
+    model: 'gemini-4-neon', effort: 'xhigh', cliModel: 'gemini-4-carbon',
+  })
+  assert.match(note('status'), /gemini-4-carbon.*xhigh.*模型默认/)
+  assert.equal(select('reasoningEffort').children[0].children[0], '模型默认')
+  const saved = await save()
+  assert.equal(saved.reasoningEffort, '')
+  assert.equal(saved.cliModel, 'gemini-4-carbon')
+  select('reasoningEffort').props.onChange({ target: { value: 'high' } })
+  assert.equal(note('status'), '')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.match(note('status'), /xhigh/)
+  select('cliModel').props.onChange({ target: { value: '' } })
+  assert.equal(note('status'), '')
+  assert.equal(select('reasoningEffort').children[0].children[0], '跟随连接默认')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh'])
+})
+
+test('explicit Bot effort for an inherited model survives discovery and save with an actionable warning', async t => {
+  const { select, note, save } = await antigravityEditor(t, {
+    model: ' GEMINI-4-CARBON ', effort: 'high', reasoningEffort: 'xhigh',
+    models: [{ id: 'gemini-4-carbon', efforts: [' HIGH ', 'unknown'] }],
+  })
+  assert.equal(select('reasoningEffort').props.value, 'xhigh')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'high', 'xhigh'])
+  assert.match(note('alert'), /GEMINI-4-CARBON.*xhigh.*仍会发送/)
+  assert.equal((await save()).reasoningEffort, 'xhigh')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.equal(note('alert'), '')
+  assert.equal(note('status'), '')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'high'])
+})
+
+test('both editors keep saved effort when discovery loads and only warn on known mismatches', async t => {
+  const { dock, render, form, select, note } = await antigravityEditor(t, {
+    model: 'gemini-4-carbon', effort: 'xhigh', cliModel: 'gemini-4-carbon', reasoningEffort: 'xhigh',
+  })
+  assert.match(note('alert'), /仍会发送/)
+  select('cliModel').props.onChange({ target: { value: '__custom__' } })
+  const typeModel = value => form().find(node => node.type === 'input' && node.props.name === 'cliModel').props.onChange({ target: { value } })
+  typeModel('private-model')
+  assert.equal(note('alert'), '')
+  typeModel(' GeminI-4-carbon ')
+  assert.match(note('alert'), /xhigh/)
+  assert.equal(select('reasoningEffort').props.value, 'xhigh')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.match(note('status'), /模型默认/)
+  form().button('取消').props.onClick()
   dock().button('CLI 连接').props.onClick()
   const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
   drawer().button('编辑').props.onClick()
   await drawer().effects[0]()
-  await tick(); await tick()
-  assert.equal(drawer().find(node => node.type === 'select' && node.props.name === 'effort').props.value, 'xhigh')
-  drawer().effects[1]()
   await tick()
   const connectionEffort = drawer().find(node => node.type === 'select' && node.props.name === 'effort')
-  assert.equal(connectionEffort.props.value, '')
-  assert.deepEqual(connectionEffort.children.map(option => option.props.value), ['', 'high'])
-  assert.ok(drawer().find(node => node.props.role === 'status' && node.children.includes('原思考强度不受新模型支持，已重置为默认')))
+  assert.equal(connectionEffort.props.value, 'xhigh')
+  assert.match(drawer().find(node => node.props.role === 'status').children.join(' '), /gemini-4-carbon.*xhigh.*模型默认/)
+  connectionEffort.props.onChange({ target: { value: 'high' } })
+  assert.ok(!drawer().find(node => node.props.role === 'status'))
+})
+
+test('discovery without known effort levels leaves manual overrides and choices alone', async t => {
+  const { select, note } = await antigravityEditor(t, {
+    model: 'custom', effort: 'xhigh', reasoningEffort: 'max', models: [{ id: 'custom', efforts: [] }],
+  })
+  assert.equal(note('alert'), '')
+  assert.equal(note('status'), '')
+  assert.equal(select('reasoningEffort').props.value, 'max')
+  assert.equal(select('reasoningEffort').children.length, 6)
 })

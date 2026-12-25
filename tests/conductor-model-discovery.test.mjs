@@ -185,6 +185,27 @@ test('probeCliModels caches successful live results, returns isolated copies, an
   assert.equal(host.calls.length, 2)
 })
 
+for (const [label, older, newer] of [
+  ['successful', { stdout: 'gemini-4-carbon-xhigh' }, { stdout: 'gemini-4-carbon-low' }],
+  ['failed', { exitCode: 1 }, { exitCode: 2 }],
+]) {
+  test(`a late ${label} probe cannot overwrite a newer refresh in the cache`, async () => {
+    const executable = uniqueExecutable('out-of-order')
+    const gate = Promise.withResolvers()
+    const slow = fakeHost([older], { resolve: () => gate.promise })
+    const fast = fakeHost([newer])
+    const options = { executable, failureTtlMs: 60_000 }
+    const pending = probeCliModels(AGY, { ...options, subprocess: slow })
+    const refreshed = await probeCliModels(AGY, { ...options, subprocess: fast, refresh: true })
+    gate.resolve(executable)
+    const original = await pending
+    assert.notDeepEqual(original, refreshed)
+    const cached = await probeCliModels(AGY, { ...options, subprocess: fast })
+    assert.deepEqual(cached, { ...refreshed, source: 'cache' })
+    assert.equal(fast.calls.length, 1)
+  })
+}
+
 test('probeCliModels expires cache entries after the TTL', async () => {
   const executable = uniqueExecutable('ttl')
   const host = fakeHost([{ stdout: 'gemini-4-neon-low\n' }, { stdout: 'gemini-4-neon-high\n' }])
