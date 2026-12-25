@@ -1203,6 +1203,8 @@ export function apply(ctx) {
           items: { type: 'object', required: ['memberId', 'goal'], properties: {
             memberId: { type: 'string', description: '本群可委派成员的 ID' },
             goal: { type: 'string', description: '该成员要完成的一项具体任务' },
+            acceptanceCriteria: { type: 'string', description: '可选：该任务的明确验收标准，用于后续核验' },
+            maxAttempts: { type: 'integer', minimum: 1, maximum: 5, description: '可选：本项提交次数上限（含首稿），只能调低本群上限。' },
           } },
         },
       },
@@ -1210,6 +1212,41 @@ export function apply(ctx) {
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
     execute: (args, exec) => native.delegate(exec.agent?.id, args.assignments, exec.signal),
+  }, { when: ({ agent }) => native.canDelegate(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_review_assignment',
+    description: '主管逐项核验最新稿。approve 表示通过，reject 记录修改意见。建议模式只给出意见，自动模式按群内权限和次数限制返工。需要确认或达到上限时请停止新增派工并汇总。',
+    parameters: {
+      type: 'object',
+      required: ['taskId', 'verdict', 'reviewNote'],
+      properties: {
+        taskId: { type: 'string', description: '要核验的分工任务 ID（来自 conductor_delegate 返回值）' },
+        verdict: { type: 'string', enum: ['approve', 'reject'], description: 'approve 通过，reject 提出修改要求' },
+        reviewNote: { type: 'string', description: '核验通过依据或未通过原因' },
+        fixInstructions: { type: 'string', description: '当 verdict 为 reject 时必填：给执行成员的具体修改要求' },
+        reassignTo: { type: 'string', description: '自动返工时可改派给本群另一位成员。CLI 自动返工需用户在群设置中单独开启。' },
+      },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
+    execute: (args, exec) => native.reviewAssignment(exec.agent?.id, args, exec.signal),
+  }, { when: ({ agent }) => native.canReviewAssignment(agent.id) })
+
+  if (ctx.on && ctx.effect) ctx.tools.register({
+    name: 'conductor_read_assignment',
+    description: '分页读取本轮某项分工任务已保存的输出（最多保存 20000 字；当 conductor_delegate 预览超过 4800 字被截断时使用）。',
+    parameters: {
+      type: 'object',
+      required: ['taskId'],
+      properties: {
+        taskId: { type: 'string', description: '分工任务 ID' },
+        offset: { type: 'integer', description: '起始字符偏移，默认 0' },
+        limit: { type: 'integer', description: '读取字符数上限，默认 4800，最大 20000' },
+      },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: (args, exec) => native.readAssignment(exec.agent?.id, args),
   }, { when: ({ agent }) => native.canDelegate(agent.id) })
 
   // Panel data route is optional: a CLI-only profile has no web server, and the
