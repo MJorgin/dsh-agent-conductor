@@ -14,6 +14,7 @@
   "files": [
     "index.js",
     "conductor-native.js",
+    "conductor-review-loop.js",
     "vendor/ds-bot",
     "conductor-store.js",
     "conductor-groups.js",

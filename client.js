@@ -262,6 +262,11 @@ window.__ModuleLoader__.load({
       "群记录": "Group activity",
       "保存群名": "Save group name",
       "谁来回答": "Who replies",
+      "自动审查": "Automatic review",
+      "主管检查分工成果，必要时退回修改。下条消息起生效。": "The supervisor checks assignments and can request revisions. Changes apply from the next message.",
+      "每项最多提交（含首稿）": "Submissions per assignment (including the first)",
+      "每条消息最多执行 7 项分工，含返工。达到任一上限后停止返工。": "Up to 7 assignments per message, including revisions. Revisions stop at either limit.",
+      "CLI Bot 返工时可能再次运行命令、修改文件。": "CLI Bots may rerun commands and modify files during revisions.",
       "没点名时由主管回答。": "The supervisor replies when nobody is mentioned.",
       "选择新主管": "Choose a new supervisor",
       "更换主管": "Change supervisor",
@@ -342,6 +347,15 @@ window.__ModuleLoader__.load({
       "待开始": "Queued",
       "执行中": "Running",
       "已交回": "Returned",
+      "第 {n}/{max} 次提交": "Submission {n}/{max}",
+      "待审查": "Awaiting review",
+      "待你确认": "Needs your decision",
+      "已退回": "Revision requested",
+      "已通过": "Approved",
+      "审查意见": "Review notes",
+      "上次退回原因": "Previous revision request",
+      "之前的提交（{count}）": "Earlier submissions ({count})",
+      "仅显示已保存的部分内容": "Only the saved excerpt is shown",
       "未完成": "Incomplete",
       "上次中断": "Interrupted",
       "当前无法打开群聊草稿。": "Could not open a group draft.",
@@ -864,6 +878,11 @@ window.__ModuleLoader__.load({
 .dshc-settings-block h3 {font-size:13px;margin:0}
 .dshc-settings-block summary {cursor:pointer}
 .dshc-settings-block p {margin:0;overflow-wrap:anywhere}
+.dshc-review-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.dshc-review-toggle span {display:flex;flex:none;align-items:center;width:34px;height:20px;box-sizing:border-box;padding:3px;background:var(--group-muted);border-radius:99px}
+.dshc-review-toggle span::after {content:"";width:14px;height:14px;border-radius:50%;corner-shape:round;background:#fff}
+.dshc-review-toggle[aria-checked=true] span {background:var(--dsw-alias-label-info,#2c55d9);justify-content:flex-end}
+.dshc-profile-form .dshc-attempt-limit {grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .dshc-room-header-button {display:inline-flex;align-items:center;gap:6px;padding:1px 8px 1px 3px;min-height:27px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .dshc-group-replies {display:grid;gap:13px}
 .dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;padding-inline-start:41px}
@@ -919,12 +938,14 @@ window.__ModuleLoader__.load({
 .dshc-duty-status {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-variant-numeric:tabular-nums}
 .dshc-duty-state {padding:2px 6px;border-radius:5px;background:var(--group-well)}
 .dshc-duty-state[data-state=running] {background:color-mix(in srgb,#2887a7 14%,var(--group-sheet));color:var(--group-ink)}
-.dshc-duty-state[data-state=done] {background:color-mix(in srgb,#278869 12%,var(--group-sheet));color:var(--group-ink)}
-.dshc-duty-state[data-state=failed] {background:color-mix(in srgb,#d46b49 13%,var(--group-sheet));color:var(--group-ink)}
+.dshc-duty-state:is([data-state=done],[data-state=approved]) {background:color-mix(in srgb,#278869 12%,var(--group-sheet));color:var(--group-ink)}
+.dshc-duty-state:is([data-state=failed],[data-state=rejected],[data-state=escalated]) {background:color-mix(in srgb,#d46b49 13%,var(--group-sheet));color:var(--group-ink)}
 .dshc-duty-receipts {display:grid;gap:8px;min-width:0}
 .dshc-duty-receipts > p {margin:2px 0;color:var(--group-muted)}
 .dshc-duty-receipt {min-width:0;padding:10px 11px;border:1px solid var(--group-line);border-radius:10px;background:var(--group-sheet)}
-.dshc-duty-receipt > header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px}
+.dshc-duty-receipt > header,.dshc-duty-history > section > header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;overflow-wrap:anywhere}
+.dshc-duty-history > section {border-top:1px solid var(--group-line);padding-top:8px;margin-top:8px}
+.dshc-duty-note {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--group-muted);font-size:12px;margin:6px 0 0}
 .dshc-duty-receipt > p {margin:7px 0 0;overflow-wrap:anywhere}
 .dshc-duty-receipt details {margin-block-start:6px}
 .dshc-duty-receipt summary {cursor:pointer;color:var(--group-muted)}
@@ -2719,6 +2740,18 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               leadId && leadId !== room.leadId && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: async () => {
                 if (await update('lead', { id: leadId })) setLead(null)
               } }, t('更换主管'))),
+            h('section', { className: 'dshc-settings-block' },
+              h('button', { type: 'button', role: 'switch', className: 'dshc-review-toggle', 'aria-checked': room.autoReview === true,
+                onClick: () => update('max-attempts', { autoReview: !room.autoReview }) },
+                t('自动审查'), h('span', { 'aria-hidden': true })),
+              h('small', null, t('主管检查分工成果，必要时退回修改。下条消息起生效。')),
+              room.autoReview && h(React.Fragment, null,
+                h('label', { className: 'dshc-attempt-limit' }, t('每项最多提交（含首稿）'),
+                  h('select', { name: 'maxAttempts', value: room.maxAttempts ?? 3,
+                    onChange: e => update('max-attempts', { maxAttempts: Number(e.target.value) }) },
+                  ...[1, 2, 3, 4, 5].map(n => option(n, String(n))))),
+                h('small', null, t('每条消息最多执行 7 项分工，含返工。达到任一上限后停止返工。'))),
+              room.members.some(bot => bot.kind === 'cli') && h('small', null, t('CLI Bot 返工时可能再次运行命令、修改文件。'))),
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
               e.preventDefault(); update('project', { workspaceId: new FormData(e.currentTarget).get('workspaceId') })
             } }, h('label', null, t('关联工作区'), h('select', { name: 'workspaceId', key: room.workspaceId, defaultValue: room.workspaceId },
@@ -2793,10 +2826,28 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 
     const activeWork = task => task.status === 'queued' || task.status === 'running'
 
+    // Attempts arrive in creation order. A recent-history window may start mid-task.
+    function workThreads(work = []) {
+      const roots = new Map()
+      const threads = new Map()
+      for (const task of work) {
+        const root = roots.get(task.parentTaskId) ?? task.parentTaskId ?? task.id
+        roots.set(task.id, root)
+        const thread = threads.get(root) || []
+        thread.push(task)
+        threads.delete(root)
+        threads.set(root, thread)
+      }
+      return [...threads.values()].reverse()
+    }
+
+    const reviewLabels = { pending: '待审查', approved: '已通过', rejected: '已退回', escalated: '待你确认' }
+
     function RoomWork({ room, host }) {
       const [error, setError] = React.useState('')
       const [now, setNow] = React.useState(Date.now)
-      const tasks = [...(room.work || [])].reverse()
+      const threads = workThreads(room.work)
+      const tasks = threads.map(thread => thread.at(-1))
       const active = tasks.filter(activeWork)
       const running = active.some(task => task.status === 'running')
       React.useEffect(() => {
@@ -2828,13 +2879,27 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       ]
       const status = (task, working = false) => {
         const state = task?.status || (working ? 'running' : 'idle')
-        const caption = task ? t(workLabels[state] || '未完成') : working ? t('正在回复') : t('待分工')
+        const review = state === 'done' && task?.autoReview ? task.reviewStatus || 'pending' : null
+        const caption = task ? t(review ? reviewLabels[review] || '待审查' : workLabels[state] || '未完成')
+          : working ? t('正在回复') : t('待分工')
         const end = task && (state === 'running' ? Math.max(now, task.startedAt) : task.endedAt)
         const elapsed = end - task?.startedAt
         return h('span', { className: 'dshc-duty-status' },
-          h('small', { className: 'dshc-duty-state', 'data-state': state }, caption),
+          h('small', { className: 'dshc-duty-state', 'data-state': review || state }, caption),
           Number.isFinite(elapsed) && h('small', null, formatDuration(elapsed)))
       }
+      const submission = (task, current, previous) => h(React.Fragment, null,
+        h('header', null, h('strong', null, task.name), status(task)),
+        task.autoReview && h('small', null, t('第 {n}/{max} 次提交', { n: task.attempt || 1, max: task.maxAttempts || 3 })),
+        current && h('p', null, task.goal),
+        task.reviewNote && h('p', { className: 'dshc-duty-note' }, h('strong', null, t('审查意见')), ' · ', task.reviewNote),
+        !task.reviewNote && previous?.reviewNote && h('p', { className: 'dshc-duty-note' },
+          h('strong', null, t('上次退回原因')), ' · ', previous.reviewNote),
+        task.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(task.error)),
+        task.reply && h('details', null, h('summary', null, t('查看结果')),
+          task.originalReplyChars > task.reply.length && h('small', null, t('仅显示已保存的部分内容')),
+          h(MarkdownResult, { text: task.reply }),
+          h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, t('带回群里追问'))))
       return h('div', { className: 'dshc-duty' },
         h('section', { className: 'dshc-duty-board', 'aria-label': t('值班板') },
           h('header', { className: 'dshc-duty-title' }, h('h3', null, t('值班板')),
@@ -2854,13 +2919,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         h('section', { className: 'dshc-duty-receipts', 'aria-label': t('分工回执') },
           h('h3', null, t('分工回执')),
           !tasks.length && h('p', null, t('主管派工后，可以在这里查看每位成员的任务和结果。')),
-          ...tasks.map(task => h('article', { className: 'dshc-duty-receipt', key: task.id },
-            h('header', null, h('strong', null, task.name), status(task)),
-            h('p', null, task.goal),
-            task.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(task.error)),
-            task.reply && h('details', null, h('summary', null, t('查看结果')),
-              h(MarkdownResult, { text: task.reply }),
-              h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, t('带回群里追问'))))),
+          ...threads.map(thread => h('article', { className: 'dshc-duty-receipt', key: thread[0].id },
+            submission(thread.at(-1), true, thread.at(-2)),
+            thread.length > 1 && h('details', { className: 'dshc-duty-history' },
+              h('summary', null, t('之前的提交（{count}）', { count: thread.length - 1 })),
+              ...thread.slice(0, -1).reverse().map(task => h('section', { key: task.id }, submission(task, false)))))),
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
     }
 
@@ -2939,8 +3002,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       if (!room || room.id !== sessionId) return null
       const running = room.members.filter(bot => bot.working).length
       const label = running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length })
-      const activeCount = (room.work || []).filter(activeWork).length
-      const completed = (room.work || []).filter(task => task.status === 'done').length
+      const tasks = workThreads(room.work).map(thread => thread.at(-1))
+      const activeCount = tasks.filter(activeWork).length
+      const completed = tasks.filter(task => task.status === 'done' && (!task.autoReview || task.reviewStatus === 'approved')).length
       return h('div', { className: 'dshc-room-header-actions' },
         h('button', { type: 'button', className: 'dshc-room-header-button', 'aria-label': t('群详情') + ' · ' + label,
           onClick: () => openRoomDetails(host, sessionId) },
@@ -2951,7 +3015,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           title: activeCount ? t('值班板，') + activeCount + t(' 项分工进行中') : t('展开分工'),
           onClick: () => openRoomDetails(host, sessionId, 'work') },
           h(DockIcon, { name: 'tasks', size: 16 }), t('分工'),
-          room.work?.length > 0 && h('b', null, completed + '/' + room.work.length)),
+          tasks.length > 0 && h('b', null, completed + '/' + tasks.length)),
         room.failed && h('button', { type: 'button', className: 'dshc-room-header-button dshc-attention',
           'data-reason': 'delivery', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('待重试')),
         h('button', { type: 'button', className: 'dshc-room-header-button',

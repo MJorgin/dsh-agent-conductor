@@ -86,6 +86,14 @@ Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect ou
 
 The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes the last 4,000 characters or fewer from each output stream. The fleet log saves these excerpts, completed-run summaries and your retention setting locally.
 
+### Supervisor review and rework
+
+Turn on **Group details → Settings → Automatic review** to let the supervisor check delegated work and request revisions. Review starts off for both new and existing groups. Changes apply from the next message. Direct chats and messages addressed to a member keep their usual routing.
+
+Choose **1–5 submissions per assignment** (default **3**, including the first draft). Set it to 1 for review without automatic revisions. The supervisor can lower the limit for a task. Each message allows at most **7 assignments**, including revisions and reassignments. A CLI Bot may run commands and change files again during a revision.
+
+Open the assignment board to see the latest submission, review notes and earlier drafts on one card. Only the latest submission counts toward progress. At either limit, revisions stop and the current result stays available. Send a new message to continue. The supervisor can read up to **20,000 characters** of stored output per submission, including a **4,800-character** preview.
+
 ## Navigate Commander
 
 - Select **Commander** to open the current or most recently active group. **Pending** filters for questions, failed deliveries and preference suggestions. Select it again to clear the filter.
