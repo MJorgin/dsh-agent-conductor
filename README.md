@@ -70,7 +70,9 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 
 A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort. Clear an override to inherit that setting from the connection.
 
-The Antigravity editor uses `agy models` to load models and available effort levels. Discovery times out after **30 seconds** and caches successful results for **30 minutes**. **Refresh models** bypasses the cache. If a refresh fails, you can keep the last list for the same executable or enter a model manually.
+If Antigravity reports that a Bot's model cannot use the connection's effort level, Commander omits `--effort` for that task and lets the model decide. An explicit Bot override is still sent. If you see an incompatibility warning, choose a supported level or clear the override. Opening or refreshing the editor preserves saved values.
+
+The editor runs `agy models` with a **30-second** timeout. It caches successful results for **30 minutes** and failures for **60 seconds**. **Refresh models** bypasses both caches. If a refresh fails, you can keep the last list for the same executable or enter a model manually.
 
 After editing the executable path, click **Refresh models** to load from the new location. Clearing the path uses `PATH`. Typing a path never launches it. Manual entries stay intact when you change the path. Switching to a different CLI while creating a connection clears the previous executable, model and effort.
 

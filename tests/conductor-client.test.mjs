@@ -817,6 +817,9 @@ test('model discovery dictionaries cover selectors, refresh, fallback, and effor
   assert.equal(english['沿用连接默认'], 'Use connection default')
   assert.equal(english['默认（CLI 自行决定）'], 'Default (CLI decides)')
   assert.equal(english['未能自动获取模型列表，可手动输入'], 'Could not load models automatically. You can enter one manually.')
+  assert.equal(english['{effort}（不兼容）'], '{effort} (unsupported)')
+  assert.match(english['{model} 不支持连接默认的 {effort}。派工时将使用模型默认强度。'], /model’s default effort/)
+  assert.match(english['{model} 不支持 {effort}。建议选择其他强度或清空。保留此设置仍会发送 {effort}，任务可能失败。'], /sends \{effort\}/)
   assert.equal(english['原思考强度不受新模型支持，已重置为默认'], 'The new model does not support the previous reasoning effort, so it was reset to default.')
 })
 
@@ -846,7 +849,6 @@ test('CLI Bot form discovers models, narrows efforts, resets incompatible effort
   assert.equal(input('cliModel').props.value, 'gemini-4-neon')
   assert.ok(refresh())
   assert.equal(requests.length, 0)
-  assert.equal(form().effects.length, 3)
   await form().effects[1]()
   await tick(); await tick()
   assert.deepEqual(requests[0], { agentId: 'antigravity', refresh: false, connectionId: 'agy' })
@@ -1093,42 +1095,100 @@ test('editing a saved executable hides old models and only probes the draft path
   assert.equal(input('model').props.value, 'private')
 })
 
-test('saved incompatible effort is reset to default with a notice after discovery loads in both dialogs', async t => {
-  t.mock.method(globalThis, 'fetch', async (path, init) => {
+async function antigravityEditor(t, { model, effort, cliModel = '', reasoningEffort = '', models = DISCOVERED_MODELS }) {
+  t.mock.method(globalThis, 'fetch', async path => {
     assert.equal(path, '/conductor/native/cli-models')
-    return { ok: true, status: 200, json: async () => ({ ok: true, supported: true, source: 'live', fetchedAt: '2026-12-19T08:00:00.000Z', models: DISCOVERED_MODELS }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, supported: true, models }) }
   })
   const data = {
-    bots: [{ id: 'ag', nickname: '霓虹鱼', kind: 'cli', connectionId: 'agy', modelName: 'Antigravity CLI', cliModel: 'gemini-4-carbon', reasoningEffort: 'xhigh' }],
-    connections: [{ id: 'agy', name: 'Antigravity 默认', agentId: 'antigravity', timeoutMinutes: 60, model: 'gemini-4-carbon', effort: 'xhigh', executable: '' }],
+    bots: [{ id: 'ag', nickname: '霓虹鱼', kind: 'cli', connectionId: 'agy', modelName: 'Antigravity CLI', cliModel, reasoningEffort }],
+    connections: [{ id: 'agy', name: 'Agy', agentId: 'antigravity', model, effort }],
     cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', bin: 'agy', modelsDiscovery: true }],
   }
   const { dock, render } = commanderFixture({ data })
   dock().button('Bot').props.onClick()
   dock().button('编辑 霓虹鱼-Antigravity CLI').props.onClick()
-  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  const element = dock().find(node => node.type?.name === 'BotForm')
+  const saved = []
+  const form = render({ ...element, props: { ...element.props, run: async (_, fields) => { saved.push(fields) } } })
   await form().effects[1]()
-  await tick(); await tick()
-  assert.equal(form().find(node => node.type === 'select' && node.props.name === 'reasoningEffort').props.value, 'xhigh')
-  assert.equal(form().effects.length, 3)
-  form().effects[2]()
   await tick()
-  const botEffort = form().find(node => node.type === 'select' && node.props.name === 'reasoningEffort')
-  assert.equal(botEffort.props.value, '')
-  assert.deepEqual(botEffort.children.map(option => option.props.value), ['', 'high'])
-  assert.ok(form().find(node => node.props.role === 'status' && node.children.includes('原思考强度不受新模型支持，已重置为默认')))
-  form().find(node => node.type === 'button' && node.children.includes('取消')).props.onClick()
+  const select = name => form().find(node => node.type === 'select' && node.props.name === name)
+  const note = role => form().find(node => node.props.role === role)?.children.join(' ') || ''
+  const save = async () => {
+    await form().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
+    return saved.at(-1)
+  }
+  return { dock, render, form, select, note, save }
+}
 
+test('Bot explains an incompatible inherited effort, leaves overrides empty and restores the connection on model change', async t => {
+  const { select, note, save } = await antigravityEditor(t, {
+    model: 'gemini-4-neon', effort: 'xhigh', cliModel: 'gemini-4-carbon',
+  })
+  assert.match(note('status'), /gemini-4-carbon.*xhigh.*模型默认/)
+  assert.equal(select('reasoningEffort').children[0].children[0], '模型默认')
+  const saved = await save()
+  assert.equal(saved.reasoningEffort, '')
+  assert.equal(saved.cliModel, 'gemini-4-carbon')
+  select('reasoningEffort').props.onChange({ target: { value: 'high' } })
+  assert.equal(note('status'), '')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.match(note('status'), /xhigh/)
+  select('cliModel').props.onChange({ target: { value: '' } })
+  assert.equal(note('status'), '')
+  assert.equal(select('reasoningEffort').children[0].children[0], '跟随连接默认')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'low', 'medium', 'high', 'xhigh'])
+})
+
+test('explicit Bot effort for an inherited model survives discovery and save with an actionable warning', async t => {
+  const { select, note, save } = await antigravityEditor(t, {
+    model: ' GEMINI-4-CARBON ', effort: 'high', reasoningEffort: 'xhigh',
+    models: [{ id: 'gemini-4-carbon', efforts: [' HIGH ', 'unknown'] }],
+  })
+  assert.equal(select('reasoningEffort').props.value, 'xhigh')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'high', 'xhigh'])
+  assert.match(note('alert'), /GEMINI-4-CARBON.*xhigh.*仍会发送/)
+  assert.equal((await save()).reasoningEffort, 'xhigh')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.equal(note('alert'), '')
+  assert.equal(note('status'), '')
+  assert.deepEqual(select('reasoningEffort').children.map(option => option.props.value), ['', 'high'])
+})
+
+test('both editors keep saved effort when discovery loads and only warn on known mismatches', async t => {
+  const { dock, render, form, select, note } = await antigravityEditor(t, {
+    model: 'gemini-4-carbon', effort: 'xhigh', cliModel: 'gemini-4-carbon', reasoningEffort: 'xhigh',
+  })
+  assert.match(note('alert'), /仍会发送/)
+  select('cliModel').props.onChange({ target: { value: '__custom__' } })
+  const typeModel = value => form().find(node => node.type === 'input' && node.props.name === 'cliModel').props.onChange({ target: { value } })
+  typeModel('private-model')
+  assert.equal(note('alert'), '')
+  typeModel(' GeminI-4-carbon ')
+  assert.match(note('alert'), /xhigh/)
+  assert.equal(select('reasoningEffort').props.value, 'xhigh')
+  select('reasoningEffort').props.onChange({ target: { value: '' } })
+  assert.match(note('status'), /模型默认/)
+  form().button('取消').props.onClick()
   dock().button('CLI 连接').props.onClick()
   const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
   drawer().button('编辑').props.onClick()
   await drawer().effects[0]()
-  await tick(); await tick()
-  assert.equal(drawer().find(node => node.type === 'select' && node.props.name === 'effort').props.value, 'xhigh')
-  drawer().effects[1]()
   await tick()
   const connectionEffort = drawer().find(node => node.type === 'select' && node.props.name === 'effort')
-  assert.equal(connectionEffort.props.value, '')
-  assert.deepEqual(connectionEffort.children.map(option => option.props.value), ['', 'high'])
-  assert.ok(drawer().find(node => node.props.role === 'status' && node.children.includes('原思考强度不受新模型支持，已重置为默认')))
+  assert.equal(connectionEffort.props.value, 'xhigh')
+  assert.match(drawer().find(node => node.props.role === 'status').children.join(' '), /gemini-4-carbon.*xhigh.*模型默认/)
+  connectionEffort.props.onChange({ target: { value: 'high' } })
+  assert.ok(!drawer().find(node => node.props.role === 'status'))
+})
+
+test('discovery without known effort levels leaves manual overrides and choices alone', async t => {
+  const { select, note } = await antigravityEditor(t, {
+    model: 'custom', effort: 'xhigh', reasoningEffort: 'max', models: [{ id: 'custom', efforts: [] }],
+  })
+  assert.equal(note('alert'), '')
+  assert.equal(note('status'), '')
+  assert.equal(select('reasoningEffort').props.value, 'max')
+  assert.equal(select('reasoningEffort').children.length, 6)
 })

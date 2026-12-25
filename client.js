@@ -131,6 +131,9 @@ window.__ModuleLoader__.load({
       "路径已更改，点击「刷新模型」读取新列表。": "Path changed. Click “Refresh models” to load the new list.",
       "未能自动获取模型列表，可手动输入": "Could not load models automatically. You can enter one manually.",
       "可继续手动输入": "You can still enter a model manually.",
+      "{effort}（不兼容）": "{effort} (unsupported)",
+      "{model} 不支持连接默认的 {effort}。派工时将使用模型默认强度。": "{model} does not support the connection’s {effort} setting. Tasks will use the model’s default effort.",
+      "{model} 不支持 {effort}。建议选择其他强度或清空。保留此设置仍会发送 {effort}，任务可能失败。": "{model} does not support {effort}. Choose another effort or clear the override. Keeping it sends {effort} and may cause the task to fail.",
       "原思考强度不受新模型支持，已重置为默认": "The new model does not support the previous reasoning effort, so it was reset to default.",
       "默认分工": "Default role",
       "通用偏好": "General preferences",
@@ -1868,10 +1871,42 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       return { ...visible, refresh: () => load(true, false) }
     }
 
-    const cliEffortChoices = (models, value) => {
-      const entry = (models || []).find(item => item.id === value)
-      const offered = Array.isArray(entry?.efforts) ? entry.efforts.filter(level => CLI_EFFORT_LEVELS.includes(level)) : []
-      return offered.length > 0 ? offered : CLI_EFFORT_LEVELS
+    // Match the dispatcher's final model, including a Bot that only overrides effort.
+    // Unknown models and failed discovery must leave manual settings available.
+    const cliKey = value => typeof value === 'string' ? value.trim().toLowerCase() : ''
+    const cliEffortChoices = (discovery, model) => {
+      const key = cliKey(model)
+      if (!key || discovery.error) return CLI_EFFORT_LEVELS
+      const entry = discovery.models.find(item => cliKey(item.id) === key)
+      const offered = Array.isArray(entry?.efforts) ? entry.efforts.map(cliKey) : []
+      const choices = CLI_EFFORT_LEVELS.filter(level => offered.includes(level))
+      return choices.length ? choices : CLI_EFFORT_LEVELS
+    }
+
+    function renderCliEffort({ discovery, connection, model, custom, effort, onChange, reset, uncontrolled }) {
+      const effectiveModel = model.trim() || connection?.model?.trim() || ''
+      const choices = cliEffortChoices(discovery, effectiveModel)
+      const inherited = cliKey(connection?.effort)
+      const fallback = inherited && !choices.includes(inherited)
+      const unsupported = effort && !choices.includes(cliKey(effort))
+      const explicit = Boolean(connection && unsupported)
+      // Keep a saved override selectable while explaining what dispatch will do.
+      // Loading or refreshing a model list must never edit a saved value.
+      const levels = custom ? CLI_EFFORT_LEVELS : choices
+      const options = levels.includes(effort) || !effort ? levels : [...levels, effort]
+      const message = explicit
+        ? t('{model} 不支持 {effort}。建议选择其他强度或清空。保留此设置仍会发送 {effort}，任务可能失败。', { model: effectiveModel, effort })
+        : unsupported || (!effort && fallback)
+          ? t('{model} 不支持连接默认的 {effort}。派工时将使用模型默认强度。', { model: effectiveModel, effort: effort || inherited })
+          : reset && t('原思考强度不受新模型支持，已重置为默认')
+      const defaultLabel = connection ? (fallback ? t('模型默认') : t('跟随连接默认')) : t('跟随默认')
+      return h(React.Fragment, null,
+        h('label', null, t(connection ? '推理强度' : '推理强度（可选）'), h('select', {
+          name: connection ? 'reasoningEffort' : 'effort',
+          ...(uncontrolled ? { defaultValue: effort } : { value: effort, onChange: e => onChange(e.target.value) }),
+        }, option('', defaultLabel), ...options.map(level => option(level,
+          choices.includes(level) ? level : t('{effort}（不兼容）', { effort: level }))))),
+        message && h('p', { role: explicit ? 'alert' : 'status', className: explicit ? 'dshc-group-error' : 'dshc-dialog-note' }, message))
     }
 
     function BotAvatar({ bot, size = 36 }) {
@@ -2088,25 +2123,14 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         agentId: connection?.agentId || '', connectionId: connection?.id || '', executable: connection?.executable || '' })
       const modelIsCustom = customModel || (cliModel !== '' && !discovery.models.some(item => item.id === cliModel))
       const cliModelSelectValue = modelIsCustom ? '__custom__' : cliModel
-      const supportedEfforts = cliEffortChoices(discovery.models, modelIsCustom ? '__custom__' : cliModel)
       const updateCliModel = (value, typing = false) => {
-        if (!typing && value === '__custom__') { setCustomModel(true); return }
+        if (!typing && value === '__custom__') { setCustomModel(true); setEffortNotice(false); return }
         setCustomModel(typing)
         setCliModel(value)
-        if (effort && !cliEffortChoices(discovery.models, value).includes(effort)) {
-          setEffort('')
-          setEffortNotice(true)
-        }
+        const reset = !typing && Boolean(effort) && !cliEffortChoices(discovery, value || connection?.model).includes(effort)
+        if (reset) setEffort('')
+        setEffortNotice(reset)
       }
-      React.useEffect(() => {
-        if (!discovery.models.length || !effort || modelIsCustom) return
-        const entry = discovery.models.find(item => item.id === cliModel)
-        const offered = Array.isArray(entry?.efforts) ? entry.efforts : []
-        if (offered.length > 0 && !offered.includes(effort)) {
-          setEffort('')
-          setEffortNotice(true)
-        }
-      }, [discovery.models, cliModel, modelIsCustom])
       const saved = bots.find(b => b.id === appearance.avatarFrom)
       const profile = { ...bot, kind, agentId: connection?.agentId, avatar: appearance.avatar, nickname, name: '',
         modelName: model?.name || cliAgent?.name || bot?.modelName, logo: model ? model.logo : bot?.logo,
@@ -2181,11 +2205,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                     type: 'button', className: 'dshc-text-btn', disabled: discovery.loading, onClick: () => discovery.refresh(),
                   }, discovery.loading ? t('正在刷新模型…') : t('刷新模型'))),
                 discovery.error && h('p', { role: 'alert', className: 'dshc-group-error' }, discovery.error)),
-              connection?.agentId === 'antigravity' && h('label', null, t('推理强度'), h('select', {
-                name: 'reasoningEffort', value: effort, onChange: e => { setEffort(e.target.value); setEffortNotice(false) },
-              },
-                option('', t('跟随连接默认')), ...supportedEfforts.map(level => option(level, level)))),
-              effortNotice && h('p', { role: 'status', className: 'dshc-dialog-note' }, t('原思考强度不受新模型支持，已重置为默认')),
+              connection?.agentId === 'antigravity' && renderCliEffort({
+                discovery, connection, model: cliModel, custom: modelIsCustom, effort, reset: effortNotice,
+                onChange: value => { setEffort(value); setEffortNotice(false) },
+              }),
               h('p', { className: 'dshc-dialog-note' }, t('CLI Bot 可作为普通成员被 @ 或由主管派工。任务文字会交给所选 CLI。')),
               !connections.length && openCli && h('button', { type: 'button', className: 'dshc-text-btn', onClick: openCli }, t('前往 CLI 连接'))),
           h('div', { className: 'dshc-profile-grid' },
@@ -2359,25 +2382,14 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       })
       const modelIsCustom = customModel || (model !== '' && !discovery.models.some(item => item.id === model))
       const modelSelectValue = modelIsCustom ? '__custom__' : model
-      const supportedEfforts = cliEffortChoices(discovery.models, modelIsCustom ? '__custom__' : model)
       const updateModel = (value, typing = false) => {
-        if (!typing && value === '__custom__') { setCustomModel(true); return }
+        if (!typing && value === '__custom__') { setCustomModel(true); setEffortNotice(false); return }
         setCustomModel(typing)
         setModel(value)
-        if (effort && !cliEffortChoices(discovery.models, value).includes(effort)) {
-          setEffort('')
-          setEffortNotice(true)
-        }
+        const reset = !typing && Boolean(effort) && !cliEffortChoices(discovery, value).includes(effort)
+        if (reset) setEffort('')
+        setEffortNotice(reset)
       }
-      React.useEffect(() => {
-        if (!discoveryEnabled || !discovery.models.length || !effort || modelIsCustom) return
-        const entry = discovery.models.find(item => item.id === model)
-        const offered = Array.isArray(entry?.efforts) ? entry.efforts : []
-        if (offered.length > 0 && !offered.includes(effort)) {
-          setEffort('')
-          setEffortNotice(true)
-        }
-      }, [discovery.models, model, modelIsCustom, discoveryEnabled])
       const start = connection => {
         setAgent(connection?.agentId || focusAgent || cliAgents[0]?.id || '')
         setModel(connection?.model || '')
@@ -2444,7 +2456,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               } },
                 ...cliAgents.map(item => option(item.id, item.name)))),
               h('label', null, t('连接名称'), h('input', { name: 'name', defaultValue: editor.name, maxLength: 60, placeholder: agent?.name })),
-              h('label', null, t('可执行文件路径（可选）'), h('input', { name: 'executable', value: executable, onChange: e => setExecutable(e.target.value), placeholder: t('留空，从 PATH 查找 ') + (agent?.bin || '') })),
+              h('label', null, t('可执行文件路径（可选）'), h('input', { name: 'executable', value: executable, onChange: e => { setExecutable(e.target.value); setEffortNotice(false) }, placeholder: t('留空，从 PATH 查找 ') + (agent?.bin || '') })),
               discoveryEnabled && pathChanged && !discovery.loaded && !discovery.loading &&
                 h('p', { role: 'status', className: 'dshc-dialog-note' }, t('路径已更改，点击「刷新模型」读取新列表。')),
               h('label', null, t('默认任务时限'), h('select', { name: 'timeoutMinutes', defaultValue: editor.timeoutMinutes || 30 },
@@ -2469,12 +2481,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                     type: 'button', className: 'dshc-text-btn', disabled: discovery.loading, onClick: () => discovery.refresh(),
                   }, discovery.loading ? t('正在刷新模型…') : t('刷新模型'))),
                 discoveryEnabled && discovery.error && h('p', { role: 'alert', className: 'dshc-group-error' }, discovery.error)),
-              agentId === 'antigravity' && h('label', null, t('推理强度（可选）'), h('select', {
-                name: 'effort',
-                ...(discoveryEnabled ? { value: effort, onChange: e => { setEffort(e.target.value); setEffortNotice(false) } } : { defaultValue: editor.effort || '' }),
-              },
-                option('', t('跟随默认')), ...(discoveryEnabled ? supportedEfforts : CLI_EFFORT_LEVELS).map(level => option(level, level)))),
-              discoveryEnabled && effortNotice && h('p', { role: 'status', className: 'dshc-dialog-note' }, t('原思考强度不受新模型支持，已重置为默认')),
+              agentId === 'antigravity' && renderCliEffort({
+                discovery, model, custom: modelIsCustom, effort, reset: effortNotice, uncontrolled: !discoveryEnabled,
+                onChange: value => { setEffort(value); setEffortNotice(false) },
+              }),
               h('p', { className: 'dshc-dialog-note' }, t('登录和工具权限由 CLI 自己管理。检测仅确认可执行文件可用。')),
               agent?.install && h('div', { className: 'dshc-install' }, h('small', null, t('安装参考')), h('code', null, agent.install)),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
