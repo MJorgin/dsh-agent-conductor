@@ -1,6 +1,6 @@
 ![大肥鱼指挥官，让模型和 CLI 在同一个群里协作](../images/commander-zh.webp)
 
-[**English**](../../README.md) · [安装](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [主管审查](#主管审查与返工) · [13 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
+[**English**](../../README.md) · [**安装教程**](#在-dsh-中安装) · [建群](#创建-bot-和群聊) · [主管审查](#主管审查与返工) · [13 个 CLI](#外部-cli-派遣) · [排错](#群内提问与失败重试)
 
 [![npm 版本](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT 代码许可](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -14,38 +14,58 @@
 
 ## 在 DSH 中安装
 
-打开 DSH 的 **插件 → 已安装 → 添加插件**，在输入框中粘贴下面的包名，点 **安装**。只填包名，无需输入 `npm install`。
+### 方法一 · 输入包名（推荐）
 
-```text
-dsh-agent-conductor
-```
+在 DSH 左栏打开 **插件**，点击右上角的 **＋ 添加插件**。如果看不到按钮，先切到 **已安装**。
 
-在 **已安装** 中核对版本，打开插件开关。若有提示，重启 DSH。打开侧栏的 **指挥官 · 群聊与 Bot**。在 DSH 里配好一个模型就能建群，外部 CLI 可选。
+1. **填包名**　复制下面这一行，粘贴到输入框。无需输入 `npm install`。
 
-**指定版本**　要安装 0.9.0，可在同一输入框中填 `dsh-agent-conductor@0.9.0`。新版本发布后 24 小时内，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本即使指定 `@latest` 也可能装到上一版。镜像源查不到指定版本时，将 **安装源** 切到 **npm 官方源** 再试。
+   ```text
+   dsh-agent-conductor
+   ```
 
-**兼容性**　指挥官 0.9.0 支持 DSH 0.2.3（从 alpha.1 起）和 0.3.x（含 0.3.0 预发布版）。0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH。也可[单独使用 Skill](#单独使用-skill)。
+2. **选安装源**　选择 **npm 官方源**，也可以用 **中国大陆镜像源**。
+3. **点安装**　确认包名和来源后，点击窗口底部的 **安装**。
 
-<details>
-<summary>更新已有插件、使用终端或从 GitHub 安装</summary>
+<img src="../images/install-zh.png" width="500" alt="DSH 添加插件窗口。① 输入 dsh-agent-conductor，② 选择安装源，③ 点击安装。">
 
-**桌面端更新**　先在 **已安装** 中检查版本。若 DSH 提示第三方插件需卸载重装，请先备份重要数据，再按提示操作。
+安装完成后点 **立即启用**。如果没有这个按钮，在插件列表中打开对应的开关。按提示重启 DSH。从左栏打开 **指挥官 · 群聊与 Bot**。配好一个 DSH 模型就能建群，外部 CLI 可选。
 
-**用终端安装或更新至 0.9.0**　如果终端能运行 `dsh`，先打开一次桌面应用以初始化配置，再完全退出应用。执行以下命令后重新打开 DSH，核对版本。
+### 方法二 · 从插件市场安装
 
-```sh
-dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
-```
+如果已有 **插件市场**，在 **发现** 中搜索 `dsh-agent-conductor`。核对作者为 **MJorgin**，点击 **安装 → 确认安装**，完成后启用插件。没有市场入口时，直接用方法一。
 
-**从 GitHub 安装**　在 **添加插件** 中粘贴下方仓库地址即可安装源码版。主分支可能包含尚未发布的更改。
+### 方法三 · 从 GitHub 安装
+
+在 **插件 → 添加插件** 中粘贴以下仓库地址，点击 **安装**，完成后启用插件。主分支可能包含尚未发布的更改。
 
 ```text
 https://github.com/MJorgin/dsh-agent-conductor
 ```
 
-</details>
+<details>
+<summary>兼容版本、指定版本与常见问题</summary>
+
+**DSH 版本**　指挥官 0.9.0 支持 DSH 0.2.3（从 alpha.1 起）和 0.3.x（含 0.3.0 预发布版）。0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH。也可[单独使用 Skill](#单独使用-skill)。
+
+**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写 `dsh-agent-conductor@0.9.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.9.0`。
 
 0.9.0 加入[主管审查](#主管审查与返工)和 Antigravity CLI 支持。自 0.8.0 起，全部 HTTP 路由都由 DSH 校验访问权限。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
+
+</details>
+
+<details>
+<summary>更新已有插件或使用终端安装</summary>
+
+**桌面端**　若 DSH 提示第三方插件需卸载重装，请先备份重要数据，再按提示卸载并用方法一安装。
+
+**终端**　如果终端能运行 `dsh`，先打开一次桌面应用初始化配置，再完全退出应用。执行下方命令安装或更新至 0.9.0，然后重新打开 DSH 核对版本。
+
+```sh
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
+```
+
+</details>
 
 ## 创建 Bot 和群聊
 

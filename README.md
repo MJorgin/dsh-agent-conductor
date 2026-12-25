@@ -1,6 +1,6 @@
 ![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-[**简体中文**](docs/lang/README_ZH.md) · [Install](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
+[**简体中文**](docs/lang/README_ZH.md) · [**Install**](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
 [![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -14,38 +14,58 @@
 
 ## Install in DSH
 
-In DSH, open **Plugins → Installed → Add plugin**. Paste the package name below and click **Install**. Leave out `npm install`.
+### Option 1 · Install by package name (recommended)
 
-```text
-dsh-agent-conductor
-```
+Open **Plugins** in the DSH sidebar and click **＋ Add plugin** at the top right. If the button is missing, switch to **Installed** first.
 
-Check the version under **Installed**, make sure the plugin is enabled and restart DSH if prompted. Open **Commander · Chats & Bots** in the sidebar. One configured DSH model is enough to start a group. External CLIs are optional.
+1. **Enter the package name.** Copy the line below and paste it into the input field. Leave out `npm install`.
 
-**Specific version**  ·  To install 0.9.0, enter `dsh-agent-conductor@0.9.0` in **Add plugin**. Within 24 hours of a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. If the mirror cannot find that version, switch **Registry** to **Official npm registry** and try again.
+   ```text
+   dsh-agent-conductor
+   ```
 
-**Compatibility**  ·  Commander 0.9.0 supports DSH 0.2.3 (from alpha.1) and 0.3.x, including 0.3.0 prereleases. Update DSH first if you use 0.2.2 or earlier. Those versions lack the owner identity needed for access checks. You can also [use the standalone Skill](#use-the-standalone-skill).
+2. **Choose a registry.** Select **Official npm registry** or **Mainland China mirror**.
+3. **Click Install.** Check the package name and source, then click **Install** at the bottom of the dialog.
 
-<details>
-<summary>Update an existing installation, use the terminal or install from GitHub</summary>
+<img src="docs/images/install-en.png" width="500" alt="DSH Add plugin dialog. 1. Enter dsh-agent-conductor. 2. Choose a registry. 3. Click Install.">
 
-**Update in Desktop**  ·  Check your version under **Installed**. If DSH requires removing a third-party plugin before reinstalling, back up important data before following the prompt.
+Select **Enable now** when prompted. Otherwise, turn on the plugin in the plugin list. Restart DSH if prompted. Open **Commander · Chats & Bots** in the sidebar. One configured DSH model is enough to start a group. External CLIs are optional.
 
-**Install or update to 0.9.0 in a terminal**  ·  If the `dsh` command is available, launch Desktop once to initialize its profile, then quit the app completely. Run the command below, reopen DSH and check the version.
+### Option 2 · Use the plugin market
 
-```sh
-dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
-```
+If you have **Plugin Market**, open **Discover** and search for `dsh-agent-conductor`. Check that the author is **MJorgin**, then select **Install → Confirm install** and enable the plugin. If Plugin Market is missing, use option 1.
 
-**Install from GitHub**  ·  Paste this repository URL into **Add plugin** to install from source. The default branch may include unreleased changes.
+### Option 3 · Install from GitHub
+
+Open **Plugins → Add plugin**, paste the repository URL below, click **Install** and enable the plugin. The main branch may include unreleased changes.
 
 ```text
 https://github.com/MJorgin/dsh-agent-conductor
 ```
 
+<details>
+<summary>Compatibility, specific versions and troubleshooting</summary>
+
+**DSH versions**  ·  Commander 0.9.0 supports DSH 0.2.3 (from alpha.1) and 0.3.x, including 0.3.0 prereleases. Update DSH first if you use 0.2.2 or earlier. Those versions lack the owner identity needed for access checks. You can also [use the standalone Skill](#use-the-standalone-skill).
+
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter `dsh-agent-conductor@0.9.0` in **Add plugin**. In the market's **Choose version** field, enter only `0.9.0`.
+
+Version 0.9.0 adds [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
+
 </details>
 
-Version 0.9.0 includes [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
+<details>
+<summary>Update an existing installation or use the terminal</summary>
+
+**Desktop**  ·  If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
+
+**Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install or update to 0.9.0, then reopen DSH and check the version.
+
+```sh
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
+```
+
+</details>
 
 ## Create Bots and start a group
 
