@@ -459,25 +459,28 @@ export async function probeCliModels(agent, {
       }
       const models = parseAgyModelsOutput(out.text)
       if (models.length === 0) return modelProbeFailure(agent, `未从 ${agent.name} 输出中解析到模型，请手动输入模型名称`)
-      const result = { ok: true, supported: true, source: 'live', fetchedAt: new Date().toISOString(), models }
-      MODEL_PROBE_CACHE.set(key, { result, expiresAt: Date.now() + ttl })
-      MODEL_PROBE_FAILURE_CACHE.delete(key)
-      return result
+      return { ok: true, supported: true, source: 'live', fetchedAt: new Date().toISOString(), models }
     } catch (error) {
       if (timer) clearTimeout(timer)
       try { child?.terminate?.() } catch { /* process already gone */ }
       return modelProbeFailure(agent, describeModelProbeException(agent, error))
     }
   }
-  const task = runProbe().then(result => {
-    if (!result.ok && failTtl > 0) {
-      MODEL_PROBE_FAILURE_CACHE.set(key, { result, expiresAt: Date.now() + failTtl })
-    }
-    return result
-  })
+  const task = runProbe()
   MODEL_PROBE_INFLIGHT.set(key, task)
   try {
-    return cloneModelProbe(await task)
+    const result = await task
+    // A manual refresh can overtake a slower probe. Only the latest request
+    // for this executable may update either cache.
+    if (MODEL_PROBE_INFLIGHT.get(key) === task) {
+      if (result.ok) {
+        MODEL_PROBE_CACHE.set(key, { result, expiresAt: Date.now() + ttl })
+        MODEL_PROBE_FAILURE_CACHE.delete(key)
+      } else if (failTtl > 0) {
+        MODEL_PROBE_FAILURE_CACHE.set(key, { result, expiresAt: Date.now() + failTtl })
+      }
+    }
+    return cloneModelProbe(result)
   } finally {
     if (MODEL_PROBE_INFLIGHT.get(key) === task) MODEL_PROBE_INFLIGHT.delete(key)
   }
