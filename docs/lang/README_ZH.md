@@ -14,21 +14,36 @@
 
 ## 在 DSH 中安装
 
-先在 DSH 配好一个可用模型。**只用模型 Bot 就能建群**，需要接入外部工具时再安装 CLI。
+打开 DSH 的 **插件 → 已安装 → 添加插件**，在输入框中粘贴下面的包名，点 **安装**。只填包名，无需输入 `npm install`。
 
-打开「插件 → 已安装 → 添加插件」，粘贴下方仓库地址并安装。按提示重启 DSH 后，从左栏打开「指挥官 · 群聊与 Bot」。
+```text
+dsh-agent-conductor
+```
+
+在 **已安装** 中核对版本，打开插件开关。若有提示，重启 DSH。打开侧栏的 **指挥官 · 群聊与 Bot**。在 DSH 里配好一个模型就能建群，外部 CLI 可选。
+
+**指定版本**　要安装 0.9.0，可在同一输入框中填 `dsh-agent-conductor@0.9.0`。新版本发布后 24 小时内，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本即使指定 `@latest` 也可能装到上一版。镜像源查不到指定版本时，将 **安装源** 切到 **npm 官方源** 再试。
+
+**兼容性**　指挥官 0.9.0 支持 DSH 0.2.3（从 alpha.1 起）和 0.3.x（含 0.3.0 预发布版）。0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH。也可[单独使用 Skill](#单独使用-skill)。
+
+<details>
+<summary>更新已有插件、使用终端或从 GitHub 安装</summary>
+
+**桌面端更新**　先在 **已安装** 中检查版本。若 DSH 提示第三方插件需卸载重装，请先备份重要数据，再按提示操作。
+
+**用终端安装或更新至 0.9.0**　如果终端能运行 `dsh`，先打开一次桌面应用以初始化配置，再完全退出应用。执行以下命令后重新打开 DSH，核对版本。
+
+```sh
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
+```
+
+**从 GitHub 安装**　在 **添加插件** 中粘贴下方仓库地址即可安装源码版。主分支可能包含尚未发布的更改。
 
 ```text
 https://github.com/MJorgin/dsh-agent-conductor
 ```
 
-也可以在终端用一条命令装到桌面配置。
-
-```sh
-dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
-```
-
-**指挥官 0.9.0** 支持 DSH **0.2.3（从 alpha.1 起）和 0.3.x**。旧版宿主无法向群聊面板提供权限校验所需的所有者身份。使用 DSH 0.2.2 或更早版本时，请先升级 DSH。[独立 Skill](#单独使用-skill) 可单独使用。
+</details>
 
 0.9.0 加入[主管审查](#主管审查与返工)和 Antigravity CLI 支持。自 0.8.0 起，全部 HTTP 路由都由 DSH 校验访问权限。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
 
@@ -86,13 +101,15 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 
 进度只统计每项分工的最新稿。主管先看到最多 4,800 字的预览，可分页读取每次提交保存的前 20,000 字。
 
-三种模式随 [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21) 合入主分支，基于 [liuyifeng-code 在 #18 中的贡献](https://github.com/MJorgin/dsh-agent-conductor/pull/18) 实现。看不到审查选项时，请[从 GitHub 更新插件](#在-dsh-中安装)并重启 DSH。
+三种模式随 [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21) 合入主分支，基于 [liuyifeng-code 在 #18 中的贡献](https://github.com/MJorgin/dsh-agent-conductor/pull/18) 实现。看不到审查选项时，先核对已安装版本。请[更新至 0.9.0 或更高版本](#在-dsh-中安装)并重启 DSH。
 
 </details>
 
 ## 外部 CLI 派遣
 
 **支持 13 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy、[Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）和 Antigravity CLI（`agy`）。
+
+**Copilot CLI 权限**　插件和独立 Skill 派工时都会传入 [`--allow-all-tools`](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli)，允许 Copilot 无需逐次确认就调用工具。首次派工也适用，请只在可信工作区使用。
 
 ### 让 CLI 加入群聊
 
@@ -116,7 +133,7 @@ CLI Bot 接收**文字任务**。需要处理文件时，先关联工作区，�
 
 打开「舰队 → 派工记录」，查看 `conductor_dispatch` 的任务进度、检查输出或终止运行。「连接」和「派遣」会打开可以编辑的 DSH 草稿，补齐任务背景，核对工作区后再发送。
 
-默认时限为 **30 分钟**。长任务可选 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时后，回执会保留标准输出和错误输出的末尾内容，每路最多 4,000 个字符。输出摘录、已完成任务摘要和日志保留设置都保存在本机。
+默认时限为 **30 分钟**。长任务可选 **60** 或 **120 分钟**，也可以给 `conductor_dispatch` 传入 `timeoutMinutes: 60` 或 `timeoutMinutes: 120`。超时后，任务回执会带回已有输出，内容过长时保留开头和结尾。舰队日志在本机保存超时任务的标准输出和错误输出，每路保留最后 4,000 个字符。已完成任务摘要和日志保留设置也保存在本机。
 
 ## 指挥官导航
 
@@ -149,6 +166,8 @@ CLI Bot 接收**文字任务**。需要处理文件时，先关联工作区，�
 
 <details>
 <summary>从源码安装 Python Skill，预览一次派工</summary>
+
+独立 Python Skill 支持 12 种 CLI。使用 Antigravity CLI 请安装 DSH 插件。
 
 在仓库根目录把 Skill 复制到项目中。全局安装可放到 `~/.dsh/skills/conductor/`。脚本只用 Python 标准库。在 Windows 上，如果某个 CLI 仅提供 npm 的 `.cmd` 入口，可以走这个方式。
 

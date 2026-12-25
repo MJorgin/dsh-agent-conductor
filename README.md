@@ -14,21 +14,36 @@
 
 ## Install in DSH
 
-Configure a model in DSH first. **No external CLI is required** to start a group with model Bots.
+In DSH, open **Plugins → Installed → Add plugin**. Paste the package name below and click **Install**. Leave out `npm install`.
 
-In **Plugins → Installed → Add plugin**, paste the repository URL and install. Restart DSH if prompted, then open **Commander · Chats & Bots** in the sidebar.
+```text
+dsh-agent-conductor
+```
+
+Check the version under **Installed**, make sure the plugin is enabled and restart DSH if prompted. Open **Commander · Chats & Bots** in the sidebar. One configured DSH model is enough to start a group. External CLIs are optional.
+
+**Specific version**  ·  To install 0.9.0, enter `dsh-agent-conductor@0.9.0` in **Add plugin**. Within 24 hours of a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. If the mirror cannot find that version, switch **Registry** to **Official npm registry** and try again.
+
+**Compatibility**  ·  Commander 0.9.0 supports DSH 0.2.3 (from alpha.1) and 0.3.x, including 0.3.0 prereleases. Update DSH first if you use 0.2.2 or earlier. Those versions lack the owner identity needed for access checks. You can also [use the standalone Skill](#use-the-standalone-skill).
+
+<details>
+<summary>Update an existing installation, use the terminal or install from GitHub</summary>
+
+**Update in Desktop**  ·  Check your version under **Installed**. If DSH requires removing a third-party plugin before reinstalling, back up important data before following the prompt.
+
+**Install or update to 0.9.0 in a terminal**  ·  If the `dsh` command is available, launch Desktop once to initialize its profile, then quit the app completely. Run the command below, reopen DSH and check the version.
+
+```sh
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
+```
+
+**Install from GitHub**  ·  Paste this repository URL into **Add plugin** to install from source. The default branch may include unreleased changes.
 
 ```text
 https://github.com/MJorgin/dsh-agent-conductor
 ```
 
-Or install from your terminal into the desktop profile.
-
-```sh
-dsh plugin --profile desktop add github:MJorgin/dsh-agent-conductor
-```
-
-**Commander 0.9.0** supports DSH **0.2.3 (from alpha.1) and 0.3.x**. Earlier hosts lack the owner identity required for the chat panel. If you use DSH 0.2.2 or earlier, update DSH before upgrading Commander. The [standalone Skill](#use-the-standalone-skill) works independently of the plugin.
+</details>
 
 Version 0.9.0 includes [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
@@ -86,13 +101,15 @@ In **Assignments**, open a card to compare versions and read the review notes. W
 
 Only the latest version counts toward progress. The supervisor sees a preview of up to 4,800 characters and can page through the first 20,000 saved characters of each submission.
 
-The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21), building on [liuyifeng-code’s contribution in #18](https://github.com/MJorgin/dsh-agent-conductor/pull/18). If the selector is missing, [update from GitHub](#install-in-dsh) and restart DSH.
+The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/pull/21), building on [liuyifeng-code’s contribution in #18](https://github.com/MJorgin/dsh-agent-conductor/pull/18). If the selector is missing, check your installed version. [Update to 0.9.0 or later](#install-in-dsh) and restart DSH.
 
 </details>
 
 ## Dispatch to external CLIs
 
 Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
+
+**Copilot CLI permissions**  ·  Both the plugin and the standalone Skill pass [`--allow-all-tools`](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) to Copilot, allowing tool use without individual approvals from the first dispatch. Use it only in trusted workspaces.
 
 ### Add a CLI Bot to a group
 
@@ -116,7 +133,7 @@ CLI Bots take **text tasks**. To work on a file, link the workspace and include 
 
 Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect output or stop a task. **Connect** and **Dispatch** prepare editable DSH drafts. Include the context the CLI needs and check the workspace before sending.
 
-The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes the last 4,000 characters or fewer from each output stream. The fleet log saves these excerpts, completed-run summaries and your retention setting locally.
+The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes output collected so far. Long streams retain the beginning and end. For timed-out tasks, the local fleet log keeps the last 4,000 characters of each stream (stdout and stderr). Completed-run summaries and your retention setting also stay on this device.
 
 ## Navigate Commander
 
@@ -149,6 +166,8 @@ Model pickers show the model logo, provider logo or an initial. Bot profiles and
 
 <details>
 <summary>Install the Python Skill from a checkout and preview a dispatch</summary>
+
+The standalone Python Skill supports 12 CLIs. For Antigravity CLI, use the DSH plugin.
 
 From the repository root, copy the Skill into the project or use `~/.dsh/skills/conductor/` for global installation. The script uses the Python standard library. On Windows, use it for CLIs that only provide npm `.cmd` shims.
 
