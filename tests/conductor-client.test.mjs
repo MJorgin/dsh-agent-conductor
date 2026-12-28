@@ -82,7 +82,7 @@ function fakeReact() {
   const noop = () => {}
   return {
     createElement,
-    useState: (value) => [value, noop],
+    useState: (value) => [typeof value === 'function' ? value() : value, noop],
     useEffect: noop,
     useCallback: (callback) => callback,
   }
@@ -1376,4 +1376,23 @@ test('discovery without known effort levels leaves manual overrides and choices 
   assert.equal(note('status'), '')
   assert.equal(select('reasoningEffort').props.value, 'max')
   assert.equal(select('reasoningEffort').children.length, 6)
+})
+
+test('only the search shortcut passes its query as an initial group title', () => {
+  const { dock } = commanderFixture()
+  const search = () => dock().find(node => node.type === 'input')
+  search().props.onChange({ target: { value: 'New project' } })
+  const form = () => dock().find(node => node.type?.name === 'CreateRoom')
+  search().props.onKeyDown({ key: 'Enter', nativeEvent: {}, preventDefault() {} })
+  assert.equal(form().props.initialTitle, 'New project')
+  form().props.close()
+  dock().button('Bot').props.onClick()
+  dock().button('新建群聊或 Bot').props.onClick()
+  dock().button('创建群聊').props.onClick()
+  assert.equal(form().props.initialTitle, undefined)
+  form().props.close()
+  dock().button('群聊').props.onClick()
+  assert.equal(search().props.value, 'New project')
+  dock().button('清除搜索').props.onClick()
+  assert.equal(search().props.value, '')
 })

@@ -48,7 +48,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter `dsh-agent-conductor@0.9.3` in **Add plugin**. In the market's **Choose version** field, enter only `0.9.3`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.10.0, enter `dsh-agent-conductor@0.10.0`. In the market's **Choose version** field, enter only `0.10.0`.
+
+In 0.10.0, drag the divider to resize the middle column or collapse it to avatars. You can also pick several Bots in the @ menu and start a group from a template.
 
 Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
@@ -57,20 +59,22 @@ Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and 
 <details>
 <summary>Update an existing installation or use the terminal</summary>
 
-**Desktop**  ·  Commander 0.9.3 keeps your existing groups, Bots, chat history and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
+**Desktop**  ·  Commander keeps your existing groups, Bots, chat history and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
 
-**Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install or update to 0.9.3, then reopen DSH and check the version.
+**Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install the latest version on npm, then reopen DSH and check the version.
 
 ```sh
-dsh plugin --profile desktop add dsh-agent-conductor@0.9.3
+dsh plugin --profile desktop add dsh-agent-conductor@latest
 ```
 
 </details>
 
 ## Create Bots and start a group
 
+To try a sample task, open **Quick start** from the **?** button at the bottom of the middle column. The walkthrough shows delegation, replies and a supervisor summary. You can skip or replay it. The examples run locally without calling a model or CLI.
+
 1. **Create a supervisor.** In **Bots → Create Bot**, select a DSH model and give it a nickname and role. Create two more Bots for review and testing. They can use the same model, different models or [CLI connections](#add-a-cli-bot-to-a-group).
-2. **Create a group.** Select **+ → Create group**, add the Bots and choose a **model Bot** as supervisor. Link the project workspace for file-based tasks, then select **Create and open**.
+2. **Create a group.** Select **+ → Create group**. Start with a blank group or an Editing, Code review, Research or Release template. Add the Bots and choose a **model Bot** as supervisor. Edit the suggested roles for this group without changing Bot defaults. Link the project workspace for file-based tasks, then select **Create and open**.
 3. **Try a task with no setup files.** Paste the example below without an `@` mention. The supervisor receives it first. Open **Assignments** in the chat header to see who did what.
 
 ```text
@@ -86,6 +90,8 @@ Wait for both replies. In two sentences, tell me whether to ship.
 **Upgrading from 0.9.2 or earlier**  ·  Previous versions didn't record the project for every turn. Existing group history stays visible, but workers start fresh on the first upgrade. Resend any unfinished work after checking the folder. Direct chats, Bot profiles and saved workspace rules are preserved.
 
 ### Who replies?
+
+Type `@` and choose **Select multiple**, or click the recipients in the composer. Select members and choose **Update draft**. **Clear selection** restores the supervisor. Updating the draft leaves sending up to you.
 
 | Your message | Who receives it |
 | --- | --- |
@@ -163,12 +169,12 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 
 ## Navigate Commander
 
-Long replies follow the width of the DSH conversation pane. Short replies stay compact. Wide tables and code blocks scroll inside the message.
-
-- Select **Commander** to open the current or most recently active group. **Pending** filters for questions, failed deliveries and preference suggestions. Select it again to clear the filter.
+- **Resize the middle column** by dragging its right edge. Drag to the left to keep just the avatars. Double-click to reset. With the divider focused, use the arrow keys to adjust the width or Enter to collapse and expand. A narrow window makes room for chat without overwriting your saved width.
+- **Find a conversation.** The list shows the latest preview for the current project and its time. Search, the pending filter and scroll positions stay in this window. Select a pending badge to jump to a question, failed delivery or preference suggestion. You decide when to retry.
+- **Read replies.** Long replies follow the width of the DSH conversation pane. Short replies stay compact. Wide tables and code blocks scroll inside the message.
 - **Bots** lets you edit profiles with the pencil icon or open a private chat. Reuse a Bot in multiple groups. Its display name includes the model, such as **Skipper-DeepSeek V4 Pro**.
 - **Review** lets you paste a draft or pick a long reply with **Review this draft**. Choose a model Bot to leave feedback on a specific paragraph.
-- **Ordinary DSH sessions** hide the middle column and bring back the model picker. Direct chats show the Bot's bound model or CLI.
+- Use **+ → New DSH chat** to choose a workspace. **Ordinary DSH sessions** hide the middle column and bring back the model picker. Direct chats show the Bot's bound model or CLI.
 
 ### Questions and delivery retries
 
@@ -217,6 +223,8 @@ The Skill returns results to the calling session. Include files and acceptance c
 </details>
 
 ## Data and verification
+
+Commander saves your column width and collapsed state in local browser storage. Search text stays in memory. After you choose **Accept this version** for a real assignment, Commander can show a one-time invitation to visit GitHub. You decide whether to open the link or star the project.
 
 Each group and direct chat has its own history in DSH. Set rules for one group or share project rules across groups linked to a workspace. Both take precedence over general Bot preferences. Edit preferences in the Bot profile or approve a suggestion before reusing it across groups.
 
