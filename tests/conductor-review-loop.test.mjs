@@ -489,7 +489,9 @@ test('suggestions never launch follow-up work, only the owner can accept a curre
   assert.equal(details.work[0].fixInstructions, '补齐出处')
   const taskId = details.work[0].id
   await assert.rejects(native.command('accept-assignment', { roomId: room.id, taskId: 'missing' }), /分工/)
-  await native.command('accept-assignment', { roomId: room.id, taskId })
+  const accept = () => native.command('accept-assignment', { roomId: room.id, taskId })
+  assert.equal((await accept()).acceptedTaskId, taskId)
+  assert.equal((await accept()).acceptedTaskId, undefined)
   const updated = (await native.command('view', { roomId: room.id })).room.work[0]
   assert.equal(updated.acceptedByUser, true)
   assert.equal(updated.reviewStatus, 'approved')
