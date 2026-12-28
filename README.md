@@ -48,7 +48,7 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter `dsh-agent-conductor@0.9.2` in **Add plugin**. In the market's **Choose version** field, enter only `0.9.2`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter `dsh-agent-conductor@0.9.3` in **Add plugin**. In the market's **Choose version** field, enter only `0.9.3`.
 
 Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
@@ -57,12 +57,12 @@ Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and 
 <details>
 <summary>Update an existing installation or use the terminal</summary>
 
-**Desktop**  ·  Commander 0.9.2 keeps your existing groups, Bots, chat history and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
+**Desktop**  ·  Commander 0.9.3 keeps your existing groups, Bots, chat history and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
 
-**Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install or update to 0.9.2, then reopen DSH and check the version.
+**Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install or update to 0.9.3, then reopen DSH and check the version.
 
 ```sh
-dsh plugin --profile desktop add dsh-agent-conductor@0.9.2
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.3
 ```
 
 </details>
@@ -80,6 +80,10 @@ Wait for both replies. In two sentences, tell me whether to ship.
 ```
 
 **Working directory for group tasks**  ·  On DSH 0.4, Commander uses the main directory of the linked project's default environment. If it cannot determine that directory, it stops with an error before creating the group or changing an existing link. Check the project's default environment in DSH and try again. If the main directory changes later, dispatch pauses. Open group settings and select **Save link** to use the new directory.
+
+**Switch projects**  ·  Click the project name in the group header. Check the current and proposed folders, then select **Switch project**. Wait for active tasks to finish. Changing or removing the link, changing the main directory, or returning to an earlier project starts a fresh conversation for each worker. You can still read the transcript, previous assignments and draft comments. Old messages are excluded from automatic context, and old queued tasks and retries cannot run in the new folder. Grant CLI rework permission again if you need it.
+
+**Upgrading from 0.9.2 or earlier**  ·  Previous versions didn't record the project for every turn. Existing group history stays visible, but workers start fresh on the first upgrade. Resend any unfinished work after checking the folder. Direct chats, Bot profiles and saved workspace rules are preserved.
 
 ### Who replies?
 
@@ -158,6 +162,8 @@ Open **Fleet → Fleet activity** to track `conductor_dispatch` runs, inspect ou
 The default timeout is **30 minutes**. Choose **60** or **120 minutes** for longer jobs, or pass `timeoutMinutes: 60` or `timeoutMinutes: 120` to `conductor_dispatch`. On timeout, the result includes output collected so far. Long streams retain the beginning and end. For timed-out tasks, the local fleet log keeps the last 4,000 characters of each stream (stdout and stderr). Completed-run summaries and your retention setting also stay on this device.
 
 ## Navigate Commander
+
+Long replies follow the width of the DSH conversation pane. Short replies stay compact. Wide tables and code blocks scroll inside the message.
 
 - Select **Commander** to open the current or most recently active group. **Pending** filters for questions, failed deliveries and preference suggestions. Select it again to clear the filter.
 - **Bots** lets you edit profiles with the pencil icon or open a private chat. Reuse a Bot in multiple groups. Its display name includes the model, such as **Skipper-DeepSeek V4 Pro**.
