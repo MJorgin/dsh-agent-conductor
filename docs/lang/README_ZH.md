@@ -44,11 +44,11 @@ https://github.com/MJorgin/dsh-agent-conductor
 ```
 
 <details>
-<summary>兼容版本、指定版本与常见问题</summary>
+<summary>DSH 兼容范围（含 0.4）、指定版本与常见问题</summary>
 
-**DSH 版本**　指挥官 0.9.0 支持 DSH 0.2.3（从 alpha.1 起）和 0.3.x（含 0.3.0 预发布版）。0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH。也可[单独使用 Skill](#单独使用-skill)。
+**DSH 版本**　指挥官 0.9.1 新增对 DSH 0.4.x 的支持，从 `0.4.0-rc.1` 起（`^0.4.0-rc.1`）。原有的 `^0.2.3-alpha.1` 和 `^0.3.0-alpha.1` 兼容范围不变。DSH 0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH，也可[单独使用 Skill](#单独使用-skill)。
 
-**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写 `dsh-agent-conductor@0.9.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.9.0`。
+**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写 `dsh-agent-conductor@0.9.1`。如果用的是插件市场的 **指定版本** 栏，只填 `0.9.1`。
 
 0.9.0 加入[主管审查](#主管审查与返工)和 Antigravity CLI 支持。自 0.8.0 起，全部 HTTP 路由都由 DSH 校验访问权限。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
 
@@ -57,12 +57,12 @@ https://github.com/MJorgin/dsh-agent-conductor
 <details>
 <summary>更新已有插件或使用终端安装</summary>
 
-**桌面端**　若 DSH 提示第三方插件需卸载重装，请先备份重要数据，再按提示卸载并用方法一安装。
+**桌面端**　指挥官 0.9.1 保留已有群聊、Bot、聊天记录和已保存的工作目录。若 DSH 提示第三方插件需卸载重装，请先备份重要数据，再按提示卸载并用方法一安装。
 
-**终端**　如果终端能运行 `dsh`，先打开一次桌面应用初始化配置，再完全退出应用。执行下方命令安装或更新至 0.9.0，然后重新打开 DSH 核对版本。
+**终端**　如果终端能运行 `dsh`，先打开一次桌面应用初始化配置，再完全退出应用。执行下方命令安装或更新至 0.9.1，然后重新打开 DSH 核对版本。
 
 ```sh
-dsh plugin --profile desktop add dsh-agent-conductor@0.9.0
+dsh plugin --profile desktop add dsh-agent-conductor@0.9.1
 ```
 
 </details>
@@ -78,6 +78,8 @@ CSV 导入会替换整个联系人名单，空文件也会覆盖。
 请安排一位成员指出最大的风险，另一位给出一条测试用例。
 等两位都回复后，用两句话告诉我能不能上线。
 ```
+
+**群任务的工作目录**　在 DSH 0.4 中，指挥官使用关联项目默认环境的主目录。如果无法确定该目录，指挥官会提示错误并停止建群或更换关联，已有群聊的关联保持不变。请在 DSH 中检查项目的默认环境后重试。如果主目录后来发生变化，派工会暂停。在群设置中点击 **保存关联**，确认使用新目录。
 
 ### 谁会回复
 

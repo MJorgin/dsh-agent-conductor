@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait, MODEL_PORTRAITS } from './conductor-portraits.js'
@@ -107,7 +107,7 @@ const DELIVERY_IDLE_MS = 5 * 60_000
 const DELIVERY_MAX_MS = 120 * 60_000
 const span = ms => ms >= 60_000 ? Math.round(ms / 60_000) + ' 分钟' : Math.round(ms / 1000) + ' 秒'
 
-export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, projectWorkspace, teamWorkspace, cli, delivery = {} }) {
+export function createNativeGroups({ file, controller, catalog, legacy, modelInfo, workspaceRegistry, teamWorkspace, cli, delivery = {} }) {
   const { state, save } = openDatabase(file)
   const directs = state.directs ??= []
   const connections = state.cliConnections ??= []
@@ -357,6 +357,36 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return {}
   }
 
+  function projectDirectory(id) {
+    const registry = workspaceRegistry?.()
+    const workspace = registry?.get(id)
+    if (!workspace) throw Error('关联的工作区已不存在')
+    // DSH 0.4 workspaces own an environment. Never fall back to a stale
+    // legacy path or the group's private directory for a linked project.
+    try {
+      const path = workspace.defaultEnvironmentId === undefined
+        ? workspace.path
+        : registry.environments.mainDirectory(workspace.defaultEnvironmentId)
+      if (typeof path === 'string' && isAbsolute(path) && statSync(path).isDirectory()) return path
+    } catch { /* An environment or directory can disappear while DSH is open. */ }
+    throw Error('无法确定群工作区目录')
+  }
+
+  function workerDirectory(workspaceId, roomId) {
+    if (workspaceId) return projectDirectory(workspaceId)
+    const cwd = join(dirname(file), 'conductor-room-work', roomId)
+    mkdirSync(cwd, { recursive: true })
+    return cwd
+  }
+
+  function assertWorkspaceCurrent(room) {
+    // Reusing a member session after a main directory change could send
+    // work to the old project. Relinking explicitly rotates those sessions.
+    if (room.workspaceId && projectDirectory(room.workspaceId) !== room.workerCwd) {
+      throw Error('工作区主目录已变更，请在群设置中重新保存关联')
+    }
+  }
+
   async function teamWorkspaceId() {
     if (!teamWorkspace) return null
     if (!creatingTeamWorkspace) {
@@ -387,7 +417,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return result
   }
 
-  async function createConversation({ title, lead, memberIds, workspace, workspaceId = '', legacyId, direct = false, settings = {} }) {
+  async function createConversation({ title, lead, memberIds, workspaceId = '', legacyId, direct = false, settings = {} }) {
     const review = {}
     if (!direct) configureReview(review, settings)
     if (!direct && lead.kind === 'cli') throw Error('请选择模型 Bot 担任主管')
@@ -407,8 +437,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     const requestedId = 'session-' + randomUUID()
-    const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', requestedId)
-    if (!workspace) mkdirSync(cwd, { recursive: true })
+    const cwd = workerDirectory(workspaceId, requestedId)
     const backingWorkspace = await teamWorkspaceId()
     const host = controller()
     const { sessionId } = await host.create({ sessionId: requestedId, ...(backingWorkspace ? { workspaceId: backingWorkspace } : { cwd }) })
@@ -569,8 +598,6 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const title = clean(data.title, 60)
       const workspaceId = clean(data.workspaceId)
       if (!title || !botOf(data.leadId)) throw Error('请选择主管 Bot，并填写群名')
-      const workspace = workspaceId && projectWorkspace?.(workspaceId)
-      if (projectWorkspace && workspaceId && !workspace) throw Error('关联的工作区已不存在')
       const imported = old ? state.bots.filter(b => b.legacyKey?.startsWith(old.id + '/')) : []
       if (old && imported.length !== old.members.filter(m => m.kind === 'native').length) throw Error('请先导入旧群 Bot')
       const chosen = Array.isArray(data.memberIds) ? data.memberIds : []
@@ -580,7 +607,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (old && creating.has(old.id)) throw Error('正在升级旧群')
       if (old) creating.add(old.id)
       try {
-        const created = await createConversation({ title, lead: botOf(data.leadId), memberIds, workspace, workspaceId,
+        const created = await createConversation({ title, lead: botOf(data.leadId), memberIds, workspaceId,
           legacyId: old?.id, settings: data })
         return { room: view(created) }
       } finally {
@@ -601,12 +628,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (action === 'project') {
       const workspaceId = clean(data.workspaceId)
-      if (workspaceId === room.workspaceId) return { room: view(room) }
       if ([...active.keys()].some(key => key.startsWith(room.id + '/'))) throw Error('群成员正在工作，请结束本轮后切换项目')
-      const workspace = workspaceId ? projectWorkspace?.(workspaceId) : undefined
-      if (workspaceId && !workspace) throw Error('关联的工作区已不存在')
-      const cwd = workspace?.path || join(dirname(file), 'conductor-room-work', room.id)
-      if (!workspace) mkdirSync(cwd, { recursive: true })
+      const cwd = workerDirectory(workspaceId, room.id)
+      if (workspaceId === room.workspaceId && cwd === room.workerCwd) return { room: view(room) }
       for (const member of room.members) {
         if (member.sessionId) (room.previousSessions ??= []).push(member.sessionId)
         delete member.sessionId
@@ -790,6 +814,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const effectiveConnection = await resolveEffectiveCliConnection(connection, profile, probe, signal)
       checkGrant()
       signal?.throwIfAborted()
+      assertWorkspaceCurrent(room)
       const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal })).trim()
       return output || '（CLI 无文字输出）'
     } finally {
@@ -802,6 +827,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const profile = botOf(botId)
     const member = room.members.find(m => m.id === botId)
     if (!member || !profile) throw Error('Bot 已不可用')
+    assertWorkspaceCurrent(room)
     if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment)
     if (!member.sessionId) {
       const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd
@@ -822,6 +848,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         (await modelInfo(selection))?.inputModalities?.includes('image') === false) {
       throw Error('绑定的模型不支持图片输入')
     }
+    assertWorkspaceCurrent(room)
     agent.model.select(selection)
     const context = [
       room.direct ? '你正在与用户单独对话，你的名称是 ' + target.name : '你是群聊中的 ' + target.name,
