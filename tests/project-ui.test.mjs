@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+// Exercise the same client bundle as DSH. Expose a few component roots only in
+// this test so we can change the active session without mounting a full host.
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  .replace('function apply(ctx) {', `window.roots = { RoomHeader, RoomDetails, RoomReplyCell }
+    t = (key, vars) => interpolate(COPY[window.lang][key] ?? key, vars)
+    function apply(ctx) {`)
+const bot = { id: 'bee', modelName: 'Bee' }
+const spaces = [{ workspaceId: 'a', title: 'Alpha', path: '/old/path' }, { workspaceId: 'b', title: 'Beta', path: '/beta' }]
+const host = { get: key => key === 'workspaces' && { list: { getSnapshot: () => ({ items: spaces }) } } }
+const nodes = value => Array.isArray(value) ? value.flatMap(nodes)
+  : value && typeof value === 'object' ? [value, ...nodes(value.children)] : []
+const text = node => typeof node === 'string' ? node : (node?.children || []).map(text).join(' ')
+
+function fixture(overrides = {}, lang = 'zh') {
+  const room = { id: 'group', workspaceId: 'a', workerCwd: '/alpha', members: [bot],
+    projectEpoch: 'first', reviewMode: 'auto', ...overrides }
+  let module, cursor, state
+  const window = { lang, __ModuleLoader__: { load: spec => { module = spec } } }
+  new Function('window', source)(window)
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in state)) state[index] = initial
+      return [state[index], value => { state[index] = value }]
+    },
+    useRef: current => ({ current }), useEffect() {}, useCallback: fn => fn,
+    useSyncExternalStore: () => ({ rooms: [room], hiddenWorkspaceIds: [], directs: [{ id: 'direct', bot }] }),
+  }
+  module.factory(id => id === 'react' ? react : { MarkdownText: 'markdown' })
+  const calls = []
+  const run = async (action, payload) => {
+    calls.push([action, payload])
+    if (action === 'project-preview') return { workerCwd: payload.workspaceId === 'b' ? '/real/beta' : room.resolvedCwd }
+    return { ok: true }
+  }
+  function mount(component, props, states = []) {
+    return () => {
+      cursor = 0
+      state = states
+      const root = component(props)
+      const tree = nodes(root)
+      return {
+        root, text: text(root), find: predicate => tree.find(predicate),
+        button: label => tree.find(node => node.type === 'button' && text(node).includes(label)),
+        field: name => tree.find(node => node.props.name === name),
+      }
+    }
+  }
+  const { RoomHeader, RoomDetails, RoomReplyCell } = window.roots
+  const details = initialPanel => mount(RoomDetails, { room, host, run, initialPanel })
+  const header = (sessionId = room.id) => mount(RoomHeader, { host, sessionId }, [{ room }])()
+  const reply = (body, sessionId = room.id) => mount(RoomReplyCell, { sessionId, host, original: 'original',
+    node: { data: { blocks: [{ kind: 'text', text: body }] } } })()
+  return { room, calls, header, details, reply, mount }
+}
+
+test('group header shows the linked project and its actual worker directory only in groups', () => {
+  const { header } = fixture()
+  assert.match(header().button('Alpha').props.title, /\/alpha/)
+  assert.doesNotMatch(header('direct').text, /Alpha/)
+  assert.equal(header('ordinary').root, null)
+  assert.match(fixture({ workspaceId: '', workerCwd: '/group' }, 'en').header().button('Group folder').props.title, /\/group/)
+})
+
+test('project switch is explicit, cancellable and scoped to the displayed project', async () => {
+  const { details, calls, mount } = fixture()
+  const node = details('settings')().find(node => node.type?.name === 'ProjectLink')
+  const project = mount(node.type, node.props)
+  assert.match(project().text, /\/alpha/)
+  project().field('workspaceId').props.onChange({ target: { value: 'b' } })
+  await project().button('保存关联').props.onClick()
+  assert.match(project().text, /当前项目 Alpha \/alpha.*目标项目 Beta \/real\/beta/)
+  assert.match(project().text, /CLI/)
+  assert.ok(!calls.some(([action]) => action === 'project'))
+  project().button('取消').props.onClick()
+  assert.ok(!project().button('确认切换'))
+  project().field('workspaceId').props.onChange({ target: { value: 'b' } })
+  await project().button('保存关联').props.onClick()
+  await project().button('确认切换').props.onClick()
+  assert.deepEqual(calls.at(-2), ['project-preview', { roomId: 'group', workspaceId: 'b', expectedEpoch: 'first' }])
+  assert.deepEqual(calls.at(-1), ['project', { roomId: 'group', workspaceId: 'b', expectedCwd: '/real/beta', expectedEpoch: 'first' }])
+})
+
+test('CLI authorization and delivery retries are bound to the project the user sees', async () => {
+  const { details, calls } = fixture({ deliveries: [{ id: 'one', error: 'failed' }] })
+  await details('settings')().field('allowCliRework').props.onClick()
+  await details('deliveries')().button('重试失败投递').props.onClick()
+  assert.deepEqual(calls, [
+    ['max-attempts', { roomId: 'group', expectedEpoch: 'first', allowCliRework: true }],
+    ['retry', { roomId: 'group', expectedEpoch: 'first' }],
+  ])
+})
+
+test('history remains visible after a switch but has no review, retry or delegation actions', () => {
+  const { reply, details } = fixture({ projectChangedAt: Date.now(), projectChangedFrom: 'b', projectChangedReason: 'switch' })
+  assert.match(details('work')().text, /旧记录/)
+  const prefix = '[conductor-bot:bee]: #\n\n**Bee**\n\n'
+  const failure = reply(prefix + '投递失败：timeout')
+  assert.match(failure.text, /timeout/)
+  assert.ok(!failure.button('重试'))
+  assert.ok(!reply(prefix + 'Part 1\n\nPart 2').button('审校此稿'))
+  assert.ok(!reply('**分工 · Bee**\n\nTask').button('查看分工'))
+  const current = prefix.replace('bee]', 'bee:first]')
+  assert.ok(reply(current + '投递失败：timeout').button('重试'))
+  assert.ok(reply(current + 'Draft 1\n\nDraft 2').button('审校此稿'))
+  assert.ok(!reply(current.replace('first', 'prior') + '投递失败：timeout').button('重试'))
+  assert.ok(reply(current.replace('**Bee**', '**分工 · Bee**') + 'Task').button('查看分工'))
+  assert.ok(fixture().reply(prefix + '投递失败：timeout').button('重试'))
+  assert.equal(reply(prefix, 'ordinary').root.type, 'original')
+})
+
+test('the same directory is a no-op, while a changed directory on the same workspace requires confirmation', async () => {
+  const { details, room, calls, mount } = fixture({ resolvedCwd: '/alpha' }, 'en')
+  const node = details('settings')().find(node => node.type?.name === 'ProjectLink')
+  const project = mount(node.type, node.props)
+  assert.ok(project().button('Save link').props.disabled)
+  await project().button('Save link').props.onClick()
+  assert.equal(calls.length, 0)
+  room.resolvedCwd = '/new/alpha'
+  await project().button('Save link').props.onClick()
+  assert.match(project().text, /Current project Alpha \/alpha.*New project Alpha \/new\/alpha/)
+  assert.match(project().text, /CLI revisions/)
+  assert.ok(project().button('Switch project'))
+})
+
+test('assignments from before upgrade remain readable with no request, approval or retry buttons', () => {
+  const { details, mount } = fixture({ projectChangedAt: Date.now(), projectChangedReason: 'upgrade',
+    archivedWork: [{ id: 'old', status: 'done', name: 'Former Bot', goal: 'Earlier work', reply: 'Earlier result',
+      reviewMode: 'suggest', reviewStatus: 'suggested' }] }, 'en')
+  const work = details('work')()
+  assert.match(work.text, /after upgrade/)
+  const panel = work.find(node => node.type?.name === 'RoomWork')
+  const history = mount(panel.type, panel.props)().find(node => node.props.className === 'dshc-duty-history')
+  assert.match(text(history), /Previous assignments \(1\).*Earlier work/)
+  assert.ok(nodes(history).some(node => node.props.text === 'Earlier result'))
+  assert.ok(!nodes(history).some(node => node.type === 'button'))
+})
+
+test('project and expired retry errors are translated for English group replies', () => {
+  const { reply } = fixture({}, 'en')
+  for (const message of ['项目关联已变更，请刷新后重试', '项目目录已变更，请重新确认',
+    '这条消息属于之前的项目，不能在当前项目重试', '这条消息的投递记录已过期，请重新发送']) {
+    const error = reply('**Bee**\n\n投递失败：' + message)
+    assert.doesNotMatch(error.text, /[\u4e00-\u9fff]/)
+  }
+  assert.match(reply('群聊：这条消息属于之前的项目，不能在当前项目重试').text, /previous project/)
+  assert.match(reply('群聊：这条消息的投递记录已过期，请重新发送').text, /expired/)
+})
+
+test('draft history keeps comments and replies readable without editing archived paragraphs', () => {
+  const { details, mount } = fixture({ projectChangedAt: Date.now() }, 'en')
+  const panel = details('review')().find(node => node.type?.name === 'RoomReview')
+  const draft = { id: 'd', title: 'Draft A', paragraphs: [{ id: 'p', text: 'Source', notes: [
+    { id: 'n', text: 'Old note', replacement: 'New phrasing', replies: [{ id: 'r', text: 'Old reply' }] },
+  ] }] }
+  const rendered = mount(panel.type, panel.props, [{ room: { reviews: [], archivedReviews: [draft] } }])()
+  const history = rendered.find(node => node.type === 'details')
+  assert.match(text(history), /Archived drafts.*Draft A.*Source.*Old note.*New phrasing.*Old reply/)
+  assert.ok(!nodes(history).some(node => ['button', 'input', 'form'].includes(node.type)))
+})
