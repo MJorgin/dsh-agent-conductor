@@ -4635,7 +4635,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           close()
         } catch (failure) { setError(translateDeliveryMessage(failure.message)) }
       }
-      const all = chooser?.ids.length === room.members.length
+      const all = chooser?.ids.length === room.members.length && room.members.every(bot => chooser.ids.includes(bot.id))
       return h(React.Fragment, null,
         h('button', { type: 'button', className: labelProps.className, 'data-dshc-group-recipients': true,
           'data-dshc-recipient-seat': true, title, 'aria-label': title, 'aria-haspopup': 'dialog',

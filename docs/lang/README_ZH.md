@@ -48,7 +48,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH 版本**　指挥官 0.9.1 新增对 DSH 0.4.x 的支持，从 `0.4.0-rc.1` 起（`^0.4.0-rc.1`）。原有的 `^0.2.3-alpha.1` 和 `^0.3.0-alpha.1` 兼容范围不变。DSH 0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH，也可[单独使用 Skill](#单独使用-skill)。
 
-**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写带版本号的包名。例如，0.10.0 在 npm 发布后可填 `dsh-agent-conductor@0.10.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.10.0`。
+**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写带版本号的包名。例如，安装 0.10.0 可填 `dsh-agent-conductor@0.10.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.10.0`。
+
+0.10.0 支持拖动分割线调整中栏宽度，向左拖到底可折叠成头像栏。还可以在 @ 菜单里多选 Bot，或用模板快速建群。
 
 0.9.0 加入[主管审查](#主管审查与返工)和 Antigravity CLI 支持。自 0.8.0 起，全部 HTTP 路由都由 DSH 校验访问权限。[更新记录](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm 安装包](https://www.npmjs.com/package/dsh-agent-conductor)
 

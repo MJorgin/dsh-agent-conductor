@@ -58,6 +58,11 @@ export function editDraftRecipients(snapshot, bots, selected, hit) {
   const atoms = [...references, ...quotes].sort((a, b) => a.offset - b.offset)
   const pending = triggerRange(hit, atoms, text)
   const desired = new Set(selected)
+  // An existing @all can be reused only if the roster still matches the selection.
+  const byId = new Map(bots.map(bot => [bot.id, bot]))
+  for (const id of desired) {
+    if (!byId.has(id)) throw Error('点名的 Bot 已变更，请重新选择。')
+  }
   const missing = new Set(desired)
   const edits = []
   let covered = false
@@ -103,8 +108,7 @@ export function editDraftRecipients(snapshot, bots, selected, hit) {
     if (insert) {
       if (next && !/\s$/u.test(next)) next += ' '
       for (const id of missing) {
-        const bot = bots.find(bot => bot.id === id)
-        if (!bot) throw Error('点名的 Bot 已变更，请重新选择。')
+        const bot = byId.get(id)
         const ref = selectedLabel(bot)
         const clipboardText = '@' + ref + ' '
         refs.push({ source: 'conductor-members', ref, label: displayName(bot),

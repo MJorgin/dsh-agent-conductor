@@ -50,6 +50,16 @@ test('inline edits preserve code, addresses, links, non-member @ and other selec
   assert.match(edit({ text: '只有主管' }, ['lead']).text, /^@小 A/)
 })
 
+test('a stale selection cannot reuse @all when a different Bot joins in place of another', () => {
+  const snapshot = { text: '@所有人 请确认' }
+  const before = members.slice(0, 2)
+  const after = [members[0], members[2]]
+  const selected = routing.draftRecipients(snapshot.text, before, null)
+  assert.throws(() => routing.editDraftRecipients(snapshot, after, selected), /Bot 已变更/)
+  assert.equal(snapshot.text, '@所有人 请确认')
+  assert.equal(routing.editDraftRecipients(snapshot, after, ['lead', 'cli']), snapshot)
+})
+
 test('a pending @ query uses DSH detect offsets after native chips and never replaces a stale range', () => {
   const file = '@example/file.txt'
   const snapshot = { text: file + ' 请 @Pro 校对', references: [reference(file, 0, 'file')] }

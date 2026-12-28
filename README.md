@@ -48,7 +48,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For example, once 0.10.0 is on npm, enter `dsh-agent-conductor@0.10.0`. In the market's **Choose version** field, enter only `0.10.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.10.0, enter `dsh-agent-conductor@0.10.0`. In the market's **Choose version** field, enter only `0.10.0`.
+
+In 0.10.0, drag the divider to resize the middle column or collapse it to avatars. You can also pick several Bots in the @ menu and start a group from a template.
 
 Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and Antigravity CLI. All Commander HTTP routes require DSH access checks since 0.8.0. [Release notes](https://github.com/MJorgin/dsh-agent-conductor/releases) · [npm package](https://www.npmjs.com/package/dsh-agent-conductor)
 
