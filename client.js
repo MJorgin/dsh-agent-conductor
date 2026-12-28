@@ -490,6 +490,7 @@ window.__ModuleLoader__.load({
       "CLI Bot 仅接收文字，请提供群工作区里的文件路径或粘贴必要内容": "CLI Bots receive text. Provide a path in the group workspace or paste the relevant content.",
       "该 CLI Bot 仍在处理本会话的上一条任务": "This CLI Bot is still working on its previous task in this conversation.",
       "Bot 已不可用": "This Bot is unavailable.",
+      "工作区主目录已变更，请在群设置中重新保存关联": "The main directory changed. Save the workspace link again in group settings.",
       "无法确定群工作区目录": "Could not resolve the group workspace directory.",
       "成员会话无法打开": "Could not open the member’s conversation.",
       "模型不可用，请在 Bot 资料中重新绑定": "The model is unavailable. Rebind it in the Bot profile.",

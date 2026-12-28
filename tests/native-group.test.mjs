@@ -115,6 +115,8 @@ test('CLI Bot mentions and supervisor work use only the active conversation', as
   })
   const config = {
     file: join(dir, 'groups.json'), controller,
+    workspaceRegistry: () => ({ get: () => ({ defaultEnvironmentId: 'env' }),
+      environments: { mainDirectory: () => root } }),
     catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }], current: { model: 'm', provider: 'p' } }),
     cli: {
       agents: [{ id: 'omp', name: 'Oh My Pi', bin: 'omp' }],
@@ -136,7 +138,9 @@ test('CLI Bot mentions and supervisor work use only the active conversation', as
   assert.equal(displayName(cliBot), '核查鱼-Oh My Pi')
   await assert.rejects(native.command('create', { title: '不允许', leadId: cliBot.id }), /模型 Bot/)
   const makeRoom = async title => (await native.command('create', { title, leadId: lead.id, memberIds: [cliBot.id] })).room
+  let root = dir
   const room = await makeRoom('甲群')
+  await native.command('project', { roomId: room.id, workspaceId: 'w' })
   const other = await makeRoom('乙群')
   await assert.rejects(native.command('lead', { roomId: room.id, id: cliBot.id }), /模型 Bot/)
   await native.command('rules', { roomId: room.id, rules: '甲群专用规则' })
@@ -161,6 +165,8 @@ test('CLI Bot mentions and supervisor work use only the active conversation', as
   assert.match(runs[3].task, /甲群机密任务|CLI 结果 1/)
   assert.equal(runs[3].connection.timeoutMinutes, 60)
   assert.match(runs[0].task, /甲群专用规则/)
+  assert.equal(runs[0].cwd, dir)
+  assert.equal(runs[3].cwd, dir)
   assert.notEqual(runs[0].cwd, runs[1].cwd)
   assert.notEqual(runs[0].cwd, runs[2].cwd)
   for (const run of [runs[1], runs[2]]) {
@@ -168,6 +174,12 @@ test('CLI Bot mentions and supervisor work use only the active conversation', as
     assert.doesNotMatch(run.task, /甲群(专用规则|机密任务)|CLI 结果 1/)
   }
   assert.doesNotMatch(runs[3].task, /私聊机密任务|乙群任务/)
+  root = mkdtempSync(join(dir, 'changed-'))
+  assert.match(await send(room.id, 'stale', '@核查鱼 再核查'), /重新保存关联/)
+  assert.equal(runs.length, 4)
+  await native.command('project', { roomId: room.id, workspaceId: 'w' })
+  assert.match(await send(room.id, 'relinked', '@核查鱼 再核查'), /CLI 结果 5/)
+  assert.equal(runs[4].cwd, root)
   fail = true
   assert.match(await send(room.id, 'timeout', '再请主管安排核查'), /主管汇总：failed 超时前已有结果/)
   assert.match(await send(room.id, 'direct-timeout', '@核查鱼 再核查'), /投递失败：CLI 超时\n\n超时前已有结果/)
@@ -192,7 +204,7 @@ test('group deliveries retain attachments, isolate rules and recover named repli
     },
     async rename() {}, async resolveAgent(id) { return { agent: agents.get(id) } },
   })
-  const opts = { file: join(dir, 'groups.json'), controller, catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Vision' }] }) }
+  const opts = { file: join(dir, 'groups.json'), controller, workspaceRegistry: () => ({ get: () => ({ path: dir }) }), catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Vision' }] }) }
   native = createNativeGroups(opts)
   const { bot } = await native.command('bot', { model: 'm', provider: 'p', nickname: '审' })
   const make = async workspaceId => (await native.command('create', { title: '群', workspaceId, leadId: bot.id })).room
@@ -258,7 +270,7 @@ test('failed provider preparation settles before the user event and only the fai
     async rename() {},
     async resolveAgent(id) { return { agent: agents.get(id) } },
   })
-  const native = createNativeGroups({ file: join(dir, 'groups.json'), controller,
+  const native = createNativeGroups({ file: join(dir, 'groups.json'), controller, workspaceRegistry: () => ({ get: () => ({ path: dir }) }),
     catalog: async () => ({ models: [{ id: 'review', provider: 'p', name: 'Review' }] }) })
   const a = (await native.command('bot', { model: 'review', provider: 'p', nickname: '甲' })).bot
   const b = (await native.command('bot', { model: 'review', provider: 'p', nickname: '乙' })).bot
@@ -301,7 +313,7 @@ test('group creation stores the full chosen roster and invitations validate befo
     async rename() {},
     async resolveAgent() { return { agent: { model: { select() {} } } } },
   })
-  const native = createNativeGroups({ file: join(dir, 'groups.json'), controller,
+  const native = createNativeGroups({ file: join(dir, 'groups.json'), controller, workspaceRegistry: () => ({ get: () => ({ path: dir }) }),
     catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }) })
   const make = async nickname => (await native.command('bot', { model: 'm', provider: 'p', nickname })).bot
   const lead = await make('主管')
@@ -444,7 +456,7 @@ test('direct chats reuse an isolated conversation and follow the Bot’s current
   })
   const config = { file: join(dir, 'groups.json'), controller,
     catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Pro' }, { id: 'next', provider: 'test', name: 'New model' }] }),
-    projectWorkspace: () => ({ path: dir }) }
+    workspaceRegistry: () => ({ get: () => ({ path: dir }) }) }
   native = createNativeGroups(config)
   const { bot } = await native.command('bot', { model: 'm', provider: 'p', nickname: '小审', preference: '先写结论' })
   const { room } = await native.command('create', { title: '审校群', workspaceId: 'p1', leadId: bot.id })

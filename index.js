@@ -913,7 +913,7 @@ export function apply(ctx) {
         return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd })
       },
     },
-    projectWorkspace: id => ctx.get('workspaceRegistry')?.get(id),
+    workspaceRegistry: () => ctx.get('workspaceRegistry'),
     async teamWorkspace(path) {
       const registry = ctx.get('workspaceRegistry')
       if (!registry) return null
