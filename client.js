@@ -222,6 +222,7 @@ window.__ModuleLoader__.load({
       "编辑 Bot": "Edit Bot",
       "新建群聊": "New group",
       "稿件批点": "Draft review",
+      "历史审校稿（只读）": "Archived drafts (read-only)",
       "审校稿": "Draft",
       "＋ 添加审校稿": "+ Add draft",
       "正在读取稿件…": "Loading drafts…",
@@ -280,6 +281,22 @@ window.__ModuleLoader__.load({
       "更换主管": "Change supervisor",
       "关联工作区": "Linked workspace",
       "保存关联": "Save link",
+      "群独立目录": "Group folder",
+      "当前项目": "Current project",
+      "目标项目": "New project",
+      "为「{title}」切换项目？": "Switch projects for “{title}”?",
+      "确认切换": "Switch project",
+      "旧记录可以回看。Bot 将从新上下文开始，旧任务无法重试。": "You can still read the history. Bots will start with fresh context. Previous tasks cannot be retried.",
+      "切换后，CLI 自动返工需要重新授权。": "To use automatic CLI revisions in the new project, grant permission again.",
+      "项目关联已变更，请刷新后重试": "The linked project changed. Refresh and try again.",
+      "这条消息属于之前的项目，不能在当前项目重试": "This message belongs to a previous project and cannot be retried here.",
+      "这条消息的投递记录已过期，请重新发送": "The delivery record has expired. Send the message again.",
+      "项目目录已变更，请重新确认": "The project folder changed. Check the new folder and confirm again.",
+      "已切换项目": "Project switched",
+      "升级后已隔离旧记录": "Earlier history isolated after upgrade",
+      "Bot 不再自动引用旧对话。旧记录可回看，旧任务无法重试。": "Bots start with fresh context. Earlier history is read-only. Previous tasks cannot be retried.",
+      "历史记录 · 只读": "History · Read-only",
+      "历史分工（{count}）· 只读": "Previous assignments ({count}) · Read-only",
       "打开工作区项目规则": "Open workspace rules",
       "编辑群规则": "Edit group rules",
       "待确认的通用偏好": "Suggested general preferences",
@@ -913,15 +930,20 @@ window.__ModuleLoader__.load({
 .dshc-review-permission {display:grid;gap:4px;padding-top:7px;border-top:1px solid var(--group-line)}
 .dshc-profile-form .dshc-attempt-limit {grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .dshc-room-header-button {display:inline-flex;align-items:center;gap:6px;padding:1px 8px 1px 3px;min-height:27px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
-.dshc-group-replies {display:grid;gap:13px}
-.dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;padding-inline-start:41px}
-.dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,650px);align-items:start;gap:7px 12px}
+/* DSH sizes the conversation column. Let both grid tracks shrink below Markdown's intrinsic width. */
+.dshc-group-replies {display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;gap:16px}
+.dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;overflow-wrap:anywhere}
+.dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:6px 12px;min-width:0}
 .dshc-group-reply>.dshc-bot-face,.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:1/span 2}
 .dshc-group-reply-main {display:contents}
-.dshc-group-reply-name {grid-column:2;grid-row:1;font:600 13px/1.45 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-primary,#1a2231)}
+.dshc-group-reply-name {grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;font:600 13px/1.5 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-primary,#1a2231)}
 .dshc-group-bubble {grid-column:2;grid-row:2;justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;padding:11px 15px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#17212f) 6%,var(--dsw-alias-bg-base,#fff));overflow-wrap:anywhere}
 .dshc-group-bubble>:first-child>:first-child {margin-top:0}
 .dshc-group-bubble>:first-child>:last-child {margin-bottom:0}
+.dshc-group-bubble pre {box-sizing:border-box;max-width:100%;overflow-x:auto}
+.dshc-group-bubble img {max-width:100%;height:auto}
+.dshc-group-bubble .md-table-wide {max-width:100%;overflow-x:auto;padding-bottom:0}
+.dshc-group-bubble .md-table-wide>table {width:auto;max-width:none}
 .dshc-room-short-title {max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .dshc-model-label {font-weight:550}
 .dshc-model-field {margin-top:4px}
@@ -940,6 +962,21 @@ window.__ModuleLoader__.load({
 .dshc-inline-create {justify-self:start}
 .dshc-room-header-button:hover {background:var(--dsw-alias-bg-layer-2,#f2f5f8)}
 .dshc-room-header-actions {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dshc-room-header-button.dshc-project-trigger {padding-inline:8px;max-width:clamp(100px,15vw,180px)}
+.dshc-project-trigger svg {flex:none}
+.dshc-project-link {min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.dshc-project-link label,.dshc-project-link select {min-width:0}
+.dshc-project-path {display:block;font-family:ui-monospace,monospace;overflow-wrap:anywhere;user-select:text}
+.dshc-project-route {display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--group-line);border-radius:10px;overflow:hidden;margin:0 0 12px;overflow-wrap:anywhere}
+.dshc-project-route+p,.dshc-project-route+p+p {margin:4px 0;line-height:1.55}
+.dshc-project-route+p+p {color:var(--group-muted)}
+.dshc-project-route>div {padding:10px 12px}
+.dshc-project-route>div+div {border-top:1px solid var(--group-line);background:var(--group-well)}
+.dshc-project-route dt {color:var(--group-muted);font-size:12px}
+.dshc-project-route dd {margin:2px 0 0}
+.dshc-project-boundary {display:grid;gap:3px;border-inline-start:2px solid var(--group-line);padding-inline-start:10px;margin-bottom:12px;overflow-wrap:anywhere}
+.dshc-project-boundary strong {font-size:12px;font-weight:600}
+.dshc-project-boundary time {font-size:11px;font-variant-numeric:tabular-nums;color:var(--group-muted)}
 .dshc-duty-trigger {padding-inline:8px}
 .dshc-duty-trigger[data-active=true] {
   border-color:color-mix(in srgb,#307e9b 36%,transparent);
@@ -1225,7 +1262,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 .dshc-reply-avatar {display:grid;place-items:center;width:32px;height:32px;border:0;padding:0;background:none;border-radius:50%;corner-shape:round;cursor:pointer}
 .dshc-reply-avatar:hover,.dshc-reply-avatar:focus-visible {outline:2px solid #7095ef;outline-offset:2px}
 .dshc-group-reply-name {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dshc-group-progress {display:grid;gap:4px;max-width:580px;margin-inline-start:41px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);border-radius:10px}
+.dshc-group-progress {display:grid;grid-template-columns:minmax(0,1fr);justify-self:start;min-width:0;gap:4px;margin-inline-start:44px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);border-radius:10px}
 .dshc-group-progress>div {display:flex;flex-wrap:wrap;gap:8px}
 .dshc-group-progress p,.dshc-delivery-failure p {margin:0}
 .dshc-group-progress button,.dshc-delivery-failure button {justify-self:start;padding-inline:0;color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -2627,13 +2664,14 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const [reviewerId, setReviewer] = React.useState(room.leadId)
       const [error, setError] = React.useState('')
       const reviews = data?.room.reviews || []
+      const archived = data?.room.archivedReviews || []
       const draft = reviews.find(item => item.id === draftId) || reviews.at(-1)
       const selected = draft?.paragraphs.find(item => item.id === paragraphId) || draft?.paragraphs[0]
       const index = draft?.paragraphs.indexOf(selected)
       const reviewers = room.members.filter(bot => bot.kind !== 'cli')
       const reviewer = reviewers.find(bot => bot.id === reviewerId) || reviewers[0]
       const changeParagraph = id => { setParagraphId(id); setReplyTo(null); setNoteRevision(null) }
-      const update = (action, fields) => run(action, { roomId: room.id, ...fields })
+      const update = (action, fields) => run(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...fields })
       const submit = (event, action, fields, done) => {
         event.preventDefault()
         return update(action, { ...Object.fromEntries(new FormData(event.currentTarget)), ...fields }).then(result => {
@@ -2658,6 +2696,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             ...reviews.map(item => option(item.id, item.title)))),
           h('button', { type: 'button', className: 'dshc-btn', onClick: () => setAddingDraft(true) }, t('＋ 添加审校稿'))),
         !data && h('p', { role: 'status' }, notice || t('正在读取稿件…')),
+        archived.length > 0 && h('details', { className: 'dshc-review-notes' },
+          h('summary', null, t('历史审校稿（只读）'), ' · ', archived.length),
+          ...archived.map(item => h('details', { key: item.id, className: 'dshc-review-note' },
+            h('summary', null, item.title),
+            ...item.paragraphs.map(section => h('section', { key: section.id },
+              h('p', { className: 'dshc-review-text' }, section.text),
+              ...section.notes.map(note => h('blockquote', { key: note.id, className: 'dshc-review-text' },
+                h('p', null, note.text),
+                note.replacement && h('p', null, note.accepted ? t('已改') : t('建议'), ' · ', note.replacement),
+                ...note.replies.map(reply => h('p', { key: reply.id }, t('你 '), reply.text))))))))),
         data && !draft && h('p', null, t('粘贴一份稿件，或从 Bot 的长回复中选稿。按空行分段，批注会附在对应段落。')),
         addingDraft && h(Dialog, { title: t('添加审校稿'), close: () => setAddingDraft(false) },
           h('form', { className: 'dshc-profile-form', onSubmit: event => submit(event, 'review-create', {}, result => {
@@ -2714,6 +2762,68 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       return ['auto', 'suggest'].includes(item.reviewMode) ? item.reviewMode : 'summary'
     }
 
+    function projectName(spaces, workspaceId, cwd) {
+      if (!workspaceId) return t('群独立目录')
+      return workspaceLabel(spaces.find(space => space.workspaceId === workspaceId))
+        || cwd?.split(/[\\/]/).filter(Boolean).at(-1) || workspaceId
+    }
+
+    function projectBoundary(room, spaces) {
+      if (!room.projectChangedAt) return null
+      const date = new Date(room.projectChangedAt)
+      const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-')
+      const from = room.projectChangedFrom
+      const previous = from === '' || spaces.some(space => space.workspaceId === from) ? projectName(spaces, from) : ''
+      const current = projectName(spaces, room.workspaceId, room.workerCwd)
+      const title = room.projectChangedReason === 'upgrade' ? t('升级后已隔离旧记录')
+        : previous && previous !== current ? previous + ' → ' + current : t('已切换项目') + ' · ' + current
+      return h('aside', { className: 'dshc-project-boundary', role: 'status' },
+        h('time', { dateTime: date.toISOString() }, day + ' ' + formatClock(room.projectChangedAt)),
+        h('strong', null, title), h('small', null, t('Bot 不再自动引用旧对话。旧记录可回看，旧任务无法重试。')))
+    }
+
+    function ProjectLink({ room, spaces, update, notice }) {
+      const current = room.workspaceId || ''
+      const [workspaceId, select] = React.useState(current)
+      const [target, setTarget] = React.useState(null)
+      const same = current === workspaceId && (!current || (room.resolvedCwd && room.resolvedCwd === room.workerCwd))
+      const cancel = () => { setTarget(null); select(current) }
+      const preview = async () => {
+        if (same) return
+        // DSH 0.4 resolves a workspace's environment on the host. The path
+        // on the client workspace object may refer to an older environment.
+        const result = await update('project-preview', { workspaceId })
+        if (result?.workerCwd && (current !== workspaceId || result.workerCwd !== room.workerCwd)) {
+          setTarget({ workspaceId, expectedCwd: result.workerCwd })
+        }
+      }
+      const location = (label, id, cwd) => h('div', null, h('dt', null, label),
+        h('dd', null, h('strong', null, projectName(spaces, id, cwd)),
+          cwd && h('small', { className: 'dshc-project-path' }, cwd)))
+      return h('section', { className: 'dshc-settings-block dshc-project-link' },
+        h('label', null, t('关联工作区'),
+          h('select', { name: 'workspaceId', value: workspaceId, onChange: e => select(e.target.value) },
+            option('', t('不关联工作区')),
+            current && !spaces.some(space => space.workspaceId === current) && option(current, projectName(spaces, current, room.workerCwd)),
+            ...spaces.map(space => option(space.workspaceId, workspaceLabel(space))))),
+        room.workerCwd && h('small', null, t('detail.cwd'), h('span', { className: 'dshc-project-path' }, room.workerCwd)),
+        current && room.resolvedCwd && room.resolvedCwd !== room.workerCwd &&
+          h('small', null, t('工作区主目录已变更，请在群设置中重新保存关联')),
+        h('button', { className: 'dshc-btn', type: 'button', disabled: Boolean(same), onClick: preview }, t('保存关联')),
+        target && h(Dialog, { title: t('为「{title}」切换项目？', { title: room.title }), close: cancel },
+          h('dl', { className: 'dshc-project-route' },
+            location(t('当前项目'), current, room.workerCwd),
+            location(t('目标项目'), target.workspaceId, target.expectedCwd)),
+          h('p', null, t('旧记录可以回看。Bot 将从新上下文开始，旧任务无法重试。')),
+          h('p', null, t('切换后，CLI 自动返工需要重新授权。')),
+          notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
+          h('footer', { className: 'dshc-dialog-actions' },
+            h('button', { type: 'button', className: 'dshc-btn', onClick: cancel }, t('取消')),
+            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: async () => {
+              if (await update('project', target)) setTarget(null)
+            } }, t('确认切换')))))
+    }
+
     function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource }) {
       const { data } = useNativeData()
       const [panel, setPanel] = React.useState(initialPanel)
@@ -2723,7 +2833,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const [editingRules, setEditingRules] = React.useState(false)
       const [confirming, setConfirming] = React.useState(null)
       const [leadId, setLead] = React.useState(null)
-      const update = (action, fields) => run(action, { roomId: room.id, ...fields })
+      const update = (action, fields) => {
+        const guarded = ['project-preview', 'project', 'retry'].includes(action)
+          || (room.projectEpoch != null && ['rules', 'max-attempts', 'accept-assignment'].includes(action))
+        return run(action, { roomId: room.id, ...fields, ...(guarded ? { expectedEpoch: room.projectEpoch || '' } : {}) })
+      }
       const reviewMode = reviewModeOf(room)
       const limit = room.maxAttempts ?? 3
       const member = room.members.find(m => m.id === selected)
@@ -2731,8 +2845,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const suggestingBot = room.members.find(bot => bot.id === suggestion?.botId)
       const choices = data?.bots.filter(b => !room.members.some(m => m.id === b.id)) || []
       const { hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const spaces = (host?.get?.('workspaces')?.list?.getSnapshot()?.items || [])
-        .filter(workspace => !hiddenWorkspaceIds.includes(workspace.workspaceId))
+      const spaces = projectSpaces(host, hiddenWorkspaceIds)
       const tabs = [['members', t('成员')], ['work', t('分工')], ['review', t('批点')], ['settings', t('设置')],
         ...(room.failed || panel === 'deliveries' ? [['deliveries', t('投递')]] : []), ...(room.archive ? [['archive', t('旧群记录')]] : [])]
       return h('section', { className: 'dshc-room-details' },
@@ -2742,6 +2855,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         h('div', { className: 'dshc-segmented', role: 'group', 'aria-label': t('群详情') },
           ...tabs.map(([id, label]) => h('button', { type: 'button', key: id, 'aria-pressed': panel === id, onClick: () => setPanel(id) }, label))),
         h('fieldset', { disabled: busy },
+          projectBoundary(room, spaces),
           panel === 'members' && h(React.Fragment, null,
             h('ul', { className: 'dshc-directory-list', 'aria-label': t('群成员') },
               ...room.members.map(bot => h('li', { key: bot.id }, h('button', { type: 'button', className: 'dshc-directory-row', onClick: () => setSelected(bot.id) },
@@ -2768,6 +2882,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           panel === 'work' && h(RoomWork, { room, host, update }),
           panel === 'review' && h(RoomReview, { room, host, draftSource }),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
+            h(ProjectLink, { room, spaces, update, notice }),
+            notice && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
+            h('button', { type: 'button', className: 'dshc-btn', onClick: () => setEditingRules(true) },
+              room.workspaceId ? t('打开工作区项目规则') : t('编辑群规则')),
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
               e.preventDefault(); update('title', { title: new FormData(e.currentTarget).get('title') })
             } }, h('label', null, t('群名'), h('input', { name: 'title', key: room.title, defaultValue: room.title, maxLength: 60, required: true })),
@@ -2798,13 +2916,6 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                     t('允许 CLI 自动返工'), h('span', { 'aria-hidden': true })),
                   h('small', null, limit <= 1 ? t('上限为 1 时只交首稿。提高上限后可单独授权。') : t('本群的 CLI Bot 返工时可能再次运行命令、修改文件。关闭后立即撤销授权。')))),
               h('small', null, t('审查模式从本群下一条消息起生效。'))),
-            h('form', { className: 'dshc-profile-form', onSubmit: e => {
-              e.preventDefault(); update('project', { workspaceId: new FormData(e.currentTarget).get('workspaceId') })
-            } }, h('label', null, t('关联工作区'), h('select', { name: 'workspaceId', key: room.workspaceId, defaultValue: room.workspaceId },
-              option('', t('不关联工作区')), ...spaces.map(workspace => option(workspace.workspaceId, workspaceLabel(workspace))))),
-              h('button', { className: 'dshc-btn' }, t('保存关联'))),
-            h('button', { type: 'button', className: 'dshc-btn', onClick: () => setEditingRules(true) },
-              room.workspaceId ? t('打开工作区项目规则') : t('编辑群规则')),
             ...(room.suggestions || []).map(item => h('div', { className: 'dshc-settings-block', key: item.id },
               h('h3', null, t('待确认的通用偏好')),
               h('p', null, item.rule),
@@ -2862,7 +2973,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 h(BotForm, { bot: data?.bots.find(b => b.id === member.id) || member, bots: data?.bots,
                   connections: data?.connections, cliAgents: data?.cliAgents, run, close: () => setSelected(null) })),
               notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))),
-          notice && !member && !adding && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice)))
+          notice && panel !== 'settings' && !member && !adding && h('p', { role: 'alert', className: 'dshc-group-error' }, notice)))
     }
 
     function MarkdownResult({ text }) {
@@ -2946,7 +3057,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           h('small', { className: 'dshc-duty-state', 'data-state': review || state }, caption),
           Number.isFinite(elapsed) && h('small', null, formatDuration(elapsed)))
       }
-      const submission = (task, current, previous) => h(React.Fragment, null,
+      const submission = (task, current, previous, archived = false) => h(React.Fragment, null,
         h('header', null, h('strong', null, task.name), status(task)),
         reviewModeOf(task) === 'auto' && h('small', null, t('第 {n}/{max} 次提交', { n: task.attempt || 1, max: task.maxAttempts || 3 })),
         current && h('p', null, task.goal),
@@ -2958,8 +3069,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         task.reply && h('details', null, h('summary', null, t('查看结果')),
           task.originalReplyChars > task.reply.length && h('small', null, t('仅显示已保存的部分内容')),
           h(MarkdownResult, { text: task.reply }),
-          h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, t('带回群里追问'))),
-        current && task.status === 'done' && reviewModeOf(task) !== 'summary' && needsDecision.has(task.reviewStatus) &&
+          !archived && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, t('带回群里追问'))),
+        !archived && current && task.status === 'done' && reviewModeOf(task) !== 'summary' && needsDecision.has(task.reviewStatus) &&
           h('div', { className: 'dshc-duty-actions' },
             h('button', { type: 'button', className: 'dshc-btn',
               onClick: () => update('accept-assignment', { taskId: task.id }) }, t('接受当前稿')),
@@ -2989,6 +3100,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             thread.length > 1 && h('details', { className: 'dshc-duty-history' },
               h('summary', null, t('之前的提交（{count}）', { count: thread.length - 1 })),
               ...thread.slice(0, -1).reverse().map(task => h('section', { key: task.id }, submission(task, false)))))),
+          room.archivedWork?.length > 0 && h('details', { className: 'dshc-duty-history' },
+            h('summary', null, t('历史分工（{count}）· 只读', { count: room.archivedWork.length })),
+            ...room.archivedWork.slice().reverse().map(task => h('article', { key: task.id }, submission(task, true, null, true)))),
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
     }
 
@@ -3006,21 +3120,22 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const close = () => show(null)
       return h(Dialog, { side: true, title: t('群详情'), close },
         data?.room?.id === sessionId
-          ? h(RoomDetails, { room: data.room, busy, notice, run, host, initialPanel: request.panel, draftSource: request.draftSource })
+          ? h(RoomDetails, { key: sessionId + '/' + data.room.projectEpoch, room: data.room, busy, notice, run, host,
+            initialPanel: request.panel, draftSource: request.sourceEpoch === data.room.projectEpoch ? request.draftSource : undefined })
           : h('p', { role: 'status' }, notice || t('正在载入…')))
     }
 
     let roomDetailRequest
 
-    function openRoomDetails(host, sessionId, panel = 'members', draftSource) {
+    function openRoomDetails(host, sessionId, panel = 'members', draftSource, sourceEpoch) {
       const show = roomDrawers.get(sessionId)
-      if (show) return show({ panel, draftSource })
-      roomDetailRequest = { sessionId, panel, draftSource }
+      if (show) return show({ panel, draftSource, sourceEpoch })
+      roomDetailRequest = { sessionId, panel, draftSource, sourceEpoch }
       host.get('layout').selectPanel(DETAILS_PANEL_ID)
     }
 
     function RoomPage({ host }) {
-      const { sessionId, panel, draftSource } = roomDetailRequest || {}
+      const { sessionId, panel, draftSource, sourceEpoch } = roomDetailRequest || {}
       const { data, busy, notice, run } = useNativeData(sessionId, Boolean(sessionId))
       const [error, setError] = React.useState('')
       const close = () => sessionId
@@ -3032,7 +3147,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           h('span', null, t('群详情'),
             h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('关闭群详情'), onClick: close }, '×'))),
         error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
-        data?.room ? h(RoomDetails, { key: sessionId + '/' + panel, room: data.room, busy, notice, run, host, initialPanel: panel, draftSource })
+        data?.room && (!sessionId || data.room.id === sessionId)
+          ? h(RoomDetails, { key: sessionId + '/' + panel + '/' + data.room.projectEpoch, room: data.room, busy, notice, run, host,
+            initialPanel: panel, draftSource: sourceEpoch === data.room.projectEpoch ? draftSource : undefined })
           : h('p', { role: 'status' }, t('正在加载群详情…')))
     }
 
@@ -3057,7 +3174,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     function RoomHeader({ host, sessionId, showTitle }) {
-      const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const { rooms, directs, hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId))
       const room = data?.room
       const direct = directs.find(item => item.id === sessionId)
@@ -3065,6 +3182,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         h(BotAvatar, { bot: direct.bot, size: 22 }), h('span', { className: 'dshc-room-short-title' }, botLabel(direct.bot)),
         h('span', { className: 'dshc-tag' }, direct.bot.kind === 'cli' ? 'CLI Bot' : 'Bot'))
       if (!room || room.id !== sessionId) return null
+      const project = projectName(projectSpaces(host, hiddenWorkspaceIds), room.workspaceId, room.workerCwd)
+      const projectInfo = [t('当前项目') + ' · ' + project, room.workerCwd,
+        room.projectChangedAt && t('Bot 不再自动引用旧对话。旧记录可回看，旧任务无法重试。')].filter(Boolean).join('\n')
       const running = room.members.filter(bot => bot.working).length
       const label = running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length })
       const tasks = workThreads(room.work).map(thread => thread.at(-1))
@@ -3076,6 +3196,9 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           h(AvatarStack, { members: room.members, leadId: room.leadId, size: 21 }),
           showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
           label),
+        h('button', { type: 'button', className: 'dshc-room-header-button dshc-project-trigger',
+          title: projectInfo, 'aria-label': projectInfo, onClick: () => openRoomDetails(host, sessionId, 'settings') },
+          h(DockIcon, { name: 'folder', size: 15 }), h('span', { className: 'dshc-room-short-title' }, project)),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-duty-trigger', 'data-active': activeCount > 0,
           title: activeCount ? t('值班板，') + activeCount + t(' 项分工进行中') : t('展开分工'),
           onClick: () => openRoomDetails(host, sessionId, 'work') },
@@ -3208,8 +3331,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         'data-dshc-current-launcher': visible && !active || undefined }, h(PanelIcon))
     }
 
-    function projectSpaces(host, hiddenWorkspaceIds) {
-      return (host.get?.('workspaces')?.list?.getSnapshot()?.items || [])
+    function projectSpaces(host, hiddenWorkspaceIds = []) {
+      return (host?.get?.('workspaces')?.list?.getSnapshot()?.items || [])
         .filter(workspace => !hiddenWorkspaceIds.includes(workspace.workspaceId))
     }
 
@@ -3268,6 +3391,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     const dockPaths = {
+      folder: 'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18',
       plus: 'M5 12h14M12 5v14',
       fold: 'M3 4h18v16H3zM9 4v16',
       search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
@@ -3674,38 +3798,52 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       if (!Array.isArray(blocks) || blocks.some(block => !['text', 'reasoning'].includes(block.kind))) return h(original, props)
       const members = room?.members || [direct.bot]
       const lines = blocks.filter(block => block.kind === 'text' && block.text?.trim()).map(block => {
-        const marker = /^(?:\[conductor-bot:([a-z0-9_-]+)\]: #|<!--conductor-bot:([a-z0-9_-]+)-->)\n+/i.exec(block.text)
+        const marker = /^(?:\[conductor-bot:([a-z0-9_-]+)(?::([a-z0-9_-]+))?\]: #|<!--conductor-bot:([a-z0-9_-]+)-->)\n+/i.exec(block.text)
+        // Older replies have no epoch. After a project boundary only replies
+        // explicitly marked for the current project may offer actions.
+        const archived = Boolean(room && (marker?.[2] ? marker[2] !== room.projectEpoch : room.projectChangedAt))
         const text = marker ? block.text.slice(marker[0].length) : block.text
         const heading = /^\*\*([^\n]+?)\*\*(?:\n\n|$)/.exec(text)
         const label = heading?.[1].replace(/\\([\\*`_<>{}\[\]])/g, '$1')
         const identity = label?.replace(/^分工 · /, '').replace(/ · (?:已交回结果|未完成)$/, '')
-        const bot = marker ? members.find(item => item.id === (marker[1] || marker[2]))
+        const bot = marker ? members.find(item => item.id === (marker[1] || marker[3]))
           : members.find(item => botLabel(item) === identity)
-        return { bot, label, identity, progress: label?.startsWith('分工 · '), text: heading ? text.slice(heading[0].length) : text }
+        return { bot, label, identity, archived, progress: label?.startsWith('分工 · '), text: heading ? text.slice(heading[0].length) : text }
       })
+      if (room && lines.length === 1 && !lines[0].bot && !lines[0].label && lines[0].text.startsWith('群聊：')) {
+        const reason = lines[0].text.slice(3)
+        if (reason === '这条消息属于之前的项目，不能在当前项目重试' || reason === '这条消息的投递记录已过期，请重新发送') {
+          return h('p', { role: 'status', className: 'dshc-project-boundary' }, t(reason))
+        }
+      }
       if (!lines.length || lines.every(line => !line.bot && !line.label)) return h(original, props)
       const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
       return h('div', { className: 'dshc-group-replies' }, ...lines.map((line, index) => {
-        const isLead = Boolean(room && line.bot?.id === room.leadId)
+        const isLead = Boolean(room && !line.archived && line.bot?.id === room.leadId)
+        const history = line.archived && h('span', { className: 'dshc-tag' }, t('历史记录 · 只读'))
         if (line.progress) return h('div', { key: index, className: 'dshc-group-progress' },
           h('div', null, h('strong', null, t('主管分工')), h('span', null, line.identity)),
           h('p', null, line.text),
-          h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'work') }, t('查看分工')))
+          history || h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'work') }, t('查看分工')))
         const body = line.text
         const failure = room && body.startsWith('投递失败：') ? body.slice('投递失败：'.length) : null
+        const canRetry = !line.archived && failure !== '这条消息属于之前的项目，不能在当前项目重试'
+          && failure !== '这条消息的投递记录已过期，请重新发送'
+        const avatar = line.bot || { modelName: line.identity || t('群聊会话') }
         return h('article', { key: index, className: 'dshc-group-reply', 'data-bot-message': line.identity || undefined },
-          h(ReplyAvatar, { bot: line.bot || { modelName: line.identity || t('群聊会话') }, host, room, direct, lead: isLead }),
+          line.archived ? h(BotAvatar, { bot: avatar, size: 32 }) : h(ReplyAvatar, { bot: avatar, host, room, direct, lead: isLead }),
           h('div', { className: 'dshc-group-reply-main' },
-            h('div', { className: 'dshc-group-reply-name' }, line.bot ? botLabel(line.bot) : line.label || t('群聊会话'),
+            h('div', { className: 'dshc-group-reply-name' }, line.archived && line.identity || (line.bot ? botLabel(line.bot) : line.label || t('群聊会话')),
               h('span', { className: 'dshc-tag' }, line.bot?.kind === 'cli' ? 'CLI Bot' : 'Bot'), isLead && h('span', { className: 'dshc-lead-tag' }, t('主管')),
+              history,
               line.label?.endsWith(' · 已交回结果') && h('span', { className: 'dshc-tag' }, t('已交回结果'))),
             body && h('div', { className: 'dshc-group-bubble' }, failure
               ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t('投递失败')), h('p', null, translateDeliveryMessage(failure)),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看投递与重试')))
+                canRetry && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看投递与重试')))
               : h(React.Fragment, null,
                 h(MarkdownText, { text: body, labels: groupMarkdownLabels(), streaming: props.node.data.status === 'running' }),
-                room && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
-                  && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'review', body) },
+                room && !line.archived && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
+                  && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'review', body, room.projectEpoch) },
                     t('审校此稿'))))))
       }))
     }
