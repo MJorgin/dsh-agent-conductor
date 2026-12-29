@@ -2,10 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-// CSS is injected by the plugin. Inspect the actual rules, including later
-// declarations for the same selector (the previous width caps were separate).
-const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-const css = source.split('style.textContent = `')[1].split('`')[0]
+// Include later declarations for the same selector.
+const css = readFileSync(new URL('../client.css', import.meta.url), 'utf8')
 function rule(selector) {
   return css.split('\n')
     .filter(line => line.startsWith(selector + ' {'))

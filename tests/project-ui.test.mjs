@@ -6,6 +6,7 @@ import { test } from 'node:test'
 // this test so we can change the active session without mounting a full host.
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   .replace('function apply(ctx) {', `window.roots = { RoomHeader, RoomDetails, RoomReplyCell }
+    navigation = window.navigation
     t = (key, vars) => interpolate(COPY[window.lang][key] ?? key, vars)
     function apply(ctx) {`)
 const bot = { id: 'bee', modelName: 'Bee' }
@@ -19,7 +20,8 @@ function fixture(overrides = {}, lang = 'zh') {
   const room = { id: 'group', workspaceId: 'a', workerCwd: '/alpha', members: [bot],
     projectEpoch: 'first', reviewMode: 'auto', ...overrides }
   let module, cursor, state
-  const window = { lang, __ModuleLoader__: { load: spec => { module = spec } } }
+  const navigation = { rooms: [room], hiddenWorkspaceIds: [], directs: [{ id: 'direct', bot }] }
+  const window = { lang, navigation, __ModuleLoader__: { load: spec => { module = spec } } }
   new Function('window', source)(window)
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
@@ -29,7 +31,7 @@ function fixture(overrides = {}, lang = 'zh') {
       return [state[index], value => { state[index] = value }]
     },
     useRef: current => ({ current }), useEffect() {}, useCallback: fn => fn,
-    useSyncExternalStore: () => ({ rooms: [room], hiddenWorkspaceIds: [], directs: [{ id: 'direct', bot }] }),
+    useSyncExternalStore: (_, read) => read(),
   }
   module.factory(id => id === 'react' ? react : { MarkdownText: 'markdown' })
   const calls = []

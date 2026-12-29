@@ -821,7 +821,7 @@ test('only the latest attempt affects active work and failed reviews never count
 })
 
 test('round surfaces opt out of the host superellipse in light and dark modes', () => {
-  const css = SOURCE.split('style.textContent = `')[1].split('`')[0]
+  const css = readFileSync(join(ROOT, 'client.css'), 'utf8')
   for (const rule of css.match(/[^{}]+\{[^{}]*border-radius:\s*50%[^{}]*\}/g)) {
     assert.match(rule, /corner-shape:\s*round/, rule)
   }

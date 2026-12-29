@@ -58,6 +58,43 @@ window.__ModuleLoader__.load({
     }
 
     const GROUP_EN = {
+      "【稿件 #{id} · v{version} · 第 {n} 段】": "【Draft #{id} · v{version} · §{n}】",
+      "请选择一位模型 Bot 审阅稿件": "Select one model Bot to review this draft.",
+      "此请求只允许审阅指定段落": "This request is limited to the selected paragraph.",
+      "审阅": "Review",
+      "查看审校稿": "Open reviewed version",
+      "这次仅请所选成员改段，不安排其他分工。": "Only the selected Bot will review this paragraph. No assignments will be made.",
+      "主管回复": "Supervisor reply",
+      "建议改文最多 4000 字": "A replacement suggestion can contain up to 4,000 characters.",
+      "稿件版本已变化，请重新查看": "This draft has changed. Review the current version.",
+      "找不到这次主管交付": "This supervisor delivery is unavailable.",
+      "请填写修改后的段落": "Enter a revised paragraph.",
+      "查看改动": "Compare edits",
+      "收起原文": "Hide original",
+      "第 {n} 段有改动": "Paragraph {n} edited",
+      "审阅稿件": "Review draft",
+      "等你确认": "Awaiting confirmation",
+      "继续调整": "Keep editing",
+      "本轮有未完成的分工": "Some assignments are incomplete",
+      "仅确认稿件，分工仍需单独验收。": "This confirms only the draft. Assignments require separate review.",
+      "查看原始汇总": "Show original summary",
+      "重新加载稿件": "Reload draft",
+      "查看第 {n} 段建议": "Review paragraph {n}",
+      "查看分工回执": "See assignment result",
+      "本轮已收齐 {count} 项回执": "Received all {count} results",
+      "本轮回执 {count}/{total}": "Results {count}/{total}",
+      "本轮已回 {count}/{total}": "Replies {count}/{total}",
+      "本轮交回 {count}/{total}": "Results {count}/{total}",
+      "本轮进度": "Round progress",
+      "本次点名": "Direct mention",
+      "本轮未参与": "Not in this round",
+      "已回复": "Replied",
+      "本轮分工": "This round",
+      "查看 {name} 的进度": "View progress for {name}",
+      "个人进度": "Progress",
+      "等待回复": "Waiting for reply",
+      "回复失败": "Reply failed",
+      "查看本轮投递": "Check delivery",
       "新建普通会话": "New DSH chat",
       "选择会话所在的工作区": "Choose a workspace for this chat",
       "调整指挥官宽度": "Resize Commander",
@@ -73,8 +110,9 @@ window.__ModuleLoader__.load({
       "{name} 回复超时": "{name} timed out",
       "发给{name}的消息投递失败": "Delivery to {name} failed",
       "{name} 提出了偏好建议": "{name} suggested a preference",
-      "接受成功。如果指挥官帮到了你，欢迎给项目一颗星。": "Version accepted. If Commander helped, consider starring the project.",
-      "前往 GitHub": "View on GitHub",
+      "如果指挥官帮到了你，欢迎给项目点个星。": "If Commander helped, a star would mean a lot.",
+      "去 GitHub 点星": "Star on GitHub",
+      "在 GitHub 上给指挥官点星": "Star Commander on GitHub",
       "不再提示": "Don’t show again",
       "多选": "Select multiple",
       "Alt + Enter 多选": "Alt + Enter to select multiple",
@@ -91,7 +129,6 @@ window.__ModuleLoader__.load({
       "展开指挥官": "Expand Commander",
       "成员私聊": "Direct messages",
       "待处理 {count}": "Pending {count}",
-      "待确认": "Question",
       "待重试": "Retry",
       "待确认偏好建议": "Preference",
       "没有待处理的群聊": "No groups need attention",
@@ -314,6 +351,30 @@ window.__ModuleLoader__.load({
       "稿件正文": "Draft text",
       "粘贴正文，用空行分段": "Paste text with blank lines between paragraphs",
       "保存审校稿": "Save draft",
+      "确认此版": "Confirm version",
+      "已确认": "Confirmed",
+      "复制文案": "Copy text",
+      "复制失败，请手动复制正文。": "Couldn’t copy. Select the draft text and copy it manually.",
+      "撤回这次修改": "Undo this change",
+      "已撤回": "Undone",
+      "自己改": "Edit myself",
+      "原文": "Original",
+      "修改后": "Revised",
+      "建议改文": "Proposed",
+      "请 Bot 修改": "Ask a Bot to revise",
+      "只写批注，不提供改文": "Comment without rewriting",
+      "只改这一段": "Revise this paragraph",
+      "保存修改": "Save changes",
+      "请保留为一个段落，去掉段间空行。": "Keep this as one paragraph by removing blank lines.",
+      "放入群聊草稿": "Add to group draft",
+      "交给谁修改": "Choose a Bot",
+      "请先处理群聊发送栏里的内容。": "Finish the existing group draft first.",
+      "修改要求中请勿点名其他成员。": "Don’t mention other members in your instructions.",
+      "请只修改这一段，保留其他内容。": "Revise only this paragraph. Keep the rest unchanged.",
+      "选中段落后可修改或批注。": "Select a paragraph to edit or comment.",
+      "先前批注": "Earlier comments",
+      "有修改建议": "Changes proposed",
+      "仅确认当前稿件，不会采纳待处理的建议。": "Only the current draft is confirmed. Pending suggestions aren’t applied.",
       "当前段落批注": "Comments on the selected paragraph",
       "本段还没有批注。": "No comments on this paragraph yet.",
       "已改": "Applied",
@@ -526,7 +587,7 @@ window.__ModuleLoader__.load({
       "第 {n} 段（已改）": "Paragraph {n} (revised)",
       "第 {n} 段批注": "Comments on paragraph {n}",
       "群聊会话": "Group chat",
-      "请审校本群稿件第 {n} 段。先用 conductor_review_paragraph 读取该段落（paragraphId: {id}），再用 conductor_review_note 写入具体意见。可以附上完整的替换段落，最后只在群里确认批注已留下。": "Review paragraph {n} in this group’s draft. Read it with conductor_review_paragraph (paragraphId: {id}), then use conductor_review_note to leave specific feedback. Include a full replacement paragraph if helpful. In the group chat, just confirm that you left a comment.",
+      "请只写批注，不附改文。": "Comment only. Do not propose a replacement.",
       "请根据本群的这条分工回执继续分析，并给出下一步建议。\n\n分工：{goal}\n\n回执摘录：\n{excerpt}": "Use this assignment result to continue the analysis and suggest next steps.\n\nAssignment: {goal}\n\nResult excerpt:\n{excerpt}",
       "请主管把以下任务分配给「{name}」，收到回执后汇总。\n\n任务：": "Supervisor, assign this task to {name} and summarize the result when it comes back.\n\nTask: ",
       "请列出本轮仍待核实的结论及需要补齐的依据。": "List which conclusions still need checking and what evidence is missing.",
@@ -931,807 +992,15 @@ window.__ModuleLoader__.load({
     function ensureStyles() {
       if (typeof document === 'undefined') return
       const existing = document.getElementById(STYLE_ID)
-      const style = existing ?? document.createElement('style')
+      if (existing?.rel === 'stylesheet') return
+      const style = document.createElement('link')
       style.id = STYLE_ID
-      style.textContent = `
-.dshc-directory,.dshc-room-details,.dshc-dialog,.dshc-conductor-dock,.dshc-room-page,.dshc-bot-card {
-  --group-ink:var(--dsw-alias-label-primary,#17212f);
-  --group-muted:var(--dsw-alias-label-secondary,#5f6976);
-  --group-line:var(--dsw-alias-border-l1,#dbe2eb);
-  --group-sheet:var(--dsw-alias-bg-base,#fff);
-  --group-well:var(--dsw-alias-bg-layer-2,#f2f5f8);
-  font-family:var(--dsw-font-family,-apple-system,"PingFang SC",system-ui,sans-serif);
-  color:var(--group-ink); font-size:13px; line-height:1.5;
-}
-.dshc-directory {max-width:730px;margin:22px auto 0}
-.dshc-directory-head,.dshc-dialog-head,.dshc-dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dshc-directory-head {margin-bottom:12px}
-.dshc-directory-head h2 {margin:0;font-size:17px;font-weight:650}
-.dshc-segmented {display:inline-flex;align-self:start;flex-wrap:wrap;gap:2px;padding:3px;border-radius:9px;background:var(--group-well)}
-.dshc-segmented button,.dshc-text-btn,.dshc-avatar-edit {border:0;background:transparent;color:var(--group-muted);font:inherit;cursor:pointer}
-.dshc-segmented button {padding:4px 12px;border-radius:7px}
-.dshc-segmented button[aria-pressed=true] {color:var(--group-ink);background:var(--group-sheet);box-shadow:0 1px 3px #0002;font-weight:650}
-.dshc-directory-list {list-style:none;padding:0;margin:0;border:1px solid var(--group-line);border-radius:12px;overflow:hidden}
-.dshc-directory-list li+li {border-top:1px solid var(--group-line)}
-.dshc-directory-row {display:flex;align-items:center;width:100%;gap:12px;min-height:63px;padding:9px 13px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
-.dshc-directory-row:hover,.dshc-bot-pick:hover {background:var(--group-well)}
-.dshc-row-copy {flex:1;min-width:0;display:grid;gap:2px}
-.dshc-row-copy strong,.dshc-row-copy small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dshc-row-tail, .dshc-directory small, .dshc-dialog small, .dshc-room-details small {color:var(--group-muted);font-size:12px}
-.dshc-directory-empty {padding:34px 16px;text-align:center;border:1px dashed var(--group-line);border-radius:12px;color:var(--group-muted)}
-.dshc-legacy-row {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.dshc-legacy-row>span {margin-inline-end:auto}
-.dshc-text-btn {padding:4px 6px;border-radius:6px}
-.dshc-text-btn:hover,.dshc-avatar-edit:hover {background:var(--group-well);color:var(--group-ink)}
-/* DSH applies a superellipse to every element, including the background behind a clipped photo. */
-.dshc-bot-face,.dshc-avatar {
-  position:relative;display:inline-grid;place-items:center;box-sizing:border-box;aspect-ratio:1;flex:none;overflow:hidden;
-  border-radius:50%;corner-shape:round;vertical-align:middle;line-height:1
-}
-.dshc-avatar {background:var(--dsw-alias-bg-layer-2,#d5edf7);color:var(--dsw-alias-label-secondary,#536077);font-weight:650}
-.dshc-bot-face>.dshc-avatar-photo {display:block;width:100%;height:100%;object-fit:cover;background:var(--dsw-alias-bg-layer-2,#eef2f8)}
-.dshc-bot-face>.dshc-model-portrait,.dshc-avatar>.dshc-avatar-atlas {
-  display:block;position:absolute;max-width:none;max-height:none;object-fit:fill;border-radius:0
-}
-.dshc-bot-picks .dshc-bot-search {flex-basis:100%;color:inherit;font:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:6px 8px}
-.dshc-face-stack {display:inline-flex;align-items:center;padding:2px;flex:none}
-.dshc-face-stack .dshc-bot-face {box-shadow:0 0 0 2px var(--dsw-alias-bg-base,#fff)}
-.dshc-face-stack .dshc-bot-face+.dshc-bot-face {margin-inline-start:-7px}
-.dshc-bot-picks {display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.dshc-bot-pick {display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 9px 4px 5px;border-radius:99px;corner-shape:round;border:1px solid var(--group-line);background:var(--group-sheet);color:inherit;font:inherit;cursor:pointer}
-.dshc-bot-pick>span:nth-child(2) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.dshc-bot-pick[aria-pressed=true],.dshc-lead-tag,.dshc-chat-mention {background:color-mix(in srgb,#739cfa 19%,transparent);color:inherit}
-.dshc-bot-pick[aria-pressed=true] {border-color:#7095ef}
-.dshc-bot-pick:disabled {opacity:.55;cursor:default}
-.dshc-picked,.dshc-lead-tag {flex:none;font-size:11px}
-.dshc-lead-tag {padding:2px 6px;border-radius:5px}
-.dshc-dialog {box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 36px);padding:16px 20px 20px;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:16px;box-shadow:0 20px 64px #0004}
-.dshc-dialog::backdrop {background:#1219225c}
-.dshc-dialog .dshc-dialog-head h2,.dshc-room-details-head h2 {font-size:17px;line-height:1.35;margin:0}
-.dshc-dialog-head {margin-bottom:14px}
-.dshc-dialog-head .dshc-text-btn {font-size:21px;line-height:1}
-.dshc-dialog fieldset,.dshc-room-details fieldset {border:0;margin:0;padding:0;min-inline-size:0}
-.dshc-dialog-actions {justify-content:flex-end;margin-top:10px}
-.dshc-profile-form {display:grid;gap:12px}
-.dshc-profile-form label {display:grid;gap:4px;font-weight:550}
-.dshc-profile-form :is(input,textarea,select) {width:100%;box-sizing:border-box;font:inherit;font-weight:400;color:inherit;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:8px;padding:7px 9px}
-.dshc-profile-form textarea {min-height:68px;resize:vertical}
-.dshc-profile-form>.dshc-btn {justify-self:start}
-.dshc-profile-hero {display:flex;align-items:center;gap:12px}
-.dshc-profile-hero small {display:block}
-.dshc-avatar-edit {display:inline-flex;align-items:center;justify-content:center;padding:3px;border-radius:50%;corner-shape:round}
-.dshc-settings-block {display:grid;gap:7px;border:1px solid var(--group-line);border-radius:10px;padding:10px}
-.dshc-directory>.dshc-settings-block,.dshc-room-details fieldset>.dshc-btn,.dshc-room-details fieldset>.dshc-settings-block {margin-top:12px}
-.dshc-settings-block h3 {font-size:13px;margin:0}
-.dshc-settings-block summary {cursor:pointer}
-.dshc-settings-block p {margin:0;overflow-wrap:anywhere}
-.dshc-review-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-.dshc-review-toggle span {display:flex;flex:none;align-items:center;width:34px;height:20px;box-sizing:border-box;padding:3px;background:var(--group-muted);border-radius:99px}
-.dshc-review-toggle span::after {content:"";width:14px;height:14px;border-radius:50%;corner-shape:round;background:#fff}
-.dshc-review-toggle[aria-checked=true] span {background:var(--dsw-alias-label-info,#2c55d9);justify-content:flex-end}
-.dshc-profile-form .dshc-review-mode {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px}
-.dshc-profile-form .dshc-review-mode select {width:auto;max-width:100%;min-width:0}
-.dshc-review-toggle:disabled {opacity:.6;cursor:default}
-.dshc-review-permission {display:grid;gap:4px;padding-top:7px;border-top:1px solid var(--group-line)}
-.dshc-profile-form .dshc-attempt-limit {grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.dshc-room-header-button {display:inline-flex;align-items:center;gap:6px;padding:1px 8px 1px 3px;min-height:27px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
-/* DSH sizes the conversation column. Let both grid tracks shrink below Markdown's intrinsic width. */
-.dshc-group-replies {display:grid;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;gap:16px}
-.dshc-group-progress {font-size:12px;color:var(--dsw-alias-label-secondary,#58677b);line-height:1.5;overflow-wrap:anywhere}
-.dshc-group-reply {display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:6px 12px;min-width:0}
-.dshc-group-reply>.dshc-bot-face,.dshc-group-reply>.dshc-reply-avatar {grid-column:1;grid-row:1/span 2}
-.dshc-group-reply-main {display:contents}
-.dshc-group-reply-name {grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;font:600 13px/1.5 var(--dsw-font-family,system-ui);color:var(--dsw-alias-label-primary,#1a2231)}
-.dshc-group-bubble {grid-column:2;grid-row:2;justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;padding:11px 15px;border-radius:4px 16px 16px 16px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#17212f) 6%,var(--dsw-alias-bg-base,#fff));overflow-wrap:anywhere}
-.dshc-group-bubble>:first-child>:first-child {margin-top:0}
-.dshc-group-bubble>:first-child>:last-child {margin-bottom:0}
-.dshc-group-bubble pre {box-sizing:border-box;max-width:100%;overflow-x:auto}
-.dshc-group-bubble img {max-width:100%;height:auto}
-.dshc-group-bubble .md-table-wide {max-width:100%;overflow-x:auto;padding-bottom:0}
-.dshc-group-bubble .md-table-wide>table {width:auto;max-width:none}
-.dshc-room-short-title {max-width:150px;overflow:hidden;text-overflow:ellipsis}
-.dshc-model-label {font-weight:550}
-.dshc-model-field {margin-top:4px}
-.dshc-model-trigger,.dshc-model-menu {box-sizing:border-box;width:100%;background:var(--group-sheet);color:inherit;border:1px solid var(--group-line);border-radius:9px}
-.dshc-model-trigger {display:flex;align-items:center;gap:7px;padding:6px 9px;text-align:left;cursor:pointer;font:inherit}
-.dshc-model-icon {
-  display:grid;place-items:center;flex:none;width:26px;height:26px;overflow:hidden;
-  border-radius:50%;corner-shape:round;background:#fff;color:#344155;font-size:13px;font-weight:650
-}
-.dshc-model-icon img {display:block;width:18px;height:18px;object-fit:contain}
-.dshc-model-menu {margin-top:4px;padding:6px}
-.dshc-model-results {max-height:200px;overflow:auto;padding-top:2px}
-.dshc-model-results h3,.dshc-model-results p {font-size:11px;padding:3px 6px;margin:2px;color:var(--group-muted)}
-.dshc-model-results .dshc-directory-row {min-height:38px;padding:5px 6px;border-radius:7px}
-.dshc-model-results button[aria-pressed=true] {background:color-mix(in srgb,#739cfa 19%,transparent)}
-.dshc-inline-create {justify-self:start}
-.dshc-room-header-button:hover {background:var(--dsw-alias-bg-layer-2,#f2f5f8)}
-.dshc-room-header-actions {display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
-.dshc-room-header-button.dshc-project-trigger {padding-inline:8px;max-width:clamp(100px,15vw,180px)}
-.dshc-project-trigger svg {flex:none}
-/* Match the native title bar's available space, including when either sidebar moves. */
-@container (max-width:760px) {
-  .dshc-room-header-actions {gap:4px;flex-wrap:nowrap}
-  .dshc-room-header-actions .dshc-member-count {display:none}
-  .dshc-room-header-actions .dshc-room-header-button {padding-inline:5px}
-  .dshc-room-header-actions .dshc-project-trigger {max-width:110px}
-}
-@container (max-width:600px) {
-  .dshc-room-header-actions .dshc-project-trigger .dshc-room-short-title,
-  .dshc-room-header-actions .dshc-duty-trigger>span {display:none}
-}
-@container (max-width:465px) {
-  .dshc-room-header-actions .dshc-room-extra {display:none}
-  .dshc-room-header-actions .dshc-face-stack .dshc-bot-face:not(:first-child) {display:none}
-}
-.dshc-project-link {min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
-.dshc-project-link label,.dshc-project-link select {min-width:0}
-.dshc-project-path {display:block;font-family:ui-monospace,monospace;overflow-wrap:anywhere;user-select:text}
-.dshc-project-route {display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--group-line);border-radius:10px;overflow:hidden;margin:0 0 12px;overflow-wrap:anywhere}
-.dshc-project-route+p,.dshc-project-route+p+p {margin:4px 0;line-height:1.55}
-.dshc-project-route+p+p {color:var(--group-muted)}
-.dshc-project-route>div {padding:10px 12px}
-.dshc-project-route>div+div {border-top:1px solid var(--group-line);background:var(--group-well)}
-.dshc-project-route dt {color:var(--group-muted);font-size:12px}
-.dshc-project-route dd {margin:2px 0 0}
-.dshc-project-boundary {display:grid;gap:3px;border-inline-start:2px solid var(--group-line);padding-inline-start:10px;margin-bottom:12px;overflow-wrap:anywhere}
-.dshc-project-boundary strong {font-size:12px;font-weight:600}
-.dshc-project-boundary time {font-size:11px;font-variant-numeric:tabular-nums;color:var(--group-muted)}
-.dshc-duty-trigger {padding-inline:8px}
-.dshc-duty-trigger[data-active=true] {
-  border-color:color-mix(in srgb,#307e9b 36%,transparent);
-  background:color-mix(in srgb,#2887a7 11%,var(--dsw-alias-bg-base,#fff))
-}
-.dshc-duty-trigger b {font-size:11px;font-variant-numeric:tabular-nums}
-.dshc-room-details {box-sizing:border-box;display:grid;align-content:start;gap:12px;padding:14px 12px;overflow:auto;width:100%;height:100%;min-width:0}
-.dshc-room-details-head {display:grid;justify-items:center;gap:4px;text-align:center;padding-bottom:4px}
-.dshc-room-details .dshc-directory-row {gap:8px;padding:8px}
-.dshc-duty {display:grid;gap:16px}
-.dshc-duty-board {border:1px solid var(--group-line);border-radius:12px;background:var(--group-sheet);overflow:hidden}
-.dshc-duty-title {
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
-  padding:10px 12px;background:color-mix(in srgb,#2887a7 9%,var(--group-sheet))
-}
-.dshc-duty h3 {margin:0;font-size:14px;font-weight:650}
-.dshc-duty-board ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));list-style:none;margin:0;padding:0}
-.dshc-duty-board li {display:grid;align-content:start;gap:6px;min-width:0;padding:10px 9px;border-block-start:1px solid var(--group-line)}
-.dshc-duty-board li + li {border-inline-start:1px solid var(--group-line)}
-.dshc-duty-goal {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dshc-duty-board .dshc-fleet-filters {margin:0;padding:9px;border-top:1px solid var(--group-line)}
-.dshc-duty-person {display:flex;align-items:center;gap:6px;min-width:0}
-.dshc-duty-person strong {font-size:12px;overflow-wrap:anywhere}
-.dshc-duty-person .dshc-row-copy small {white-space:normal;overflow-wrap:anywhere}
-.dshc-duty-status {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-variant-numeric:tabular-nums}
-.dshc-duty-state {padding:2px 6px;border-radius:5px;background:var(--group-well)}
-.dshc-duty-state[data-state=running] {background:color-mix(in srgb,#2887a7 14%,var(--group-sheet));color:var(--group-ink)}
-.dshc-duty-state:is([data-state=done],[data-state=approved]) {background:color-mix(in srgb,#278869 12%,var(--group-sheet));color:var(--group-ink)}
-.dshc-duty-state:is([data-state=failed],[data-state=rejected],[data-state=escalated],[data-state=cli_confirmation],[data-state=unreviewed],[data-state=suggested]) {background:color-mix(in srgb,#d46b49 13%,var(--group-sheet));color:var(--group-ink)}
-.dshc-duty-receipts {display:grid;gap:8px;min-width:0}
-.dshc-duty-receipts > p {margin:2px 0;color:var(--group-muted)}
-.dshc-duty-receipt {min-width:0;padding:10px 11px;border:1px solid var(--group-line);border-radius:10px;background:var(--group-sheet)}
-.dshc-duty-receipt > header,.dshc-duty-history > section > header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;overflow-wrap:anywhere}
-.dshc-duty-history > section {border-top:1px solid var(--group-line);padding-top:8px;margin-top:8px}
-.dshc-duty-note {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--group-muted);font-size:12px;margin:6px 0 0}
-.dshc-duty-receipt > p {margin:7px 0 0;overflow-wrap:anywhere}
-.dshc-duty-receipt details {margin-block-start:6px}
-.dshc-duty-receipt summary {cursor:pointer;color:var(--group-muted)}
-.dshc-duty-receipt details .dshc-text-btn {margin-block-start:6px}
-.dshc-duty-actions {display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding-top:9px;margin-top:9px;border-top:1px solid var(--group-line)}
-.dshc-duty-actions small {flex-basis:100%}
-.dshc-star-note {margin-top:10px;border-top:1px solid var(--group-line);padding:9px 0 0;font-size:12px;line-height:1.6}
-.dshc-star-note a {color:var(--dsw-alias-label-info,#3969e6);text-decoration:none;font-weight:550}
-.dshc-star-note a:hover {text-decoration:underline}
-.dshc-star-note button {margin-inline-start:8px;padding:4px}
-.dshc-archive-list {margin-top:10px;overflow-wrap:anywhere}
-.dshc-archive-list article {padding:8px 0;border-bottom:1px solid var(--group-line)}
-
-/* The Commander welcome views occupy the host's empty conversation options seat. The native
-   composer stays mounted and its draft survives the first message. */
-[data-slot="conversation.hero.frame"]:has([data-dshc-conversation-guide]) [data-home-whale] {display:none}
-[data-conversation-scroll]:has([data-dshc-conversation-guide]) {display:flex;flex-direction:column}
-[data-composer-seat]:has([data-dshc-conversation-guide]) {
-  flex:1 0 auto;display:flex;flex-direction:column;justify-content:stretch;position:relative;min-block-size:100%
-}
-[data-composer-seat]:has([data-dshc-conversation-guide]) :is(
-  [data-slot="conversation.composer"],[data-chain-overlay-fallback="conversation.composer"]
-) {display:flex;flex:1 0 auto;flex-direction:column}
-[data-chain-overlay-fallback="conversation.composer"]:has([data-dshc-conversation-guide]) > div {
-  display:flex;flex:1 0 auto;flex-direction:column;max-inline-size:760px;inline-size:100%;
-  box-sizing:border-box;margin-inline:auto;padding:16px clamp(12px,3vw,26px) 16px;transform:none
-}
-[data-chain-overlay-fallback="conversation.composer"]:has([data-dshc-conversation-guide]) > div > :has([data-slot="conversation.hero.brand.mark"]),
-[data-composer-seat]:has([data-dshc-conversation-guide]) :has(> [data-slot="conversation.hero.workspace"]) > :not(:has([data-dshc-conversation-guide])) {display:none}
-[data-composer-seat]:has([data-dshc-conversation-guide]) :is([data-slot="conversation.hero.workspace"],[data-slot="conversation.hero.agentPreset"]) > * {display:none}
-[data-composer-seat]:has([data-dshc-conversation-guide]) :has(> [data-slot="conversation.hero.workspace"]) {
-  display:grid;flex:1 0 auto;place-items:center;box-sizing:border-box;inline-size:100%;margin:0;padding:22px 0
-}
-[data-composer-seat]:has([data-dshc-conversation-guide]) :has(> [data-slot="conversation.hero.options"]),
-[data-composer-seat]:has([data-dshc-conversation-guide]) [data-slot="conversation.hero.options"] {display:block;inline-size:100%;margin:0}
-.dshc-group-guide {
-  --guide-base:var(--dsw-alias-bg-base,#fcfdff);
-  --guide-ink:var(--dsw-alias-label-primary,#142d3b);
-  --guide-muted:var(--dsw-alias-label-secondary,#4a626c);
-  --guide-line:var(--dsw-alias-border-l1,#d4e1e8);
-  --guide-tint:color-mix(in srgb,#2887a7 9%,var(--guide-base));
-  box-sizing:border-box;container-type:inline-size;inline-size:min(100%,640px);min-inline-size:0;margin-inline:auto;color:var(--guide-ink);
-  font-size:13px;line-height:1.55;text-align:start;white-space:normal
-}
-.dshc-guide-cover {
-  display:flex;align-items:center;justify-content:space-between;gap:8px;min-block-size:144px;
-  box-sizing:border-box;padding:18px clamp(14px,3vw,24px);border:1px solid var(--guide-line);
-  border-radius:15px 15px 0 0;background:var(--guide-tint);overflow:hidden
-}
-.dshc-guide-cover > div:first-child {min-inline-size:0;position:relative;z-index:1}
-.dshc-guide-eyebrow {margin:0 0 5px;font-size:11px;letter-spacing:.08em;font-weight:650;color:var(--guide-muted)}
-.dshc-guide-cover h2 {margin:0;font-size:clamp(20px,3vw,31px);font-weight:720;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}
-.dshc-guide-roster {
-  display:inline-flex;align-items:center;gap:6px 8px;margin-block-start:11px;padding:4px 7px;
-  border:1px solid var(--guide-line);border-radius:8px;background:var(--guide-base);color:var(--guide-ink);
-  font:inherit;font-size:11px;cursor:pointer;text-align:start
-}
-.dshc-guide-roster:hover {border-color:var(--dsw-alias-label-info,#3776a2)}
-.dshc-guide-roster small {color:var(--guide-muted);font-size:11px}
-.dshc-guide-roster {max-inline-size:100%;box-sizing:border-box;flex-wrap:nowrap;white-space:nowrap}
-.dshc-guide-roster strong {min-width:0;overflow:hidden;text-overflow:ellipsis}
-@container (max-width:365px) {
-  .dshc-guide-roster small {display:none}
-  .dshc-guide-figure .dshc-captain-wrap {max-width:64px}
-}
-.dshc-guide-figure {
-  flex:none;position:relative;display:grid;place-items:center;inline-size:clamp(70px,13vw,150px);min-block-size:106px;
-  background:radial-gradient(circle at center,transparent 39%,#2887a72b 40%,transparent 41%,transparent 59%,#2887a724 60%,transparent 61%);
-  margin-block:-10px
-}
-.dshc-guide-figure .dshc-captain-wrap {max-inline-size:100%;max-block-size:100%;aspect-ratio:1}
-.dshc-guide-figure .dshc-captain {object-fit:contain}
-.dshc-guide-routes {
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,162px),1fr));list-style:none;margin:0;
-  padding:0;border-inline:1px solid var(--guide-line);border-block-end:1px solid var(--guide-line);background:var(--guide-base)
-}
-.dshc-guide-routes li {padding:13px 14px;min-inline-size:0;border-inline-end:1px solid var(--guide-line)}
-.dshc-guide-routes li:last-child {border-inline-end:0}
-.dshc-guide-route-head {display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650}
-.dshc-guide-icon {
-  inline-size:23px;block-size:23px;display:inline-grid;place-items:center;flex:none;
-  border-radius:6px;background:var(--guide-tint);color:var(--guide-ink);font-size:14px;line-height:1
-}
-.dshc-guide-routes p {margin:7px 0 0;color:var(--guide-muted);font-size:12px}
-.dshc-guide-footer {
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 12px;
-  border:1px solid var(--guide-line);border-block-start:0;border-radius:0 0 15px 15px;background:var(--guide-base)
-}
-.dshc-guide-footer small,.dshc-guide-error {margin:0;color:var(--guide-muted);font-size:11px}
-.dshc-guide-error {margin-block-start:6px}
-.dshc-guide-action {
-  padding:4px 10px;border-radius:7px;border:1px solid var(--guide-line);background:var(--guide-tint);
-  color:var(--guide-ink);font:inherit;font-weight:650;cursor:pointer
-}
-.dshc-guide-action:hover {border-color:var(--dsw-alias-label-info,#3776a2)}
-.dshc-direct-guide {max-inline-size:540px}
-.dshc-direct-guide .dshc-guide-cover {justify-content:flex-start;gap:15px;min-block-size:0;padding-block:20px}
-.dshc-direct-identity {min-inline-size:0}
-.dshc-direct-guide h2 {font-size:clamp(20px,3vw,27px)}
-.dshc-direct-guide .dshc-direct-copy {margin:6px 0 0;color:var(--guide-muted);overflow-wrap:anywhere}
-.dshc-direct-intro {margin:0;padding:12px 16px;color:var(--guide-muted);background:var(--guide-base);border:1px solid var(--guide-line);border-block-start:0}
-[data-composer-card]:has([data-dshc-recipient-seat]) [data-slot="conversation.input.model"] {display:none!important}
-:is(.dshc-direct-binding,.dshc-group-recipients) {display:inline-flex;align-items:center;gap:6px;min-width:0;max-inline-size:clamp(100px,26vw,290px);padding:4px 7px;color:var(--dsw-alias-label-secondary,#5d687a);background:var(--dsw-alias-bg-layer-2,#f2f5f8);border-radius:7px;font-size:12px;white-space:nowrap;line-height:1.5}
-:is(.dshc-direct-binding,.dshc-group-recipients) strong {overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary,#181e28)}
-.dshc-group-recipients .dshc-face-stack {flex:none}
-.dshc-group-recipients[data-error] {color:var(--dsw-alias-label-danger,#b73535)}
-.dshc-recipient-summary {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-block:8px}
-.dshc-recipient-summary .dshc-text-btn,.dshc-mention-tabs .dshc-recipient-multi {color:var(--dsw-alias-label-info,#315bed);font-size:12px}
-.dshc-mention-tabs .dshc-recipient-multi {margin-inline-start:auto;padding-inline:4px}
-.dshc-recipient-list {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:46dvh;overflow-y:auto;overscroll-behavior:contain}
-.dshc-recipient-list .dshc-directory-row {gap:8px;min-width:0}
-.dshc-dialog-actions .dshc-recipient-clear {margin-inline-end:auto}
-.dshc-recipient-list [aria-pressed=true] {background:color-mix(in srgb,#739cfa 16%,transparent)}
-.dshc-recipient-tick {display:grid;place-items:center;flex:none;border:1px solid var(--group-line);border-radius:5px;width:16px;height:16px;line-height:1}
-[aria-pressed=true]>.dshc-recipient-tick {border-color:#315bed;background:#315bed;color:white}
-.dshc-group-questions {display:grid;gap:8px;margin-block-end:8px}
-.dshc-group-question:focus,[data-dshc-attention-target]:focus {outline:2px solid #7095ef;outline-offset:-2px;border-radius:10px}
-.dshc-group-question {border:1px solid color-mix(in srgb,#7297ff 30%,var(--group-line));border-radius:14px;background:linear-gradient(110deg,color-mix(in srgb,#7297ff 6%,var(--group-sheet)),var(--group-sheet));padding:14px;max-block-size:36vh;overflow:auto}
-.dshc-group-question p {margin:4px 0;color:var(--group-muted)}
-.dshc-group-question form {display:grid;gap:7px}
-.dshc-group-question fieldset {display:grid;gap:4px;min-width:0;margin:0;padding:6px 0;border:0}
-.dshc-group-question fieldset label {display:flex;align-items:baseline;gap:6px}
-.dshc-group-question fieldset small {color:var(--group-muted)}
-.dshc-group-question textarea {width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--group-line);border-radius:7px;color:inherit;background:var(--group-sheet);font:inherit}
-.dshc-group-question button {justify-self:start}
-@media(max-width:800px) {.dshc-group-recipients .dshc-face-stack {display:none}}
-@media(max-width:540px) {.dshc-group-recipients>span {display:none}}
-.dshc-group-guide button:focus-visible {outline:2px solid var(--dsw-alias-label-info,#3776a2);outline-offset:2px}
-@container (max-width:500px) {
-  .dshc-guide-routes {grid-template-columns:minmax(0,1fr)}
-  .dshc-guide-routes li {padding:9px 12px;border-inline-end:0}
-  .dshc-guide-routes li + li {border-block-start:1px solid var(--guide-line)}
-  .dshc-guide-routes p {margin-block-start:4px;margin-inline-start:30px}
-}
-.dshc-archive-list article small {display:block}
-.dshc-archive-text {white-space:pre-wrap}
-.dshc-chat-mention {border-radius:5px;padding:1px 4px;box-decoration-break:clone}
-.dshc-group-error {color:var(--dsw-alias-label-danger,#b73535);margin:8px 0}
-:is(.dshc-directory,.dshc-dialog,.dshc-room-details,.dshc-room-header) button:focus-visible {outline:2px solid #7095ef;outline-offset:-2px}
-@media(max-width:540px) { .dshc-directory-head {gap:6px} .dshc-room-header-button {max-width:116px;overflow:hidden} }
-[data-dshc-main-with-dock] {box-sizing:border-box;padding-inline-start:var(--dshc-conductor-width)}
-button[aria-current="page"]:has([data-dshc-current-launcher]) {background-color:var(--dsw-alias-interactive-bg-hover,#739cfa28)!important}
-.dshc-dock-seat {position:absolute;inset-block:0;overflow:visible;pointer-events:auto}
-.dshc-dock-seat[data-floating] {box-shadow:0 8px 26px #0002}
-.dshc-splitter {position:absolute;inset-block:0;inset-inline-end:-4px;width:9px;cursor:col-resize;touch-action:none;user-select:none;-webkit-app-region:no-drag;outline:0}
-.dshc-splitter::before,.dshc-splitter::after {content:"";position:absolute;inset-block:0;inset-inline-start:3px;width:3px;border-radius:3px;background:var(--dsw-alias-label-info,#4874ef);opacity:0}
-.dshc-splitter::after {margin:auto 0;height:34px}
-.dshc-splitter:is(:hover,:focus-visible)::before {opacity:.3}
-.dshc-splitter:is(:hover,:focus-visible)::after,.dshc-splitter:active::before {opacity:1}
-@media(prefers-reduced-motion:no-preference){.dshc-splitter::before,.dshc-splitter::after {transition:opacity .12s}}
-.dshc-conductor-dock[hidden] {display:none}
-.dshc-conductor-dock {container:dshc-dock / inline-size}
-.dshc-conductor-dock {box-sizing:border-box;display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;padding:var(--dsh-frame-top-clearance,0px) 8px 12px;border-inline-end:1px solid var(--group-line);background:var(--group-sheet);overflow:hidden}
-.dshc-dock-head {display:flex;align-items:center;gap:5px;min-height:62px;padding:10px 6px;box-sizing:border-box}
-.dshc-dock-head h2 {margin:0 0 0 3px;flex:1;font-size:17px;line-height:1.45}
-.dshc-dock-head span,.dshc-dock-head button {color:var(--group-muted);font-size:12px}
-.dshc-dock-head button,.dshc-folded button {display:grid;place-items:center;min-height:32px;padding:5px}
-.dshc-dock-head img {object-fit:contain}
-.dshc-conductor-dock.dshc-folded {padding:calc(var(--dsh-frame-top-clearance,0px) + 12px) 4px}
-.dshc-dock-subhead {display:flex;align-items:center;justify-content:space-between;padding:1px 6px 4px;gap:4px;min-height:30px;font-size:12px}
-.dshc-dock-subhead h3 {margin:0 0 0 3px;color:var(--group-muted);font-size:12px;font-weight:550}
-.dshc-dock-subhead [aria-pressed=true],.dshc-attention {color:var(--dsw-alias-label-info,#335ed9);background:color-mix(in srgb,#6394ff 13%,var(--dsw-alias-bg-base,#fff))}
-.dshc-attention {font-weight:550;font-size:11px;border-radius:6px;padding:2px 6px;white-space:nowrap}
-.dshc-attention[data-reason=delivery] {background:color-mix(in srgb,#f7ae3e 17%,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,#894405)}
-.dshc-linked {background:#20ad79;flex:none;width:7px;height:7px;border-radius:50%;corner-shape:round}
-.dshc-conductor-dock svg {flex:none}
-.dshc-conductor-dock button:focus-visible {outline:2px solid #7195fc;outline-offset:-2px}
-.dshc-dock-results .dshc-face-stack {flex:none;width:38px;height:38px;position:relative;display:grid;place-items:center}
-.dshc-rail-items {display:flex;flex-direction:column;gap:4px;overflow:auto;scrollbar-width:none;margin-top:12px;overscroll-behavior:contain}
-.dshc-rail-items .dshc-face-stack {display:grid;place-items:center;position:relative;width:29px;height:29px}
-.dshc-rail-items button {position:relative;flex:none;padding:2px 0;height:37px;border-radius:9px}
-.dshc-rail-items [aria-current=page] {background:color-mix(in srgb,#739cfa 23%,transparent)}
-.dshc-rail-items [data-pending]::after {content:"";position:absolute;inset-block-start:2px;inset-inline-end:2px;width:7px;height:7px;background:#e68a18;border-radius:50%;corner-shape:round;border:1px solid var(--group-sheet)}
-.dshc-conductor-dock .dshc-face-stack .dshc-bot-face {position:absolute;margin:0}
-.dshc-conductor-dock .dshc-face-stack .dshc-bot-face:first-child:not(:only-child) {inset-block-start:1px;inset-inline-start:1px}
-.dshc-conductor-dock .dshc-face-stack:has(:nth-child(3)) .dshc-bot-face:first-child {inset-inline-start:9px}
-.dshc-conductor-dock .dshc-face-stack .dshc-bot-face:nth-child(2) {inset-block-end:1px;inset-inline-end:0}
-.dshc-conductor-dock .dshc-face-stack .dshc-bot-face:nth-child(3) {inset-block-end:1px;inset-inline-start:0}
-.dshc-dock-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;gap:2px;margin:0 8px 12px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--group-ink) 6%,var(--group-sheet))}
-.dshc-dock-tabs button {min-height:33px;padding:4px 0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--group-muted);font:inherit;cursor:pointer}
-.dshc-dock-tabs button:hover {color:var(--group-ink)}
-.dshc-dock-tabs [aria-selected=true] {border-color:var(--group-line);background:var(--group-sheet);color:var(--group-ink);font-weight:650;box-shadow:0 1px 2px #0001}
-.dshc-dock-panel {display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}
-.dshc-dock-panel[hidden] {display:none}
-.dshc-mention-menu {position:absolute;inset-inline-start:0;bottom:calc(100% + 8px);z-index:100;box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,400px);max-height:min(380px,42dvh,max(156px,100dvh - 418px));padding:9px;border:1px solid var(--dsw-alias-border-l2,#d7deea);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#181e28);box-shadow:0 8px 28px #111a3322}
-.dshc-mention-tabs {display:flex;gap:4px;padding:0 0 6px;border-bottom:1px solid var(--dsw-alias-border-l1,#e9edf4)}
-.dshc-mention-tabs button {border:0;border-radius:7px;background:none;color:var(--dsw-alias-label-secondary,#5d687a);padding:5px 10px;font:inherit;cursor:pointer}
-.dshc-mention-tabs button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 15%,transparent);font-weight:650}
-.dshc-mention-viewport {flex:1;min-height:0;overflow:auto;padding-block:3px;overscroll-behavior:contain}
-.dshc-mention-viewport p,.dshc-mention-menu footer {margin:0;padding:6px;font-size:11px;color:var(--dsw-alias-label-secondary,#5d687a)}
-.dshc-mention-menu footer {border-top:1px solid var(--dsw-alias-border-l1,#e9edf4)}
-.dshc-mention-option {display:flex;align-items:center;gap:7px;min-height:48px;padding-inline:9px;border-radius:10px}
-.dshc-mention-option[aria-selected=true] {background:color-mix(in srgb,#6a8bff 15%,transparent)}
-.dshc-mention-option>button:first-child {display:flex;align-items:center;gap:8px;min-width:0;flex:1;padding:4px 0;border:0;background:none;text-align:start;color:inherit;font:inherit;cursor:pointer}
-.dshc-mention-option small {color:var(--dsw-alias-label-secondary,#5d687a);font-size:11px}
-.dshc-mention-option .dshc-row-copy {min-width:0}
-.dshc-mention-option strong,.dshc-mention-option small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshc-mention-icon {flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-bg-layer-2,#eef2f7);color:var(--dsw-alias-label-secondary,#5d687a)}
-[data-composer-card]:has(.dshc-mention-menu) {margin-block-start:var(--dshc-mention-space,0px)}
-.dshc-room-page .dshc-room-details:has(.dshc-review) {width:min(100%,1040px);max-width:1040px;box-sizing:border-box}
-.dshc-review {display:grid;gap:14px;container-type:inline-size}
-.dshc-review-head,.dshc-review-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.dshc-review-head label {display:flex;align-items:center;gap:8px;min-width:0}
-.dshc-review-head select,.dshc-review-tools select {min-width:0;max-width:100%;padding:5px;border:1px solid var(--group-line);border-radius:7px;color:inherit;background:var(--group-sheet);font:inherit}
-.dshc-review-grid {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,1fr);gap:14px}
-.dshc-review-grid>section {min-width:0;border:1px solid var(--group-line);border-radius:10px;padding:12px}
-.dshc-review-grid h3 {margin:0 0 12px}
-.dshc-review-paragraph {display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;width:100%;padding:10px 8px;border:1px solid transparent;border-radius:8px;text-align:start;background:none;color:inherit;font:inherit;cursor:pointer}
-.dshc-review-paragraph[aria-pressed=true] {border-color:color-mix(in srgb,#7095ef 52%,transparent);background:var(--group-well)}
-.dshc-review-paragraph span:last-child,.dshc-review-text {overflow-wrap:anywhere;white-space:pre-wrap}
-.dshc-review-notes {display:grid;gap:8px;margin:0 0 13px}
-.dshc-review-note {border:1px solid var(--group-line);border-radius:8px;padding:9px}
-.dshc-review-note header {display:flex;align-items:center;gap:6px}
-.dshc-review-note p {margin:5px 0}
-.dshc-review-note .dshc-tag {margin-inline-start:auto}
-.dshc-review-note[data-accepted] .dshc-tag {color:var(--dsw-alias-state-success-primary,#186945)}
-.dshc-review-note blockquote {margin:7px 0;padding:6px 8px;border-inline-start:2px solid var(--group-line);background:var(--group-well)}
-.dshc-review-form {margin-top:12px}
-@container(max-width:560px) {.dshc-review-grid {grid-template-columns:1fr}}
-.dshc-dock-search {display:flex;align-items:center;gap:6px;margin:0 6px 7px;padding:0 10px;border:1px solid var(--group-line);border-radius:10px;color:var(--group-muted);background:color-mix(in srgb,var(--group-ink) 2%,var(--group-sheet))}
-.dshc-dock-search:focus-within {outline:2px solid #7095ef;outline-offset:-1px}
-.dshc-dock-search input {min-width:0;width:100%;height:36px;box-sizing:border-box;color:var(--group-ink);background:transparent;border:0;outline:none;font:inherit}
-.dshc-search {width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:12px;background:var(--group-sheet);color:inherit;border:1px solid var(--group-line);border-radius:8px;font:inherit}
-.dshc-dock-results {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
-.dshc-dock-results h3 {margin:16px 9px 6px;font-size:12px;font-weight:600;color:var(--group-muted)}
-.dshc-dock-results p {margin:10px 8px;color:var(--group-muted)}
-.dshc-dock-results .dshc-directory-row {gap:10px;min-height:57px;padding:8px 9px;border-radius:11px}
-.dshc-dock-results small {color:var(--group-muted);font-size:12px}
-.dshc-dock-results strong {font-size:14px;font-weight:580}
-.dshc-dock-results [data-highlight] {background:var(--group-well);box-shadow:inset 0 0 0 1px color-mix(in srgb,#658bf2 56%,transparent)}
-.dshc-dock-bot-row {display:flex;align-items:center;gap:2px;border-radius:11px;margin:2px 1px}
-.dshc-dock-bot-row[data-current] {background:color-mix(in srgb,#739cfa 17%,transparent)}
-.dshc-dock-bot-row[data-current] [aria-current=page] {background:transparent}
-.dshc-dock-bot-row .dshc-directory-row {flex:1;min-width:0}
-.dshc-dock-bot-row>.dshc-text-btn {min-height:36px;padding-inline:6px;white-space:nowrap}
-.dshc-dock-legacy {display:flex;justify-content:space-between;width:100%;margin-top:6px;padding:9px 8px;border-radius:0;border-top:1px solid var(--group-line);text-align:start}
-.dshc-fleet-filters {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.dshc-fleet-filters button[aria-pressed=true] {color:var(--dsw-alias-label-info,#2c55d9);background:color-mix(in srgb,#6a8bff 13%,transparent)}
-.dshc-dock-footer {display:flex;align-items:center;flex:none;padding:8px 0 0;border-top:1px solid var(--group-line)}
-.dshc-dock-footer button {display:flex;align-items:center;gap:7px;min-height:34px;padding-inline:8px;color:var(--group-ink)}
-.dshc-dock-footer button:first-child {flex:1;min-width:0}
-.dshc-dock-footer button:last-child {color:var(--group-muted)}
-.dshc-dock-results .dshc-row-copy {grid-template-columns:minmax(0,1fr)}
-.dshc-row-title {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.dshc-row-title time {color:var(--group-muted);font-size:11px;font-variant-numeric:tabular-nums;flex:none}
-.dshc-dock-bot-row>.dshc-attention {border:0;cursor:pointer;margin-inline-end:4px;min-height:24px;max-width:34%;overflow:hidden;text-overflow:ellipsis}
-.dshc-dock-bot-row>.dshc-attention:hover {outline:1px solid currentColor}
-@container dshc-dock (max-width:245px) {
-  .dshc-dock-head {padding-inline:2px;gap:2px}
-  .dshc-dock-head h2 {font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dshc-dock-head img,.dshc-dock-footer small,.dshc-row-title time {display:none}
-  .dshc-dock-head button,.dshc-dock-results .dshc-directory-row {padding-inline:4px;gap:6px}
-  .dshc-dock-search,.dshc-dock-tabs {margin-inline:1px}
-  .dshc-dock-bot-row>.dshc-attention {max-width:28%;padding-inline:4px}
-}
-@container dshc-dock (min-width:330px) {
-  .dshc-dock-results .dshc-row-copy small {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
-}
-.dshc-dock-footer small {margin-inline-start:auto;color:var(--group-muted);font-size:11px}
-.dshc-dialog[data-side] {margin:0;margin-inline-start:auto;width:min(450px,96vw);height:100dvh;max-height:100dvh;border-radius:17px 0 0 17px;overflow:auto;padding-block-start:calc(16px + var(--dsh-frame-top-clearance,0px));box-shadow:0 0 50px #14213b1f}
-.dshc-dialog[data-side]::backdrop {background:#15244326}
-.dshc-dialog[data-side]>.dshc-dialog-head {position:sticky;top:calc(-16px - var(--dsh-frame-top-clearance,0px));padding-block:8px 14px;background:var(--group-sheet);z-index:2;border-bottom:1px solid var(--group-line)}
-.dshc-dialog[data-side]>.dshc-room-details {height:auto;overflow:visible;padding:0}
-.dshc-dialog[data-side] .dshc-segmented {flex-wrap:wrap}
-.dshc-dialog[data-side]>.dshc-directory {margin-top:0}
-.dshc-dialog[data-side] .dshc-profile-hero {flex-wrap:wrap}
-.dshc-dialog[data-side] .dshc-settings-block {overflow-wrap:anywhere;min-width:0;grid-template-columns:minmax(0,1fr)}
-.dshc-cli-links {display:grid;gap:5px;min-width:0;padding-top:8px;border-top:1px solid var(--group-line)}
-.dshc-cli-links button {display:flex;align-items:center;gap:7px;text-align:start;color:var(--group-ink)}
-.dshc-cli-links button:last-child {color:var(--dsw-alias-label-info,#315bed)}
-.dshc-new-actions .dshc-directory-row {border-radius:10px;min-height:48px;padding:8px 10px}
-.dshc-new-actions .dshc-directory-row:disabled {opacity:.6;cursor:default}
-.dshc-new-actions .dshc-directory-row>svg {color:var(--group-muted)}
-.dshc-dialog .dshc-btn-primary,.dshc-group-question .dshc-btn-primary {background:#315bed;color:white;border-color:transparent}
-.dshc-dialog .dshc-btn-primary:hover:not(:disabled),.dshc-group-question .dshc-btn-primary:hover:not(:disabled) {background:#224ad4}
-button.dshc-group-recipients,button.dshc-direct-binding {border:0;cursor:pointer;font-family:inherit}
-button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:color-mix(in srgb,#739cfa 15%,transparent)}
-.dshc-group-recipients svg {flex:none}
-@media(max-height:780px){.dshc-dock-results .dshc-directory-row {min-height:49px;padding-block:5px}}
-@media(prefers-reduced-motion:no-preference){
-  .dshc-dialog[data-side][open] {animation:dshc-reveal .16s ease-out}
-  @keyframes dshc-reveal {from {opacity:0;transform:translateX(18px)}}
-}
-.dshc-dock-footer small {padding-inline:5px}
-.dshc-room-page {display:flex;flex-direction:column;min-height:0;flex:1;padding-top:var(--dsh-frame-top-clearance,0px)}
-.dshc-room-page-head {display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l1,#dbe2eb)}
-.dshc-room-page-head>span {display:inline-flex;align-items:center;gap:5px;border-radius:7px;background:var(--dsw-alias-bg-layer-2,#edf0f4);padding-inline-start:8px}
-.dshc-room-page .dshc-room-details {max-width:682px;align-self:center;padding:22px 20px}
-.dshc-room-page [role=status] {margin:16px}
-.dshc-bot-card {position:fixed;inset:auto;margin:0;padding:13px;box-sizing:border-box;background:var(--group-sheet);border:1px solid var(--group-line);border-radius:14px;box-shadow:0 12px 36px #0003;max-height:calc(100dvh - 20px);overflow:auto}
-.dshc-bot-card small {color:var(--group-muted);font-size:11px}
-@media(max-width:600px) { .dshc-conductor-dock {padding-inline:5px} }
-.dshc-room-details .dshc-segmented {justify-self:start}
-.dshc-bot-directory-item {display:flex;align-items:center;gap:8px}
-.dshc-bot-directory-item>.dshc-text-btn {margin-inline-end:12px;white-space:nowrap}
-.dshc-tag {display:inline-block;padding:1px 5px;color:var(--dsw-alias-label-secondary,#536077);border-radius:4px;background:var(--dsw-alias-bg-layer-2,#ebeff5);font-size:10px;font-weight:550;line-height:1.5}
-.dshc-create-steps {display:flex;gap:8px;align-items:center;color:var(--group-muted);font-size:12px}
-.dshc-create-steps [data-active=true] {color:var(--group-ink);font-weight:660}
-.dshc-room-template {display:flex;flex-wrap:wrap;gap:5px}
-.dshc-room-template button {border:1px solid var(--group-line);background:var(--group-sheet);color:var(--group-ink);font:inherit;font-size:12px;padding:5px 9px;cursor:pointer;border-radius:8px}
-.dshc-room-template button:hover {background:var(--group-well)}
-.dshc-room-template button[aria-pressed=true] {border-color:#739cfa;background:color-mix(in srgb,#739cfa 14%,transparent);font-weight:600}
-.dshc-room-template small {flex-basis:100%;padding-top:3px}
-.dshc-settings-block.dshc-room-roles {grid-template-columns:minmax(0,1fr)}
-.dshc-room-roles label {grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
-.dshc-room-roles label strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550;font-size:12px}
-.dshc-room-roles input {grid-column:2;min-width:0;font-size:12px}
-.dshc-first-use {min-width:0;padding:24px clamp(12px,4%,52px);overflow:auto;flex:1;display:flex;flex-direction:column}
-.dshc-first-use>section {margin:auto;width:min(100%,540px)}
-.dshc-first-use .dshc-directory-empty {border:none}
-.dshc-first-use .dshc-directory-empty strong {display:block;margin-block:10px 16px;color:var(--group-ink);font-size:18px}
-.dshc-walkthrough {display:grid;gap:18px;line-height:1.6;overflow-wrap:anywhere}
-.dshc-walkthrough ol {display:flex;list-style:none;gap:6px;padding:0;margin:0;color:var(--group-muted);font-size:12px}
-.dshc-walkthrough li {flex:1;min-width:0;padding-top:6px;border-top:3px solid var(--group-line)}
-.dshc-walkthrough li[data-reached] {border-color:#739cfa}
-.dshc-walkthrough li[aria-current] {border-color:#315bed;color:var(--group-ink);font-weight:650}
-.dshc-walkthrough h3 {margin:0;font-size:clamp(18px,2vw,23px);line-height:1.25;text-wrap:balance}
-.dshc-walkthrough p {margin:4px 0 0}
-.dshc-walkthrough article,.dshc-walkthrough header {display:flex;gap:11px;align-items:flex-start}
-.dshc-walkthrough header {align-items:center}
-.dshc-walkthrough article p,.dshc-walkthrough .dshc-example {background:var(--group-well);padding:10px 12px;border-radius:4px 12px 12px}
-.dshc-walkthrough .dshc-example {border-radius:12px;background:color-mix(in srgb,#739cfa 11%,var(--group-sheet));padding:15px}
-.dshc-walkthrough .dshc-tag {margin-inline-start:6px}
-.dshc-walkthrough small {color:var(--group-muted);font-size:12px}
-.dshc-walkthrough footer {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dshc-walkthrough footer .dshc-text-btn {margin-inline-end:auto}
-.dshc-first-use .dshc-btn-primary {background:#315bed;color:#fff;border-color:transparent}
-.dshc-first-use .dshc-btn-primary:hover:not(:disabled) {background:#224ad4}
-.dshc-walkthrough :focus-visible,.dshc-room-template :focus-visible {outline:2px solid #739cfa;outline-offset:2px}
-.dshc-profile-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.dshc-avatar-dialog-choices {display:flex;gap:8px;flex-wrap:wrap}
-.dshc-reply-avatar {display:grid;place-items:center;width:32px;height:32px;border:0;padding:0;background:none;border-radius:50%;corner-shape:round;cursor:pointer}
-.dshc-reply-avatar:hover,.dshc-reply-avatar:focus-visible {outline:2px solid #7095ef;outline-offset:2px}
-.dshc-group-reply-name {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dshc-group-progress {display:grid;grid-template-columns:minmax(0,1fr);justify-self:start;min-width:0;gap:4px;margin-inline-start:44px;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1,#dbe2eb);border-radius:10px}
-.dshc-group-progress>div {display:flex;flex-wrap:wrap;gap:8px}
-.dshc-group-progress p,.dshc-delivery-failure p {margin:0}
-.dshc-group-progress button,.dshc-delivery-failure button {justify-self:start;padding-inline:0;color:inherit;text-decoration:underline;text-underline-offset:2px}
-.dshc-delivery-failure {display:grid;gap:4px}
-.dshc-bot-card {width:min(314px,calc(100vw - 16px))}
-.dshc-bot-card dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding-block:8px;border-block:1px solid var(--group-line)}
-.dshc-bot-card dt {color:var(--group-muted)}
-.dshc-bot-card dd {margin:0;overflow-wrap:anywhere}
-.dshc-bot-card footer {justify-content:flex-start}
-.dshc-bot-picks:has(.dshc-bot-search) {max-height:260px;overflow:auto}
-:is(.dshc-conductor-dock,.dshc-bot-card,.dshc-room-page) :is(button,input):focus-visible {outline:2px solid #7095ef;outline-offset:-2px}
-.dshc-dock-search input:focus-visible {outline:none}
-@media(max-width:480px) { .dshc-profile-grid {grid-template-columns:1fr} }
-.dshc-page {
-  height: 100%; overflow: auto; box-sizing: border-box;
-  padding: calc(var(--dsh-frame-top-clearance, 48px) + 20px) 40px 40px;
-  color: var(--dsw-alias-label-primary, #0f1115);
-  font-family: var(--dsw-font-family, -apple-system, "PingFang SC", system-ui, sans-serif);
-}
-.dshc-inner { max-width: 1120px; margin: 0 auto; }
-.dshc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.dshc-headline { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.dshc-headtext h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
-.dshc-headtext p { margin: 6px 0 0; font-size: 13px; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.dshc-chip {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
-  color: var(--dsw-alias-label-secondary, #5c6169);
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-  border-radius: 999px;corner-shape:round; padding: 3px 10px;
-}
-.dshc-dot { width: 7px; height: 7px; border-radius: 50%;corner-shape:round; background: var(--dshc-status, #8b949e); box-shadow: 0 0 0 2px var(--dshc-status-soft, rgba(139,148,158,.22)); }
-.dshc-header-actions { display: flex; align-items: center; gap: 10px; flex: none; }
-.dshc-settings {
-  display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap;
-  color: var(--dsw-alias-label-tertiary, #81858c);
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-  border-radius: 999px;corner-shape:round; padding: 4px 6px 4px 12px;
-}
-.dshc-settings input {
-  width: 54px; font: inherit; font-size: 12px; text-align: right; box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 7px;
-  background: var(--dsw-alias-bg-base, #fff); color: inherit; padding: 3px 6px; outline: none;
-}
-.dshc-settings input:focus { border-color: var(--dsw-alias-label-secondary, #5c6169); }
-.dshc-btn {
-  font: inherit; font-size: 12.5px; cursor: pointer; border-radius: 8px; padding: 5px 12px;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12));
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.02));
-  color: var(--dsw-alias-label-primary, #0f1115);
-  transition: background .15s ease, border-color .15s ease;
-}
-.dshc-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.05)); }
-.dshc-btn:disabled { opacity: .55; cursor: default; }
-.dshc-btn-primary { background: var(--dsw-alias-button-primary-fill, #0f1115); color: var(--dsw-alias-label-primary-foreground, #fff); border-color: transparent; }
-.dshc-btn-danger { color: #e5534b; border-color: rgba(229,83,75,.35); }
-.dshc-banner {
-  margin-top: 16px; padding: 10px 14px; border-radius: 10px; font-size: 12.5px;
-  color: var(--dsw-alias-state-error-primary, #b23b34);
-  background: rgba(229,83,75,.09);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5534b) 9%, transparent);
-  border: 1px solid rgba(229,83,75,.24);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5534b) 24%, transparent);
-}
-.dshc-notice {
-  margin-top: 16px; padding: 8px 14px; border-radius: 10px; font-size: 12.5px;
-  color: var(--dsw-alias-label-secondary, #5c6169);
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-}
-.dshc-section-title {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  margin: 30px 0 12px;
-}
-.dshc-section-title h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.dshc-section-title span { font-size: 12px; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.dshc-card {
-  position: relative; display: flex; flex-direction: column; gap: 9px;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12));
-  border-radius: 14px; padding: 14px; overflow: hidden;
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.03));
-  transition: border-color .16s ease, box-shadow .16s ease;
-}
-.dshc-card[data-status="running"] {
-  border-color: rgba(57,185,128,.55);
-  box-shadow: inset 0 0 0 1px rgba(57,185,128,.16), 0 0 26px rgba(57,185,128,.08);
-}
-.dshc-card[data-status="failed"] { border-color: rgba(229,83,75,.38); }
-.dshc-card[data-status="terminated"] { border-color: rgba(217,119,87,.42); }
-.dshc-cardhead { display: flex; align-items: center; gap: 10px; }
-.dshc-id { min-width: 0; flex: 1; }
-.dshc-name { font-size: 14px; font-weight: 600; line-height: 1.25; }
-.dshc-callsign { margin-top: 1px; font-size: 11px; color: var(--dsw-alias-label-tertiary, #81858c); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.dshc-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11.5px; font-weight: 500; border-radius: 999px;corner-shape:round; padding: 2px 9px;
-  color: var(--dshc-status, #8b949e);
-  background: var(--dshc-status-soft, rgba(139,148,158,.13));
-  border: 1px solid var(--dshc-status-ring, rgba(139,148,158,.32));
-}
-.dshc-pill .dshc-dot { width: 6px; height: 6px; box-shadow: none; }
-.dshc-task {
-  font-size: 12.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary, #5c6169);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  min-height: 39px;
-}
-.dshc-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-tail {
-  margin: 0; padding: 8px 10px; max-height: 52px; overflow: hidden; white-space: pre-wrap; word-break: break-all;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5;
-  color: var(--dsw-alias-label-caption, #8b9097);
-  background: var(--dsw-alias-bg-base, rgba(0,0,0,.03));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); border-radius: 8px;
-}
-.dshc-tail-empty { color: var(--dsw-alias-label-caption, #a6abb2); font-style: normal; }
-.dshc-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 2px; }
-.dshc-actions-hint { font-size: 11.5px; color: var(--dsw-alias-label-caption, #a6abb2); }
-.dshc-log {
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06));
-  border-radius: 14px; overflow: hidden;
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.02));
-}
-.dshc-logrow {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  padding: 10px 14px; border: 0; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.05));
-  background: none; color: inherit; font: inherit; cursor: pointer;
-}
-.dshc-logrow:last-child { border-bottom: 0; }
-.dshc-logrow:hover { background: var(--dsw-alias-bg-base, rgba(0,0,0,.04)); }
-.dshc-logtime {
-  flex: none; width: 68px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px; color: var(--dsw-alias-label-tertiary, #81858c);
-}
-.dshc-logtext { flex: 1; min-width: 0; font-size: 12.5px; }
-.dshc-logtext b { font-weight: 600; }
-.dshc-logtext span { color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-logrow .dshc-pill { font-size: 11px; }
-.dshc-empty { padding: 26px 14px; text-align: center; font-size: 13px; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-foot { margin-top: 26px; font-size: 11.5px; color: var(--dsw-alias-label-caption, #a6abb2); text-align: center; }
-.dshc-mask {
-  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-  background: rgba(8, 14, 20, .42); backdrop-filter: blur(2px); padding: 24px;
-}
-.dshc-drawer {
-  width: min(760px, 94vw); max-height: 86vh; overflow: auto; box-sizing: border-box;
-  background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-2, #fff)); color: var(--dsw-alias-label-primary, #0f1115);
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12)); border-radius: 16px;
-  box-shadow: 0 28px 70px rgba(0,0,0,.32); padding: 20px 22px;
-}
-.dshc-drawer-head { display: flex; align-items: center; gap: 12px; }
-.dshc-drawer-head h3 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; }
-.dshc-drawer-head .dshc-btn { flex: none; }
-.dshc-kv { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin-top: 16px; font-size: 12.5px; }
-.dshc-kv dt { color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-kv dd { margin: 0; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-.dshc-block { margin-top: 16px; }
-.dshc-block h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--dsw-alias-label-secondary, #5c6169); }
-.dshc-block pre {
-  margin: 0; max-height: 220px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; word-break: break-all;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.55;
-  color: var(--dsw-alias-label-secondary, #5c6169);
-  background: var(--dsw-alias-bg-base, rgba(0,0,0,.03));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.07)); border-radius: 9px;
-}
-.dshc-taskquote {
-  margin: 0; padding: 10px 12px; font-size: 12.5px; line-height: 1.65;
-  color: var(--dsw-alias-label-secondary, #5c6169);
-  background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.03));
-  border-left: 3px solid var(--dsw-alias-border-l3, rgba(0,0,0,.18)); border-radius: 0 8px 8px 0;
-  max-height: 160px; overflow: auto;
-}
-@media (max-width: 760px) {
-  .dshc-page { padding: calc(var(--dsh-frame-top-clearance, 48px) + 14px) 18px 30px; }
-  .dshc-head { flex-direction: column; }
-}
-
-/* Naval field journal: retain host theme tokens for the working surfaces. */
-.dshc-page { padding-left: 36px; padding-right: 36px; }
-.dshc-inner { max-width: 1380px; }
-.dshc-head { position: relative; overflow: hidden; align-items: center; min-height: 184px; padding: 26px 30px; border-radius: 20px; color: #f4f8f7; background: radial-gradient(ellipse at 17% 5%, #2a6873 0, transparent 42%), linear-gradient(115deg, #102d3a, #0c2333 68%, #163e4a); box-shadow: 0 18px 42px rgba(14,42,53,.16); }
-.dshc-head::after { content: ''; position: absolute; right: -90px; bottom: -160px; width: 380px; height: 380px; border: 1px solid rgba(173,224,221,.16); border-radius: 50%;corner-shape:round; box-shadow: 0 0 0 35px rgba(173,224,221,.035), 0 0 0 70px rgba(173,224,221,.025), 0 0 0 105px rgba(173,224,221,.02); pointer-events: none; }
-.dshc-headline, .dshc-header-actions { position: relative; z-index: 1; }
-.dshc-headline { gap: 22px; }
-.dshc-captain-wrap { position: relative; flex: none; display: block; }
-.dshc-captain-wrap .dshc-mascot { position: absolute; inset: 0; width: 100%; height: 100%; }
-.dshc-captain { position: absolute; z-index: 1; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 18px rgba(0,0,0,.24)); }
-.dshc-eyebrow, .dshc-section-kicker { font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .16em; }
-.dshc-eyebrow { color: #90c6c4; margin-bottom: 10px; }
-.dshc-headtext h1 { font-size: 27px; font-weight: 700; letter-spacing: .04em; }
-.dshc-headtext p { color: #b4ccce; margin-top: 7px; }
-.dshc-chips { margin-top: 16px; }
-.dshc-chip { color: #edf7f4; border-color: rgba(218,246,240,.14); background: rgba(255,255,255,.08); padding: 5px 10px; }
-.dshc-header-actions { align-self: flex-end; flex-wrap: wrap; justify-content: flex-end; }
-.dshc-head .dshc-settings { color: #d4e6e3; background: rgba(5,24,32,.34); border-color: rgba(218,246,240,.16); }
-.dshc-head .dshc-settings input { background: rgba(255,255,255,.10); color: white; border-color: rgba(255,255,255,.17); }
-.dshc-head .dshc-btn { color: #e7f3f1; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.17); }
-.dshc-head .dshc-btn-primary { background: #d7ede3; color: #123b3d; border-color: transparent; }
-.dshc-head .dshc-btn:hover:not(:disabled) { background: #badbd1; color: #123b3d; }
-.dshc-section-title { align-items: end; margin: 34px 2px 14px; }
-.dshc-section-title h2 { font-size: 19px; margin-top: 6px; letter-spacing: .02em; }
-.dshc-section-kicker { color: var(--dsw-alias-label-tertiary, #508b8c); color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #508b8c) 72%, var(--dsw-alias-label-primary, #0f1115)); }
-.dshc-section-title > span { font: 600 10px/1.2 ui-monospace, monospace; letter-spacing: .12em; }
-.dshc-fleet { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.dshc-card { min-width: 0; gap: 11px; padding: 16px; border-radius: 14px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-2, #fff)); box-shadow: 0 3px 14px rgba(17,43,52,.035); }
-.dshc-card::before { content: ''; position: absolute; top: 0; left: 16px; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--crew-accent, #87a7a4); opacity: .85; }
-.dshc-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.16); }
-.dshc-card { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
-.dshc-card[data-status="running"] { border-color: #65bfa7; box-shadow: 0 0 0 1px rgba(57,185,128,.12), 0 10px 24px rgba(57,185,128,.10); }
-.dshc-card[data-status="running"] .dshc-avatar { animation: dshc-float 2.8s ease-in-out infinite; }
-.dshc-card[data-status="running"] .dshc-pill .dshc-dot { animation: dshc-pulse 1.6s ease-in-out infinite; }
-.dshc-cardhead { gap: 12px; }
-.dshc-name { font-size: 14px; }
-.dshc-callsign { margin-top: 4px; font-size: 10px; letter-spacing: .04em; }
-.dshc-task { min-height: 0; line-height: 1.55; }
-.dshc-card[data-status="idle"] .dshc-meta { display: none; }
-.dshc-card[data-status="idle"] .dshc-actions { padding-top: 0; border-top: 0; }
-.dshc-actions { border-top: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.06)); padding-top: 10px; }
-.dshc-actions-hint { color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-availability { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-availability-dot { width: 6px; height: 6px; flex: none; border-radius: 50%;corner-shape:round; background: #d3a35a; }
-.dshc-availability[data-availability="available"] .dshc-availability-dot { background: #39b980; }
-.dshc-availability[data-availability="loading"] .dshc-availability-dot { background: #9aa4ad; }
-.dshc-dispatch {
-  color: var(--dsw-alias-state-success-primary, #16745f);
-  border-color: rgba(42,155,126,.3);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2a9b7e) 30%, transparent);
-  background: rgba(68,177,143,.08);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #44b18f) 10%, transparent);
-}
-.dshc-action-dialog { width: min(560px, 94vw); }
-.dshc-dialog-intro { font-size: 13px; line-height: 1.65; color: var(--dsw-alias-label-secondary, #5c6169); margin: 18px 0; }
-.dshc-dialog-note { font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-tertiary, #81858c); }
-.dshc-skill-choice { display: flex; align-items: center; gap: 12px; border: 1px solid rgba(52,151,131,.35); background: rgba(64,171,146,.07); border-radius: 12px; padding: 13px; }
-.dshc-skill-choice small, .dshc-skill-choice b, .dshc-install small { display: block; }
-.dshc-skill-choice small, .dshc-install small { font-size: 11px; color: var(--dsw-alias-label-tertiary, #81858c); margin-bottom: 4px; }
-.dshc-skill-choice b { font-size: 13px; }
-.dshc-skill-symbol { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #d8eee7); color: var(--dsw-alias-state-success-primary, #247f6a); }
-.dshc-install { padding: 10px 12px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(0,0,0,.035)); overflow-wrap: anywhere; font-size: 12px; }
-.dshc-task-label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 600; }
-.dshc-task-input { box-sizing: border-box; width: 100%; resize: vertical; min-height: 120px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.15)); border-radius: 10px; padding: 12px; font: inherit; font-size: 13px; line-height: 1.6; background: var(--dsw-alias-bg-base, #fff); color: inherit; }
-.dshc-task-input:focus-visible { outline: 2px solid #51bda9; outline-offset: 2px; }
-.dshc-timeout-field { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; }
-.dshc-timeout-field select { min-height: 32px; padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.15)); border-radius: 8px; background: var(--dsw-alias-bg-base, #fff); font: inherit; color: inherit; }
-.dshc-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.dshc-log { border-radius: 14px; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-2, #fff)); }
-.dshc-empty { padding: 30px 20px; }
-.dshc-foot { text-align: left; margin: 26px 2px; }
-.dshc-btn:focus-visible, .dshc-logrow:focus-visible, .dshc-settings input:focus-visible { outline: 2px solid #51bda9; outline-offset: 2px; }
-@keyframes dshc-float { 50% { transform: translateY(-3px); } }
-@keyframes dshc-pulse { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .dshc-card, .dshc-avatar, .dshc-dot { animation: none !important; transition: none !important; } }
-@media (max-width: 900px) { .dshc-head { align-items: flex-start; flex-direction: column; gap: 18px; } .dshc-header-actions { align-self: flex-start; justify-content: flex-start; } }
-@media (max-width: 760px) { .dshc-page { padding-left: 18px; padding-right: 18px; } .dshc-head { padding: 22px; } .dshc-headline { gap: 12px; } .dshc-captain-wrap { width: 88px !important; height: 88px !important; } .dshc-headtext h1 { font-size: 22px; } .dshc-settings { white-space: normal; flex-wrap: wrap; } .dshc-fleet { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); } }
-
-.dshc-tabs { display:flex; gap:4px; margin:24px 0 4px; border-bottom:1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.08)); }
-.dshc-tab { font:inherit; font-size:13px; padding:8px 14px; border:none; background:none; cursor:pointer; color:var(--dsw-alias-label-tertiary,#81858c); border-bottom:2px solid transparent; margin-bottom:-1px; }
-.dshc-tab[data-active="true"] { color:var(--dsw-alias-label-primary,#0f1115); border-bottom-color:var(--dsw-alias-label-primary,#0f1115); font-weight:600; }
-.dshc-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:54px; border-bottom:1px solid var(--dsw-alias-border-l2,#cbd9d8); }
-.dshc-brand { display:flex; align-items:center; gap:8px; min-width:0; }
-.dshc-brand h1 { font:700 18px/1.25 var(--dsw-font-family,system-ui); margin:0; letter-spacing:.02em; }
-.dshc-brand .dshc-captain-wrap { width:38px !important; height:38px !important; }
-.dshc-bar .dshc-tabs { margin:0; border:0; }
-.dshc-bar .dshc-tab { margin:0; border:0; border-radius:8px; padding:7px 12px; }
-.dshc-bar .dshc-tab[data-active="true"] { color:var(--dsw-alias-label-primary,#173f44); background:var(--dsw-alias-bg-layer-2,#e5f0ec); }
-.dshc-page { padding:calc(var(--dsh-frame-top-clearance,48px) + 4px) clamp(12px,2.4vw,32px) 16px; }
-.dshc-portraits button { box-sizing:border-box;width:40px;height:40px;display:inline-flex; justify-content:center; align-items:center; background:none; color:inherit; border:1px solid transparent; border-radius:50%;corner-shape:round; cursor:pointer; padding:2px; }
-.dshc-portraits button:hover {background:var(--group-well)}
-.dshc-avatar-dialog-choices button[aria-pressed="true"],.dshc-portraits button[aria-pressed="true"] {border-color:#5684f7;box-shadow:0 0 0 1px #5684f7}
-.dshc-portraits button:focus-visible {outline:2px solid #5684f7;outline-offset:1px}
-.dshc-portrait-groups {display:flex;flex-wrap:wrap;gap:16px 20px}
-.dshc-portraits {display:grid;grid-template-columns:repeat(3,40px);gap:9px;margin-top:10px}
-.dshc-portrait-groups>div+div .dshc-portraits {grid-template-columns:repeat(4,40px)}
-.dshc-portrait-groups>div+div {padding-inline-start:20px;border-inline-start:1px solid var(--group-line)}
-@media(max-width:460px) {
-  .dshc-portrait-groups {flex-direction:column}
-  .dshc-portrait-groups .dshc-portraits,.dshc-portrait-groups>div+div .dshc-portraits {grid-template-columns:repeat(auto-fit,minmax(40px,1fr));justify-items:center;max-width:288px}
-  .dshc-portrait-groups>div+div {padding-inline-start:0;border-inline-start:0}
-}
-.dshc-fleet-tools { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:12px 0; }
-@media(max-width:720px) { .dshc-brand h1 { font-size:16px; } .dshc-bar .dshc-tab { padding:7px 8px; } }
-      `
-      if (existing === null) document.head.appendChild(style)
+      style.rel = 'stylesheet'
+      style.href = '/conductor/client.css'
+      style.fetchPriority = 'high'
+      style.onerror = () => style.remove()
+      if (existing) existing.replaceWith(style)
+      else document.head.appendChild(style)
     }
 
     /* ------------------------------ artwork ------------------------------ */
@@ -2633,18 +1902,24 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 
     function useNativeData(sessionId, enabled = true, view = 'view') {
       const [data, setData] = React.useState(null)
-      const [notice, setNotice] = React.useState('')
-      const [busy, setBusy] = React.useState(false)
-      const inFlight = React.useRef(false)
+      const controls = useNativeCommand()
+      const { setNotice } = controls
       React.useEffect(() => {
         if (!enabled) return
         let live = true
         let revision = 0
+        // Reset the token on each mount or session change. A late response must
+        // never advance the token without applying the corresponding snapshot.
+        let ifRevision = ''
         const load = async () => {
           const request = ++revision
           try {
-            const result = sessionId ? await nativePost(view, { roomId: sessionId }) : await api('/native/list')
-            if (live && request === revision) setData(result)
+            const result = sessionId ? await nativePost(view === 'header' ? 'view' : view, {
+              roomId: sessionId, ifRevision, ...(view === 'header' && { headerOnly: true }),
+            }) : await api('/native/list')
+            if (!live || request !== revision || result.unchanged) return
+            ifRevision = result.revision || ''
+            setData(result)
           } catch (error) {
             if (live && request === revision) setNotice(error.message)
           }
@@ -2658,6 +1933,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           roomChanges.delete(load)
         }
       }, [sessionId, enabled, view])
+      return { data, ...controls }
+    }
+
+    function useNativeCommand() {
+      const [notice, setNotice] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const inFlight = React.useRef(false)
       const run = async (action, payload) => {
         if (inFlight.current) return null
         inFlight.current = true
@@ -2669,7 +1951,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           return result
         } catch (e) { setNotice(e.message); return null } finally { inFlight.current = false; setBusy(false) }
       }
-      return { data, notice, busy, run }
+      return { notice, setNotice, busy, run }
     }
 
     function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot }) {
@@ -2875,47 +2157,195 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))))
     }
 
+    function reviewText(paragraphs) {
+      return paragraphs.map((item, index, all) =>
+        item.text + (index === all.length - 1 ? '' : item.separator ?? '\n\n')).join('')
+    }
+
+    function reviewComparison(before, after, proposed) {
+      // Highlight one changed span without splitting emoji or combining marks.
+      const segmenter = Intl.Segmenter && new Intl.Segmenter()
+      const split = text => segmenter ? Array.from(segmenter.segment(text), item => item.segment) : Array.from(text)
+      const a = split(before), b = split(after)
+      const limit = Math.min(a.length, b.length)
+      let start = 0, tail = 0
+      while (start < limit && a[start] === b[start]) start++
+      while (tail < limit - start && a.at(-tail - 1) === b.at(-tail - 1)) tail++
+      const row = (parts, tag, label) => h('div', null, h('small', null, label),
+        h('span', { className: 'dshc-review-text' }, parts.slice(0, start).join(''),
+          h(tag, null, parts.slice(start, parts.length - tail).join('')), parts.slice(parts.length - tail).join('')))
+      return h('div', { className: 'dshc-review-v11-compare' }, row(a, 'del', t('原文')), row(b, 'ins', t(proposed ? '建议改文' : '修改后')))
+    }
+
+    function reviewComposer(host, roomId) {
+      const scope = host.get?.('sessions')?.scope?.(roomId)
+      const editor = scope && host.get?.('conversation')?.input?.for?.(scope)
+      const state = editor?.state?.getSnapshot()
+      const document = editor?.draftSnapshot
+      // An empty plain-text draft may still route to a CLI or carry a file chip.
+      const occupied = !state || state.draft?.trim() || state.occurrences?.length || state.command ||
+        (state.phase && state.phase !== 'plain') || document?.text?.trim() || document?.command ||
+        document?.references?.length || document?.quotes?.length
+      return { editor, revision: state?.draftRev, occupied }
+    }
+
     function RoomReview({ room, host, draftSource }) {
       const { data, busy, notice, run } = useNativeData(room.id, true, 'review-view')
+      const delivery = draftSource?.roundKey ? draftSource : null
       const [draftId, setDraftId] = React.useState('')
-      const [paragraphId, setParagraphId] = React.useState('')
-      const [addingDraft, setAddingDraft] = React.useState(Boolean(draftSource))
+      const [paragraphId, setParagraphId] = React.useState(delivery?.paragraphId || '')
+      const [adding, setAdding] = React.useState(delivery || typeof draftSource === 'string' ? 'source' : '')
       const [noteRevision, setNoteRevision] = React.useState(null)
       const [replyTo, setReplyTo] = React.useState(null)
-      const [reviewerId, setReviewer] = React.useState(room.leadId)
+      const [editing, setEditing] = React.useState(null)
+      const [routing, setRouting] = React.useState(null)
+      const [copied, setCopied] = React.useState('')
       const [error, setError] = React.useState('')
       const reviews = data?.room.reviews || []
       const archived = data?.room.archivedReviews || []
-      const draft = reviews.find(item => item.id === draftId) || reviews.at(-1)
-      const selected = draft?.paragraphs.find(item => item.id === paragraphId) || draft?.paragraphs[0]
+      const linked = delivery && reviews.find(item => item.roundKey === delivery.roundKey)
+      const addingDraft = adding === 'new' || (adding === 'source' && Boolean(data) && !linked)
+      const draft = reviews.find(item => item.id === draftId) || linked || reviews.at(-1)
+      const evidence = draft?.roundKey && room.recentDeliveries?.find(item => item.key === draft.roundKey)
+      const version = draft?.version || 1
+      const confirmed = draft?.confirmedVersion === version
+      const pending = item => item.notes.some(n => n.replacement && !n.accepted && !n.undone && n.revision === item.revision)
+      const selected = draft?.paragraphs.find(item => item.id === paragraphId) || draft?.paragraphs.find(pending)
+        || draft?.paragraphs.find(item => item.id === draft.changedId) || draft?.paragraphs[0]
       const index = draft?.paragraphs.indexOf(selected)
       const reviewers = room.members.filter(bot => bot.kind !== 'cli')
-      const reviewer = reviewers.find(bot => bot.id === reviewerId) || reviewers[0]
-      const changeParagraph = id => { setParagraphId(id); setReplyTo(null); setNoteRevision(null) }
-      const update = (action, fields) => run(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...fields })
+      const roster = JSON.stringify(room.members.map(bot => [bot.id, bot.kind, bot.mention]))
+      const current = React.useRef(null)
+      React.useEffect(() => {
+        // Only preload the parser. Validation and insertion happen together on a
+        // fresh click, never in an import callback after the dialog was closed.
+        if (!editing?.botId || routing !== null) return
+        let live = true
+        recipientModule ??= import('/conductor/conductor-recipients.js')
+        recipientModule.then(module => { if (live) setRouting(module) }, () => { if (live) setRouting(false) })
+        return () => { live = false }
+      }, [editing?.botId, routing])
+      React.useEffect(() => {
+        // Keep the same paragraph in focus while comments arrive or a suggestion is accepted.
+        if (!selected) return
+        setDraftId(draft.id)
+        setParagraphId(selected.id)
+        const button = current.current
+        if (!button) return
+        const list = button.parentNode
+        const top = button.offsetTop - list.offsetTop
+        if (top < list.scrollTop || top + button.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top
+      }, [draft?.id, selected?.id])
+      React.useEffect(() => {
+        if (!copied) return
+        const timer = setTimeout(() => setCopied(''), 1800)
+        return () => clearTimeout(timer)
+      }, [copied])
+      const changeParagraph = id => { setParagraphId(id); setReplyTo(null); setNoteRevision(null); setError('') }
+      const update = (action, fields) => {
+        setError('')
+        return run(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...fields })
+      }
+      const { confirm, invitation } = useDraftConfirmation(room, { reviewId: draft?.id, version }, confirmed, update)
+      if (data?.room.projectEpoch != null && data.room.projectEpoch !== room.projectEpoch) {
+        return h('p', { role: 'alert', className: 'dshc-group-error' }, t('项目关联已变更，请刷新后重试'))
+      }
       const submit = (event, action, fields, done) => {
         event.preventDefault()
-        return update(action, { ...Object.fromEntries(new FormData(event.currentTarget)), ...fields }).then(result => {
+        const values = Object.fromEntries(new FormData(event.currentTarget))
+        if (values.replacement && /\n[\t \r]*\n/.test(values.replacement.trim())) {
+          setError(t('请保留为一个段落，去掉段间空行。'))
+          return
+        }
+        return update(action, { ...values, ...fields }).then(result => {
           if (result) done(result)
         })
       }
-      const askForReview = async () => {
-        if (!reviewer || !selected) return
+      const copy = async () => {
         setError('')
         try {
-          const prompt = '@' + reviewer.mention + ' ' + t(
-            '请审校本群稿件第 {n} 段。先用 conductor_review_paragraph 读取该段落（paragraphId: {id}），再用 conductor_review_note 写入具体意见。可以附上完整的替换段落，最后只在群里确认批注已留下。',
-            { n: index + 1, id: selected.id })
+          await navigator.clipboard.writeText(reviewText(draft.paragraphs))
+          setCopied(draft.id + '/' + version)
+        } catch { setError(t('复制失败，请手动复制正文。')) }
+      }
+      const openEdit = bot => {
+        changeParagraph(selected.id)
+        setEditing({ id: selected.id, revision: selected.revision, text: selected.text, value: bot ? '' : selected.text,
+          ...(bot && { botId: bot.id, roster, epoch: room.projectEpoch, composer: reviewComposer(host, room.id) }) })
+      }
+      const closeEdit = () => { setEditing(null); setError('') }
+      const changed = editing && (editing.id !== selected?.id || editing.revision !== selected.revision)
+      const invalid = editing && !editing.botId && /\n[\t \r]*\n/.test(editing.value.trim())
+      const reviewer = reviewers.find(bot => bot.id === editing?.botId)
+      const waiting = editing?.botId && editing.value.includes('@') && routing === null
+      const saveEdit = async event => {
+        event.preventDefault()
+        if (changed || invalid || busy || waiting || event.currentTarget?.isConnected === false) return
+        if (!editing.botId) {
+          if (await update('review-edit', { paragraphId: editing.id, revision: editing.revision, replacement: editing.value.trim() })) closeEdit()
+          return
+        }
+        if (!reviewer) return
+        setError('')
+        try {
+          if (room.projectEpoch !== editing.epoch) throw Error(t('项目关联已变更，请刷新后重试'))
+          if (roster !== editing.roster) throw Error(t('点名的 Bot 已变更，请重新选择。'))
+          const request = editing.value.trim()
+          // A short, visible reference is enough to bind this request to one
+          // paragraph. The worker gets tool instructions in its private context.
+          const shortId = draft.id.slice(0, 8)
+          const ref = reviews.some(item => item.id !== draft.id && item.id.startsWith(shortId)) ? draft.id : shortId
+          const prompt = '@' + reviewer.mention + ' ' + t('【稿件 #{id} · v{version} · 第 {n} 段】',
+            { id: ref, version, n: index + 1 }) + ' ' + t(editing.comment
+            ? '请只写批注，不附改文。'
+            : '请只修改这一段，保留其他内容。') + (request ? '\n' + request : '')
+          if (request.includes('@')) {
+            if (!routing) throw Error(t('recipients.unavailable'))
+            const ids = routing.draftRecipients(prompt, room.members, null)
+            if (ids.length !== 1 || ids[0] !== reviewer.id) throw Error(t('修改要求中请勿点名其他成员。'))
+          }
+          const composer = reviewComposer(host, room.id)
+          if (composer.occupied) throw Error(t('请先处理群聊发送栏里的内容。'))
+          if (composer.editor !== editing.composer.editor || composer.revision !== editing.composer.revision) {
+            throw Error(t('草稿已变化，请重新选择。'))
+          }
           appendRoomDraft(host, room.id, prompt)
           await openNativeRoom(host, room.id)
+          closeEdit()
         } catch (failure) { setError(failure.message) }
       }
-      const source = draftSource || ''
+      const source = adding === 'source' ? (delivery ? delivery.text : draftSource) : ''
+      const undo = selected?.undo?.revision === selected?.revision ? selected?.undo : null
+      const activeNote = note => note.id === undo?.noteId || (!note.accepted && !note.undone && note.revision === selected.revision)
+      const earlier = selected?.notes.filter(note => !activeNote(note)) || []
+      const renderNote = note => {
+        const bot = room.members.find(item => item.id === note.botId)
+        const latest = undo?.noteId === note.id
+        const applicable = !note.accepted && !note.undone && note.revision === selected.revision && note.replacement
+        const status = note.undone ? t('已撤回') : note.accepted ? t('已改') : !activeNote(note) ? t('旧版本') : applicable ? t('待确认') : t('建议')
+        return h('article', { key: note.id, className: 'dshc-review-note', 'data-accepted': note.accepted || undefined },
+          h('header', null, bot && h(BotAvatar, { bot, size: 22 }),
+            h('strong', null, bot ? botLabel(bot) : note.botId ? t('已离群的 Bot') : t('你')), h('small', { className: 'dshc-tag' }, status)),
+          !note.manual && h('p', { className: 'dshc-review-text' }, note.text),
+          latest ? reviewComparison(undo.text, selected.text, false) : applicable ? reviewComparison(selected.text, note.replacement, true)
+            : note.replacement && h('blockquote', { className: 'dshc-review-text' }, note.replacement),
+          ...note.replies.map(reply => h('p', { key: reply.id, className: 'dshc-review-text' }, h('strong', null, t('你 ')), reply.text)),
+          h('div', { className: 'dshc-review-v11-actions' },
+            applicable && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
+              onClick: () => update('review-accept', { paragraphId: selected.id, noteId: note.id }) }, t('采纳')),
+            latest && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
+              onClick: () => update('review-undo', { paragraphId: selected.id, noteId: note.id, revision: undo.revision }) }, t('撤回这次修改')),
+            h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setNoteRevision(null); setReplyTo(note.id) } }, t('回复'))),
+          replyTo === note.id && h('form', { className: 'dshc-profile-form dshc-review-form',
+            onSubmit: event => submit(event, 'review-reply', { paragraphId: selected.id, noteId: note.id }, () => setReplyTo(null)) },
+            h('label', null, t('续批'), h('textarea', { name: 'text', maxLength: 2000, required: true, rows: 2, autoFocus: true })),
+            h('button', { className: 'dshc-btn', disabled: busy }, t('保存回复'))))
+      }
       return h('section', { className: 'dshc-review', 'aria-label': t('稿件批点') },
-        h('header', { className: 'dshc-review-head' },
+        h('header', { className: 'dshc-review-head dshc-review-v11-bar' },
           draft && h('label', null, t('审校稿'), h('select', { value: draft.id, onChange: event => { setDraftId(event.target.value); changeParagraph('') } },
             ...reviews.map(item => option(item.id, item.title)))),
-          h('button', { type: 'button', className: 'dshc-btn', onClick: () => setAddingDraft(true) }, t('＋ 添加审校稿'))),
+          h('button', { type: 'button', className: 'dshc-btn', onClick: () => setAdding('new') }, t('＋ 添加审校稿'))),
         !data && h('p', { role: 'status' }, notice || t('正在读取稿件…')),
         archived.length > 0 && h('details', { className: 'dshc-review-notes' },
           h('summary', null, t('历史审校稿（只读）'), ' · ', archived.length),
@@ -2924,58 +2354,82 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             ...item.paragraphs.map(section => h('section', { key: section.id },
               h('p', { className: 'dshc-review-text' }, section.text),
               ...section.notes.map(note => h('blockquote', { key: note.id, className: 'dshc-review-text' },
-                h('p', null, note.text),
-                note.replacement && h('p', null, note.accepted ? t('已改') : t('建议'), ' · ', note.replacement),
+                h('p', null, note.manual ? t('自己改') : note.text),
+                note.replacement && h('p', null, note.undone ? t('已撤回') : note.accepted ? t('已改') : t('建议'), ' · ', note.replacement),
                 ...note.replies.map(reply => h('p', { key: reply.id }, t('你 '), reply.text))))))))),
         data && !draft && h('p', null, t('粘贴一份稿件，或从 Bot 的长回复中选稿。按空行分段，批注会附在对应段落。')),
-        addingDraft && h(Dialog, { title: t('添加审校稿'), close: () => setAddingDraft(false) },
-          h('form', { className: 'dshc-profile-form', onSubmit: event => submit(event, 'review-create', {}, result => {
-            setDraftId(result.reviewId); changeParagraph(''); setAddingDraft(false)
-          }) },
-          h('label', null, t('稿件名称'), h('input', { name: 'title', maxLength: 80 })),
+        addingDraft && h(Dialog, { title: t('添加审校稿'), close: () => setAdding('') },
+          h('form', { className: 'dshc-profile-form', onSubmit: event => submit(event, 'review-create',
+            adding === 'source' && delivery ? { roundKey: delivery.roundKey, deliveryId: delivery.deliveryId } : {}, result => {
+              setDraftId(result.reviewId); changeParagraph(''); setAdding('')
+            }) },
+          h('label', null, t('稿件名称'), h('input', { name: 'title', maxLength: 80, defaultValue: adding === 'source' ? delivery?.title : '' })),
           h('label', null, t('稿件正文'), h('textarea', { name: 'text', maxLength: 24000, rows: 9, required: true, defaultValue: source,
+            readOnly: adding === 'source' && Boolean(delivery),
             placeholder: t('粘贴正文，用空行分段') })),
           notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
           h('footer', { className: 'dshc-dialog-actions' }, h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, t('保存审校稿'))))),
+        editing && draft && h(Dialog, { title: t(editing.comment ? '请 Bot 批注' : '只改这一段'), close: closeEdit },
+          h('form', { className: 'dshc-profile-form dshc-review-v11-form', onSubmit: saveEdit },
+            h('div', { className: 'dshc-review-v11-bar' }, h('strong', null, draft.title), h('small', null, t('第 {n} 段', { n: index + 1 }))),
+            h('div', { className: 'dshc-review-v11-source' }, editing.text),
+            editing.botId && h('label', null, t(editing.comment ? '选择审校 Bot' : '交给谁修改'),
+              h('select', { value: editing.botId, onChange: event => setEditing({ ...editing, botId: event.target.value }) },
+                !reviewer && option(editing.botId, t('已离群的 Bot')),
+                ...reviewers.map(bot => option(bot.id, botLabel(bot))))),
+            editing.botId && h('label', { className: 'dshc-review-v11-comment' },
+              h('input', { type: 'checkbox', checked: Boolean(editing.comment),
+                onChange: event => setEditing({ ...editing, comment: event.target.checked }) }), t('只写批注，不提供改文')),
+            h('label', null, t(editing.comment ? '批注意见' : editing.botId ? '修改要求' : '修改后'),
+              h('textarea', { value: editing.value, maxLength: editing.botId ? 2000 : 24000, required: !editing.botId,
+                rows: editing.botId ? 3 : 6, autoFocus: true, placeholder: editing.botId ? t('例如先给结论，再说明修改理由') : '',
+                onChange: event => setEditing({ ...editing, value: event.target.value }) })),
+            editing.botId && h('small', null, t('这次仅请所选成员改段，不安排其他分工。'), ' ', t('仅更新草稿，确认发送后才会通知成员。')),
+            (changed || invalid || notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' },
+              changed ? t('段落已修改，请先重新读取') : invalid ? t('请保留为一个段落，去掉段间空行。') : error || notice),
+            h('footer', { className: 'dshc-dialog-actions' },
+              h('button', { type: 'button', className: 'dshc-btn', onClick: closeEdit }, t('取消')),
+              h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy || changed || invalid || waiting ||
+                (editing.botId ? !reviewer : !editing.value.trim() || editing.value.trim() === editing.text) },
+              t(waiting ? 'recipients.loading' : editing.botId ? '放入群聊草稿' : '保存修改'))))),
         selected && h('div', { className: 'dshc-review-grid' },
-          h('section', { 'aria-label': t('稿件正文') }, h('h3', null, draft.title),
-            ...draft.paragraphs.map((item, position) => h('button', { key: item.id, type: 'button',
-              className: 'dshc-review-paragraph', 'aria-pressed': item.id === selected.id,
-              'aria-label': t(item.revision ? '第 {n} 段（已改）' : '第 {n} 段', { n: position + 1 }),
-              onClick: () => changeParagraph(item.id) }, h('span', { className: 'dshc-tag' }, position + 1), h('span', null, item.text)))),
-          h('section', { 'aria-label': t('当前段落批注') }, h('h3', null, t('第 {n} 段批注', { n: index + 1 })),
-            !selected.notes.length && h('p', null, t('本段还没有批注。')),
-            h('div', { className: 'dshc-review-notes' }, ...selected.notes.map(note => {
-              const bot = room.members.find(item => item.id === note.botId)
-              const status = note.accepted ? t('已改') : note.revision !== selected.revision ? t('旧版本') : note.replacement ? t('待确认') : t('建议')
-              return h('article', { key: note.id, className: 'dshc-review-note', 'data-accepted': note.accepted || undefined },
-                h('header', null, bot && h(BotAvatar, { bot, size: 22 }),
-                  h('strong', null, bot ? botLabel(bot) : note.botId ? t('已离群的 Bot') : t('你')), h('small', { className: 'dshc-tag' }, status)),
-                h('p', { className: 'dshc-review-text' }, note.text),
-                note.replacement && h('blockquote', { className: 'dshc-review-text' }, note.replacement),
-                ...note.replies.map(reply => h('p', { key: reply.id, className: 'dshc-review-text' }, h('strong', null, t('你 ')), reply.text)),
-                note.replacement && !note.accepted && note.revision === selected.revision && h('button', { type: 'button', className: 'dshc-btn', disabled: busy,
-                  onClick: () => update('review-accept', { paragraphId: selected.id, noteId: note.id }) }, t('采纳')),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setNoteRevision(null); setReplyTo(note.id) } }, t('回复')),
-                replyTo === note.id && h('form', { className: 'dshc-profile-form dshc-review-form',
-                  onSubmit: event => submit(event, 'review-reply', { paragraphId: selected.id, noteId: note.id }, () => setReplyTo(null)) },
-                  h('label', null, t('续批'), h('textarea', { name: 'text', maxLength: 2000, required: true, rows: 2, autoFocus: true })),
-                  h('button', { className: 'dshc-btn', disabled: busy }, t('保存回复'))))
-            })),
-            h('div', { className: 'dshc-review-tools' },
-              h('button', { type: 'button', className: 'dshc-btn', onClick: () => { setReplyTo(null); setNoteRevision(selected.revision) } }, t('新增批注')),
-              reviewer && h('div', { className: 'dshc-review-tools' },
-                h('select', { 'aria-label': t('选择审校 Bot'), value: reviewer.id, onChange: event => setReviewer(event.target.value) },
-                  ...reviewers.map(bot => option(bot.id, botLabel(bot)))),
-                h('button', { type: 'button', className: 'dshc-text-btn', onClick: askForReview }, t('请 Bot 批注')))),
+          h('section', { className: 'dshc-review-v11-paper', 'aria-label': t('稿件正文') },
+            h('header', { className: 'dshc-review-v11-bar' }, h('strong', null, draft.title),
+              h('small', { role: 'status', 'data-confirmed': confirmed || undefined }, 'v' + version, ' · ', t(confirmed ? '已确认' : '待确认'))),
+            h('div', { className: 'dshc-review-v11-pages' }, ...draft.paragraphs.map((item, position) => h('button', {
+              key: item.id, type: 'button', className: 'dshc-review-paragraph', 'aria-pressed': item.id === selected.id,
+              ref: item.id === selected.id ? current : undefined, 'data-pending': pending(item) || undefined,
+              'aria-label': t(item.undo ? '第 {n} 段（已改）' : '第 {n} 段', { n: position + 1 }) + (pending(item) ? ' · ' + t('有修改建议') : ''),
+              'aria-describedby': 'dshc-review-p-' + item.id, onClick: () => changeParagraph(item.id) },
+            h('span', { className: 'dshc-tag' }, position + 1), h('span', { id: 'dshc-review-p-' + item.id }, item.text)))),
+            h('footer', { className: 'dshc-review-v11-bar' },
+              h('small', null, t(!confirmed && draft.paragraphs.some(pending) ? '仅确认当前稿件，不会采纳待处理的建议。' : '选中段落后可修改或批注。')),
+              confirmed ? h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: copy },
+                t(copied === draft.id + '/' + version ? '已复制' : '复制文案'))
+                : h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
+                  onClick: confirm }, t('确认此版'))),
+            invitation,
+            evidence && deliveryEvidence(room, evidence.tasks)),
+          h('section', { className: 'dshc-review-v11-notes', 'aria-label': t('当前段落批注') },
+            h('h3', null, t('第 {n} 段批注', { n: index + 1 })),
+            h('div', { className: 'dshc-review-v11-actions' },
+              reviewers.length > 0 && h('button', { type: 'button', className: 'dshc-btn',
+                onClick: () => openEdit(reviewers.find(bot => bot.id === room.leadId) || reviewers[0]) }, t('请 Bot 修改')),
+              h('button', { type: 'button', className: 'dshc-btn', onClick: () => openEdit() }, t('自己改')),
+              h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setReplyTo(null); setNoteRevision(selected.revision) } }, t('新增批注'))),
             noteRevision !== null && h('form', { key: selected.id, className: 'dshc-profile-form dshc-review-form',
               onSubmit: event => submit(event, 'review-note', { paragraphId: selected.id, revision: noteRevision }, () => setNoteRevision(null)) },
               h('label', null, t('批注意见'), h('textarea', { name: 'text', maxLength: 2000, required: true, rows: 2, autoFocus: true })),
               h('label', null, t('建议改文（可选）'), h('textarea', { name: 'replacement', maxLength: 4000, rows: 2 })),
               h('footer', { className: 'dshc-dialog-actions' },
                 h('button', { type: 'button', className: 'dshc-btn', onClick: () => setNoteRevision(null) }, t('取消')),
-                h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, t('保存批注')))))),
-        !addingDraft && (notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice))
+                h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, t('保存批注')))),
+            !selected.notes.length && h('p', null, t('本段还没有批注。')),
+            h('div', { className: 'dshc-review-notes' }, ...selected.notes.filter(activeNote).reverse().map(renderNote),
+              earlier.length > 0 && h('details', { key: selected.id },
+                h('summary', null, t('先前批注'), ' · ', earlier.length),
+                h('div', { className: 'dshc-review-notes' }, ...earlier.reverse().map(renderNote)))))),
+        !addingDraft && !editing && (notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice))
     }
 
     function reviewModeOf(item) {
@@ -3082,11 +2536,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const choices = data?.bots.filter(b => !room.members.some(m => m.id === b.id)) || []
       const { hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const spaces = projectSpaces(host, hiddenWorkspaceIds)
-      const tabs = [['members', t('成员')], ['work', t('分工')], ['review', t('批点')], ['settings', t('设置')],
+      const tabs = [['members', t('成员')], ['work', t('分工')], ['review', t('审阅')], ['settings', t('设置')],
         ...(room.failed || panel === 'deliveries' ? [['deliveries', t('投递')]] : []), ...(room.archive ? [['archive', t('旧群记录')]] : [])]
-      return h('section', { className: 'dshc-room-details' },
+      return h('section', { className: 'dshc-room-details', 'data-panel': panel },
         h('header', { className: 'dshc-room-details-head' },
-          h(AvatarStack, { members: room.members, leadId: room.leadId, size: 42 }),
+          h(AvatarStack, { members: room.members, leadId: room.leadId, size: panel === 'review' ? 26 : 42 }),
           h('h2', null, room.title), h('small', null, t('{count} 位成员', { count: room.members.length }))),
         h('div', { className: 'dshc-segmented', role: 'group', 'aria-label': t('群详情') },
           ...tabs.map(([id, label]) => h('button', { type: 'button', key: id, 'aria-pressed': panel === id, onClick: () => setPanel(id) }, label))),
@@ -3115,7 +2569,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             room.activity?.length > 0 && h('section', { className: 'dshc-archive-list', 'aria-label': t('群记录') },
               h('h3', null, t('群记录')), ...room.activity.slice().reverse().map(item => h('article', { key: item.id },
                 h('span', null, item.text), h('small', null, formatClock(item.at)))))),
-          panel === 'work' && h(RoomWork, { room, host, update }),
+          panel === 'work' && h(RoomWork, { room, host, update, taskId: draftSource?.taskId }),
           panel === 'review' && h(RoomReview, { room, host, draftSource }),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
             h(ProjectLink, { room, spaces, update, notice }),
@@ -3202,6 +2656,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 if (await update('member', { id: member.id, role: new FormData(e.currentTarget).get('role') })) setSelected(null)
               } },
                 h('div', { className: 'dshc-profile-hero' }, h(BotAvatar, { bot: member, size: 48 }), h('strong', null, botLabel(member))),
+                h(MemberProgress, { room, bot: member }),
                 h('label', null, t('本群分工'), h('input', { name: 'role', maxLength: 200, defaultValue: member.role })),
                 h('footer', { className: 'dshc-dialog-actions' },
                   member.id !== room.leadId && h('button', { type: 'button', className: 'dshc-btn', onClick: async () => {
@@ -3246,6 +2701,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const accepted = result?.room
       if (!accepted || accepted.id !== room.id || accepted.projectEpoch !== room.projectEpoch ||
         !taskId || result.acceptedTaskId !== taskId) return false
+      return takeStarInvitation()
+    }
+
+    function takeStarInvitation() {
       try {
         if (window.localStorage.getItem(starPromptKey)) return false
         window.localStorage.setItem(starPromptKey, 'seen')
@@ -3253,7 +2712,47 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       } catch { return false }
     }
 
-    function RoomWork({ room, host, update }) {
+    function starLink(close) {
+      const title = t('在 GitHub 上给指挥官点星')
+      return h('a', { href: 'https://github.com/MJorgin/dsh-agent-conductor', target: '_blank',
+        rel: 'noopener noreferrer', title, 'aria-label': close ? undefined : title, className: 'dshc-star-link', onClick: close },
+        h(DockIcon, { name: 'star', size: close ? 15 : 17 }), close && t('去 GitHub 点星'))
+    }
+
+    function starInvitation(close) {
+      return h('aside', { className: 'dshc-star-note' },
+        h('span', { role: 'status' }, t('如果指挥官帮到了你，欢迎给项目点个星。')),
+        starLink(close),
+        h('button', { type: 'button', className: 'dshc-text-btn', onClick: close }, t('不再提示')))
+    }
+
+    // A saved version can be open in several views. Only the view that just
+    // confirmed it can use the shared invitation, once the matching copy loads.
+    function useDraftConfirmation(room, source, confirmed, update) {
+      const [receipt, setReceipt] = React.useState(null)
+      const matches = receipt && receipt.roomId === room.id && receipt.projectEpoch === room.projectEpoch &&
+        receipt.version === source.version && (source.reviewId ? receipt.reviewId === source.reviewId :
+          source.deliveryId && receipt.deliveryId === source.deliveryId && receipt.roundKey === source.roundKey)
+      React.useEffect(() => {
+        if (!receipt) return
+        if (!matches) setReceipt(null)
+        else if (confirmed && !receipt.shown) setReceipt(takeStarInvitation() ? { ...receipt, shown: true } : null)
+      }, [receipt, matches, confirmed])
+      const confirm = async () => {
+        const result = await update('review-confirm', source)
+        if (result?.roomId) setReceipt(result)
+      }
+      return { confirm, invitation: matches && confirmed && receipt.shown && starInvitation(() => setReceipt(null)) }
+    }
+
+    function RoomWork({ room, host, update, taskId }) {
+      const receipt = React.useRef(null)
+      const hasReceipt = Boolean(taskId && room.work?.some(item => item.id === taskId))
+      React.useEffect(() => {
+        if (!hasReceipt || !receipt.current) return
+        const frame = requestAnimationFrame(() => focusAttentionCard(receipt.current))
+        return () => cancelAnimationFrame(frame)
+      }, [taskId, hasReceipt])
       const [error, setError] = React.useState('')
       const [now, setNow] = React.useState(Date.now)
       const [invitation, setInvitation] = React.useState(null)
@@ -3333,31 +2832,30 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             h('button', { type: 'button', className: 'dshc-btn', onClick: () => revise(task) }, t('继续修改')),
             h('small', null, t('继续修改会将要求填入群聊草稿，由你确认发送。'))),
         !archived && current && invitation === task.id && task.acceptedByUser &&
-          h('aside', { className: 'dshc-star-note' },
-            h('div', { role: 'status' }, t('接受成功。如果指挥官帮到了你，欢迎给项目一颗星。')),
-            h('a', { href: 'https://github.com/MJorgin/dsh-agent-conductor', target: '_blank',
-              rel: 'noopener noreferrer', onClick: () => setInvitation(null) }, '☆ ', t('前往 GitHub')),
-            h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => setInvitation(null) }, t('不再提示'))))
+          starInvitation(() => setInvitation(null)))
       return h('div', { className: 'dshc-duty' },
         h('section', { className: 'dshc-duty-board', 'aria-label': t('值班板') },
           h('header', { className: 'dshc-duty-title' }, h('h3', null, t('值班板')),
             h('small', null, active.length ? active.length + t(' 项进行中') : t('暂无进行中的分工'))),
           h('ul', null, ...room.members.map(bot => {
-            const task = active.find(item => item.memberId === bot.id)
-              || (!bot.working ? tasks.find(item => item.memberId === bot.id) : null)
+            const current = memberResults(room.latestRound, bot.id)
+            const task = current.find(activeWork) || current[0]
             return h('li', { key: bot.id },
               h('div', { className: 'dshc-duty-person' }, h(BotAvatar, { bot, size: 26 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, bot.nickname || botLabel(bot)),
                   h('small', null, [bot.id === room.leadId && t('主管'), bot.role].filter(Boolean).join(' · ') || bot.modelName))),
               task && h('small', { className: 'dshc-duty-goal', title: task.goal }, task.goal),
-              status(task, bot.working))
+              task && !task.memberId
+                ? h('small', { className: 'dshc-duty-state', 'data-state': task.status }, progressLabel(task))
+                : status(task, bot.working))
           })),
           h('div', { className: 'dshc-fleet-filters', 'aria-label': t('准备群聊指令') }, ...shortcuts.map(([label, prompt]) =>
             h('button', { key: label, type: 'button', className: 'dshc-btn', onClick: () => draftPrompt(prompt) }, label)))),
         h('section', { className: 'dshc-duty-receipts', 'aria-label': t('分工回执') },
           h('h3', null, t('分工回执')),
           !tasks.length && h('p', null, t('主管派工后，可以在这里查看每位成员的任务和结果。')),
-          ...threads.map(thread => h('article', { className: 'dshc-duty-receipt', key: thread[0].id },
+          ...threads.map(thread => h('article', { className: 'dshc-duty-receipt', key: thread[0].id,
+            ...(taskId && thread.some(item => item.id === taskId) ? { ref: receipt, tabIndex: -1 } : {}) },
             submission(thread.at(-1), true, thread.at(-2)),
             thread.length > 1 && h('details', { className: 'dshc-duty-history' },
               h('summary', null, t('之前的提交（{count}）', { count: thread.length - 1 })),
@@ -3479,30 +2977,103 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         editing && h(EditBotProfile, { host, bot, close: () => setEditing(false) }))
     }
 
+    // The session header already polls this group. Share just its round snapshots
+    // with the message cells instead of starting a timer per reply.
+    const roundFeeds = new Map()
+    const roundListeners = new Set()
+    function subscribeRounds(listener) {
+      roundListeners.add(listener)
+      return () => roundListeners.delete(listener)
+    }
+    const noRoundSubscription = () => () => {}
+    const noRoundFeed = () => undefined
+    function useRoundFeed(room) {
+      return React.useSyncExternalStore(room ? subscribeRounds : noRoundSubscription, room ? () => {
+        const feed = roundFeeds.get(room.id)
+        return feed?.epoch === room.projectEpoch ? feed : undefined
+      } : noRoundFeed)
+    }
+
+    function memberResults(round, botId) {
+      const tasks = round?.tasks?.filter(task => task.memberId === botId) || []
+      const target = round?.targets.find(item => item.id === botId)
+      return target ? [target, ...tasks] : tasks
+    }
+
+    function progressLabel(entry) {
+      if (entry.memberId) {
+        const review = entry.status === 'done' && reviewModeOf(entry) !== 'summary' && entry.reviewStatus
+        return t(review && reviewLabels[review] || workLabels[entry.status] || '未完成')
+      }
+      return t(({ done: '已回复', running: '正在回复', failed: '回复失败', interrupted: '上次中断' })[entry.status] || '等待回复')
+    }
+
+    function roundCaption(round) {
+      if (!round) return ''
+      const work = round.tasks?.length > 0
+      const entries = work ? round.tasks : round.targets
+      if (!work && entries.length < 2) return ''
+      return t(work ? '本轮交回 {count}/{total}' : '本轮已回 {count}/{total}', {
+        count: entries.filter(item => item.status === 'done').length, total: entries.length,
+      })
+    }
+
+    function MemberProgress({ room, bot, round = room.latestRound }) {
+      if (!round) return null
+      const entries = memberResults(round, bot.id)
+      return h('section', { className: 'dshc-progress-info', 'aria-label': t('个人进度') },
+        !entries.length && h('small', null, t('本轮未参与')),
+        ...entries.map(item => h('div', { key: item.id },
+          h('div', null, h('strong', null, item.memberId ? t('本轮分工') :
+            round.coordinatorId === item.id ? t(round.tasks.length ? '主管汇总' : '主管回复') : t('本次点名')),
+          h('span', { className: 'dshc-duty-state', 'data-state': item.status }, progressLabel(item))),
+          item.goal && h('small', null, item.goal),
+          item.summary && h('p', null, item.summary))))
+    }
+
     function RoomHeader({ host, sessionId, showTitle }) {
       const { rooms, directs, hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId))
+      const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId), 'header')
       const room = data?.room
+      const epoch = rooms.find(item => item.id === sessionId)?.projectEpoch
+      React.useEffect(() => {
+        if (!room || room.id !== sessionId || room.projectEpoch !== epoch) return
+        const visible = new Set(room.visibleTaskIds ?? room.work?.map(item => item.id))
+        const deliveries = room.recentDeliveries?.map(item => ({ ...item,
+          tasks: item.tasks.map(task => ({ ...task, visible: visible.has(task.id) })) }))
+        const feed = { epoch, round: room.latestRound, deliveries, reviews: room.linkedReviews }
+        const previous = roundFeeds.get(sessionId)
+        if (previous && JSON.stringify(previous) === JSON.stringify(feed)) return
+        roundFeeds.set(sessionId, feed)
+        roundListeners.forEach(notify => notify())
+      }, [room, sessionId, epoch])
+      React.useEffect(() => () => { roundFeeds.delete(sessionId) }, [sessionId, epoch])
       const direct = directs.find(item => item.id === sessionId)
       if (direct) return h(BotProfileButton, { host, bot: direct.bot, className: 'dshc-room-header-button' },
         h(BotAvatar, { bot: direct.bot, size: 22 }), h('span', { className: 'dshc-room-short-title' }, botLabel(direct.bot)),
         h('span', { className: 'dshc-tag' }, direct.bot.kind === 'cli' ? 'CLI Bot' : 'Bot'))
-      if (!room || room.id !== sessionId) return null
+      if (!room || room.id !== sessionId || room.projectEpoch !== epoch) return null
       const project = projectName(projectSpaces(host, hiddenWorkspaceIds), room.workspaceId, room.workerCwd)
       const projectInfo = [t('当前项目') + ' · ' + project, room.workerCwd,
         room.projectChangedAt && t('Bot 不再自动引用旧对话。旧记录可回看，旧任务无法重试。')].filter(Boolean).join('\n')
       const running = room.members.filter(bot => bot.working).length
-      const label = running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length })
-      const tasks = workThreads(room.work).map(thread => thread.at(-1))
-      const activeCount = tasks.filter(activeWork).length
+      const progress = roundCaption(room.latestRound)
+      const label = progress || (running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length }))
+      const tasks = room.latestRound?.tasks ?? workThreads(room.work).map(thread => thread.at(-1))
       const completed = tasks.filter(task => task.status === 'done' && (reviewModeOf(task) === 'summary' || task.reviewStatus === 'approved')).length
+      const members = [...room.members].sort((a, b) => Number(b.id === room.leadId) - Number(a.id === room.leadId))
+      const activeCount = tasks.filter(activeWork).length
       return h('div', { className: 'dshc-room-header-actions' },
+        h('div', { className: 'dshc-round-faces', 'aria-label': t('本轮进度') },
+          ...members.slice(0, 3).map(bot => h(ReplyAvatar, { key: bot.id, compact: true,
+            host, bot, room, lead: bot.id === room.leadId }))),
         h('button', { type: 'button', className: 'dshc-room-header-button', title: room.title + ' · ' + label,
-          'aria-label': t('群详情') + ' · ' + label,
+          'aria-label': t('群详情') + ' · ' + label, 'aria-haspopup': 'dialog',
           onClick: () => openRoomDetails(host, sessionId) },
-          h(AvatarStack, { members: room.members, leadId: room.leadId, size: 21 }),
           showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
-          h('span', { className: 'dshc-member-count' }, label)),
+          members.length > 3 && h('span', { className: 'dshc-more-count' }, '+' + (members.length - 3)),
+          h('span', { className: progress ? 'dshc-round-label' : 'dshc-member-count', role: 'status' }, label),
+          h(DockIcon, { name: 'down', size: 13 })),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-project-trigger',
           title: projectInfo, 'aria-label': projectInfo, onClick: () => openRoomDetails(host, sessionId, 'settings') },
           h(DockIcon, { name: 'folder', size: 15 }), h('span', { className: 'dshc-room-short-title' }, project)),
@@ -3510,12 +3081,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           title: activeCount ? t('值班板，') + activeCount + t(' 项分工进行中') : t('展开分工'),
           onClick: () => openRoomDetails(host, sessionId, 'work') },
           h(DockIcon, { name: 'tasks', size: 16 }), h('span', null, t('分工')),
-          tasks.length > 0 && h('b', null, completed + '/' + tasks.length)),
+          tasks.length > 0 && (!room.latestRound || completed !== tasks.filter(task => task.status === 'done').length) &&
+            h('b', { title: t('已通过') }, completed + '/' + tasks.length)),
         room.failed && h('button', { type: 'button', className: 'dshc-room-header-button dshc-attention',
           'data-reason': 'delivery', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('待重试')),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-room-extra',
-          onClick: () => openRoomDetails(host, sessionId, 'review') }, t('批点')),
-        room.suggestions?.length > 0 && h('button', { type: 'button', className: 'dshc-room-header-button dshc-room-extra',
+          onClick: () => openRoomDetails(host, sessionId, 'review') }, h(DockIcon, { name: 'paper', size: 15 }), t('审阅')),
+        (room.hasSuggestions ?? room.suggestions?.length > 0) && h('button', { type: 'button', className: 'dshc-room-header-button dshc-room-extra',
           onClick: () => openRoomDetails(host, sessionId, 'settings') }, t('待确认偏好')))
     }
 
@@ -3757,10 +3329,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
     }
 
     const dockPaths = {
+      paper: 'M14 3H5v18h14V8l-5-5v5h5M8 12h8M8 16h6',
+      check: 'M4 12l5 5L20 6',
       folder: 'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18',
       plus: 'M5 12h14M12 5v14',
       fold: 'M3 4h18v16H3zM9 4v16',
       help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.83c-1 .5-1 1-1 2M12 17h.01',
+      star: 'M12 2.5l2.96 6 6.62.96-4.79 4.67 1.13 6.59L12 17.6l-5.92 3.12 1.13-6.59-4.79-4.67 6.62-.96Z',
       search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
       terminal: 'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4',
       tasks: 'M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9',
@@ -4178,6 +3753,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data, onClick: () => showCli() },
             h(DockIcon, { name: 'terminal' }), t('CLI 连接'),
             h('small', null, t('已配置 {count}/{total}', { count: fleet.filter(row => row.links.length).length, total: agents.length }))),
+          starLink(),
           h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data, title: t('快速上手'), 'aria-label': t('快速上手'),
             onClick: () => setDialog({ kind: 'guide' }) }, h(DockIcon, { name: 'help' })))),
         dialog && data && h(Dialog, { key: dialog.kind, title, side: dialog.kind === 'cli', close: dismiss },
@@ -4254,12 +3830,16 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
 
     let latestNavigationRequest = 0
     let appliedNavigationRequest = 0
+    let navigationRevision = ''
 
     async function refreshNavigation(signal) {
       const revision = ++latestNavigationRequest
-      const next = await nativePost('navigation', {}, signal)
+      const { revision: stamp, unchanged, ...next } = await nativePost('navigation', { ifRevision: navigationRevision }, signal)
       if (!signal?.aborted && revision > appliedNavigationRequest) {
         appliedNavigationRequest = revision
+        ensureStyles() // Retry if the initial stylesheet request failed before login.
+        if (unchanged) return navigation
+        navigationRevision = stamp || ''
         if (JSON.stringify(next) !== JSON.stringify(navigation)) {
           navigation = next
           for (const listener of navigationListeners) listener()
@@ -4333,29 +3913,43 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       editor.focus?.()
     }
 
-    function ReplyAvatar({ bot, room, host, direct, lead }) {
+    function ReplyAvatar({ bot, room, host, direct, lead, compact = false }) {
+      // The header already has live progress. Only an open transcript
+      // popover needs to follow it, even in a chat with hundreds of replies.
+      const [expanded, setExpanded] = React.useState(false)
+      const live = useRoundFeed(expanded && !compact ? room : null)
+      const entries = memberResults(room?.latestRound || live?.round, bot.id)
+      const entry = entries.find(activeWork) || entries.find(item => item.status === 'failed') || entries[0]
+      const label = t(compact ? '查看 {name} 的进度' : '查看 {name} 的名片', { name: botLabel(bot) })
+        + (entry ? ' · ' + progressLabel(entry) : '')
       const anchor = React.useRef(null)
       const card = React.useRef(null)
       const [error, setError] = React.useState('')
       const [opening, setOpening] = React.useState(false)
-      if (direct || !bot.id) return h(BotAvatar, { bot, size: 32 })
-      const open = () => {
-        setError('')
-        card.current?.showPopover()
-        const box = anchor.current.getBoundingClientRect()
+      React.useEffect(() => {
         const panel = card.current
-        panel.style.left = Math.max(8, Math.min(box.right + 8, window.innerWidth - panel.offsetWidth - 8)) + 'px'
-        panel.style.top = Math.max(8, Math.min(box.top, window.innerHeight - panel.offsetHeight - 8)) + 'px'
-      }
+        if (!expanded || !panel || !anchor.current) return
+        const onToggle = event => { if (event.newState === 'closed') setExpanded(false) }
+        panel.addEventListener('toggle', onToggle)
+        panel.showPopover({ source: anchor.current })
+        const box = anchor.current.getBoundingClientRect()
+        panel.style.left = Math.max(8, Math.min(compact ? box.left : box.right + 8, window.innerWidth - panel.offsetWidth - 8)) + 'px'
+        panel.style.top = Math.max(8, Math.min(compact ? box.bottom + 8 : box.top, window.innerHeight - panel.offsetHeight - 8)) + 'px'
+        return () => panel.removeEventListener('toggle', onToggle)
+      }, [expanded, compact])
+      if (direct || !bot.id) return h(BotAvatar, { bot, size: 32 })
       return h(React.Fragment, null,
         h('button', { ref: anchor, type: 'button', className: 'dshc-reply-avatar',
-          'aria-label': t('查看 {name} 的名片', { name: botLabel(bot) }), 'aria-haspopup': 'dialog', onClick: open },
-          h(BotAvatar, { bot, size: 32 })),
-        h('section', { ref: card, className: 'dshc-bot-card', popover: 'auto', role: 'dialog', 'aria-label': botLabel(bot) + t(' 名片') },
+          'data-progress': compact ? entry?.status : undefined, title: label,
+          'aria-label': label, 'aria-haspopup': 'dialog', 'aria-expanded': expanded,
+          onClick: () => { setError(''); setExpanded(true) } },
+          h(BotAvatar, { bot, size: compact ? 24 : 32 })),
+        (compact || expanded) && h('section', { ref: card, className: 'dshc-bot-card', popover: 'auto', role: 'dialog', 'aria-label': botLabel(bot) + t(' 名片') },
           h('header', { className: 'dshc-profile-hero' },
             h(BotAvatar, { bot, size: 40 }),
             h('span', { className: 'dshc-row-copy' }, h('strong', null, botLabel(bot)), h('small', null, [lead && t('主管'), bot.role].filter(Boolean).join(' · ') || 'Bot'))),
           h('dl', null, h('dt', null, t('模型')), h('dd', null, bot.modelName), h('dt', null, t('会话')), h('dd', null, room.title)),
+          h(MemberProgress, { room, bot, round: room.latestRound || live?.round }),
           error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
           h('footer', { className: 'dshc-dialog-actions' },
             h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: opening, onClick: async () => {
@@ -4373,20 +3967,155 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             } }, t('提及')),
             h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => {
               card.current?.hidePopover()
-              openRoomDetails(host, room.id, 'work')
-            } }, t('查看分工')))))
+              const failed = !entry?.memberId && entry?.status === 'failed'
+              openRoomDetails(host, room.id, failed ? 'deliveries' : 'work',
+                entry?.memberId ? { taskId: entry.id } : undefined, room.projectEpoch)
+            } }, t(!entry?.memberId && entry?.status === 'failed' ? '查看本轮投递' : '查看分工')))))
+    }
+
+    function deliveryEvidence(room, tasks, host) {
+      const complete = tasks.filter(item => item.status === 'done').length
+      const { id: roomId, projectEpoch: expectedEpoch } = room
+      return h('details', { className: 'dshc-delivery-evidence', open: !host },
+          h('summary', null, h(DockIcon, { name: 'tasks', size: 15 }),
+            t(complete < tasks.length ? '本轮回执 {count}/{total}' : '本轮已收齐 {count} 项回执', { count: complete, total: tasks.length }),
+            h(DockIcon, { name: 'down', size: 15 })),
+          ...tasks.map(task => {
+            const member = room.members.find(bot => bot.id === task.memberId)
+            return h(task.visible ? 'button' : 'div', { key: task.id, className: 'dshc-delivery-row',
+              ...(task.visible && { type: 'button', title: t('查看分工回执'),
+                onClick: () => openRoomDetails(host, roomId, 'work', { taskId: task.id }, expectedEpoch) }) },
+            member && h(BotAvatar, { bot: member, size: 23 }),
+            h('span', null, h('strong', null, member?.nickname || task.name), ' · ', task.goal,
+              task.summary && h('small', null, task.summary)),
+            h('span', { className: 'dshc-duty-state', 'data-state': task.status }, progressLabel(task)))
+          }))
+    }
+
+    function DeliveryCard({ host, room, delivery, review, body }) {
+      const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
+      const { run, busy, notice } = useNativeCommand()
+      const [content, setContent] = React.useState(null)
+      const [loadAttempt, reload] = React.useState(0)
+      const [feedback, notify] = React.useState('')
+      const [compare, setCompare] = React.useState(true)
+      const { id: roomId, projectEpoch: expectedEpoch } = room
+      const { id: reviewId, version = 1 } = review || {}
+      const confirmed = review ? review.confirmedVersion === version : delivery.confirmed
+      const tasks = delivery.tasks
+      const complete = tasks.filter(item => item.status === 'done').length
+      const heading = body.match(/^#{1,3}[ \t]+(.{1,72})$/m)?.[1]
+      const title = heading || t('主管汇总')
+      const source = { roundKey: delivery.key, deliveryId: delivery.deliveryId,
+        title: review?.title || heading || title + ' · ' + Array.from(body.trim().split('\n')[0]).slice(0, 16).join(''), text: body }
+      const update = (action, data) => run(action, { roomId, expectedEpoch, ...data })
+
+      // Draft content can be long. Read it once on version change, not on every
+      // navigation refresh. Never confirm the previous version while loading.
+      React.useEffect(() => {
+        if (!reviewId) return
+        const controller = new AbortController()
+        const { signal } = controller
+        setContent(null)
+        setCompare(true)
+        nativePost('review-content', { roomId, expectedEpoch, reviewId, version }, signal)
+          .then(result => { if (!signal.aborted) setContent(result) })
+          .catch(error => { if (!signal.aborted) setContent({ error: error.message }) })
+        return () => controller.abort()
+      }, [roomId, expectedEpoch, reviewId, version, loadAttempt])
+      React.useEffect(() => {
+        if (!feedback) return
+        const timer = setTimeout(() => notify(''), 2000)
+        return () => clearTimeout(timer)
+      }, [feedback])
+      const ready = !reviewId || (content?.reviewId === reviewId && content.version === version)
+      const paragraphs = ready && reviewId ? content.paragraphs : []
+      const text = reviewId ? reviewText(paragraphs) : body
+      const changed = paragraphs.find(p => p.id === review?.changedId && p.undo)
+      const pending = paragraphs.find(p => p.id === review?.pendingId)
+      const open = async () => {
+        if (!reviewId && !await update('review-create', {
+          roundKey: source.roundKey, deliveryId: source.deliveryId, title: source.title,
+        })) return
+        openRoomDetails(host, roomId, 'review', { ...source, paragraphId: pending?.id || changed?.id }, expectedEpoch)
+      }
+      const { confirm, invitation } = useDraftConfirmation(room, reviewId ? { reviewId, version }
+        : { roundKey: delivery.key, deliveryId: delivery.deliveryId, version }, ready && confirmed, update)
+      const copy = async () => {
+        try { await navigator.clipboard.writeText(text); notify(t('已复制')) }
+        catch { notify(t('复制失败，请手动复制正文。')) }
+      }
+      const render = value => h(MarkdownText, { text: value, labels: groupMarkdownLabels() })
+      const incomplete = complete < tasks.length
+      const requiresReview = tasks.some(task => reviewModeOf(task) !== 'summary' && task.reviewStatus !== 'approved')
+      return h('section', { className: 'dshc-group-bubble dshc-delivery', 'aria-label': t('主管汇总') },
+        h('header', null, h(DockIcon, { name: 'paper' }), h('strong', null, title),
+          h('small', null, 'v' + version), h('span', { 'data-confirmed': !!confirmed }, t(confirmed ? '已确认' : '等你确认'))),
+        !ready ? h('p', { role: 'status' }, content?.error
+          ? h(React.Fragment, null, content.error, ' ', h('button', { type: 'button', className: 'dshc-text-btn',
+            onClick: () => reload(n => n + 1) }, t('重新加载稿件')))
+          : t('正在读取稿件…'))
+          : h('div', { className: 'dshc-delivery-body' }, render(text)),
+        changed && h('div', { className: 'dshc-delivery-diff' },
+          h('button', { type: 'button', 'aria-expanded': compare, onClick: () => setCompare(!compare) },
+            t('第 {n} 段有改动', { n: paragraphs.indexOf(changed) + 1 }),
+            h('span', null, t(compare ? '收起原文' : '查看改动'))),
+          compare && reviewComparison(changed.undo.text, changed.text, false)),
+        version > 1 && h('details', { className: 'dshc-delivery-origin' },
+          h('summary', null, t('查看原始汇总')), render(body)),
+        deliveryEvidence(room, tasks, host),
+        (incomplete || requiresReview || pending) && h('small', { className: 'dshc-delivery-note' },
+          incomplete && t('本轮有未完成的分工') + ' · ',
+          t(pending ? '仅确认当前稿件，不会采纳待处理的建议。' : '仅确认稿件，分工仍需单独验收。')),
+        h('footer', null,
+          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy || !ready,
+            onClick: confirmed ? copy : confirm }, !confirmed && h(DockIcon, { name: 'check', size: 16 }), t(confirmed ? '复制文案' : '确认此版')),
+          h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: open },
+            pending ? t('查看第 {n} 段建议', { n: paragraphs.indexOf(pending) + 1 }) : t(reviewId ? '继续调整' : '审阅稿件')),
+          changed && !confirmed && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
+            onClick: () => update('review-undo', { paragraphId: changed.id, noteId: changed.undo.noteId, revision: changed.undo.revision }) },
+          t('撤回这次修改'))),
+        invitation,
+        notice && h('div', { role: 'alert', className: 'dshc-group-error' }, notice),
+        feedback && h('div', { role: 'status' }, feedback))
+    }
+
+    // A new preview, timestamp or another room's activity should not rebuild
+    // the Markdown for every message. Compare once per session and snapshot,
+    // retaining only the current and previous generation of visible sessions.
+    let replySource, previousReplies, currentReplies = new Map()
+    function readReplyNavigation(sessionId) {
+      const source = readNavigation()
+      if (source !== replySource) {
+        replySource = source
+        previousReplies = currentReplies
+        currentReplies = new Map()
+      }
+      if (!currentReplies.has(sessionId)) {
+        const room = source.rooms.find(item => item.id === sessionId)
+        const direct = source.directs.find(item => item.id === sessionId)
+        const { preview, updatedAt, ...identity } = room || {}
+        const key = JSON.stringify([identity, direct])
+        const prior = previousReplies.get(sessionId)
+        currentReplies.set(sessionId, prior?.key === key ? prior : { key, room, direct })
+      }
+      return currentReplies.get(sessionId)
     }
 
     function RoomReplyCell({ original, host, sessionId, ...props }) {
-      const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const direct = directs.find(item => item.id === sessionId)
-      const room = rooms.find(item => item.id === sessionId)
-      if ((!room && !direct) || props.groupPart === 'reasoning') return h(original, props)
+      const { room, direct } = React.useSyncExternalStore(subscribeNavigation, () => readReplyNavigation(sessionId))
       const blocks = props.node?.data?.blocks
-      if (!Array.isArray(blocks) || blocks.some(block => !['text', 'reasoning'].includes(block.kind))) return h(original, props)
+      const supported = (room || direct) && props.groupPart !== 'reasoning' && Array.isArray(blocks) &&
+        blocks.every(block => ['text', 'reasoning'].includes(block.kind))
+      const parts = supported && blocks.filter(block => block.kind === 'text' && block.text?.trim()).map(block => ({
+        block, marker: /^(?:\[conductor-bot:([a-z0-9_-]+)(?::([a-z0-9_-]+)(?::([a-z0-9_-]+))?)?\]: #|<!--conductor-bot:([a-z0-9_-]+)-->)\n+/i.exec(block.text),
+      }))
+      const watchesDelivery = room && parts && props.node.data.status !== 'running' &&
+        parts.some(({ marker }) => marker?.[3] && marker[2] === room.projectEpoch)
+      const feed = useRoundFeed(watchesDelivery ? room : null)
+      if (!parts) return h(original, props)
       const members = room?.members || [direct.bot]
-      const lines = blocks.filter(block => block.kind === 'text' && block.text?.trim()).map(block => {
-        const marker = /^(?:\[conductor-bot:([a-z0-9_-]+)(?::([a-z0-9_-]+))?\]: #|<!--conductor-bot:([a-z0-9_-]+)-->)\n+/i.exec(block.text)
+      const lines = parts.map(({ block, marker }) => {
         // Older replies have no epoch. After a project boundary only replies
         // explicitly marked for the current project may offer actions.
         const archived = Boolean(room && (marker?.[2] ? marker[2] !== room.projectEpoch : room.projectChangedAt))
@@ -4394,9 +4123,13 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         const heading = /^\*\*([^\n]+?)\*\*(?:\n\n|$)/.exec(text)
         const label = heading?.[1].replace(/\\([\\*`_<>{}\[\]])/g, '$1')
         const identity = label?.replace(/^分工 · /, '').replace(/ · (?:已交回结果|未完成)$/, '')
-        const bot = marker ? members.find(item => item.id === (marker[1] || marker[3]))
+        const bot = marker ? members.find(item => item.id === (marker[1] || marker[4]))
           : members.find(item => botLabel(item) === identity)
-        return { bot, label, identity, archived, progress: label?.startsWith('分工 · '), text: heading ? text.slice(heading[0].length) : text }
+        const delivery = room && !archived && marker?.[3] && props.node.data.status !== 'running'
+          ? feed?.deliveries?.find(item => item.deliveryId === marker[3] && item.coordinatorId === marker[1]) : null
+        const linked = !archived && marker?.[3] && feed?.reviews?.find(draft => draft.deliveryId === marker[3]
+          && (!delivery || draft.roundKey === delivery.key))
+        return { bot, label, identity, archived, delivery, linked, marked: Boolean(marker?.[3]), progress: label?.startsWith('分工 · '), text: heading ? text.slice(heading[0].length) : text }
       })
       if (room && lines.length === 1 && !lines[0].bot && !lines[0].label && lines[0].text.startsWith('群聊：')) {
         const reason = lines[0].text.slice(3)
@@ -4407,7 +4140,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       if (!lines.length || lines.every(line => !line.bot && !line.label)) return h(original, props)
       const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
       return h('div', { className: 'dshc-group-replies' }, ...lines.map((line, index) => {
-        const isLead = Boolean(room && !line.archived && line.bot?.id === room.leadId)
+        const isLead = Boolean(line.delivery || (room && !line.archived && line.bot?.id === room.leadId))
         const history = line.archived && h('span', { className: 'dshc-tag' }, t('历史记录 · 只读'))
         if (line.progress) return h('div', { key: index, className: 'dshc-group-progress' },
           h('div', null, h('strong', null, t('主管分工')), h('span', null, line.identity)),
@@ -4426,12 +4159,18 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               h('span', { className: 'dshc-tag' }, line.bot?.kind === 'cli' ? 'CLI Bot' : 'Bot'), isLead && h('span', { className: 'dshc-lead-tag' }, t('主管')),
               history,
               line.label?.endsWith(' · 已交回结果') && h('span', { className: 'dshc-tag' }, t('已交回结果'))),
-            body && h('div', { className: 'dshc-group-bubble' }, failure
+            body && line.delivery ? h(DeliveryCard, { key: line.delivery.deliveryId, host, room, delivery: line.delivery,
+              review: line.linked, body })
+              : body && h('div', { className: 'dshc-group-bubble' }, failure
               ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t(kind)), h('p', null, translateDeliveryMessage(reason)),
                 showDeliveries && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看最新一轮投递')))
               : h(React.Fragment, null,
                 h(MarkdownText, { text: body, labels: groupMarkdownLabels(), streaming: props.node.data.status === 'running' }),
-                room && !line.archived && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
+                room && !line.archived && line.linked && props.node.data.status !== 'running' &&
+                  h('button', { type: 'button', className: 'dshc-text-btn',
+                    onClick: () => openRoomDetails(host, sessionId, 'review', { ...line.linked, text: body }, room.projectEpoch) },
+                  t('查看审校稿') + ' · v' + line.linked.version),
+                room && !line.marked && !line.archived && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
                   && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'review', body, room.projectEpoch) },
                     t('审校此稿'))))))
       }))
@@ -4760,6 +4499,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         unsubscribe()
         roomChanges.delete(refresh)
         clearInterval(timer)
+        navigationRevision = ''
         navigation = { rooms: [], directs: [], hiddenSessionIds: [], hiddenWorkspaceIds: [] }
         style.remove()
       }

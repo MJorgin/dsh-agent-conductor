@@ -169,6 +169,85 @@ test('only the fixed image assets are served, with a safe image MIME type', asyn
   }
 })
 
+test('fixed images and client modules privately revalidate without resending unchanged bytes', async () => {
+  const { handler } = makeHandler()
+  for (const path of ['assets/captain.webp', 'client.css', 'conductor-recipients.js', 'vendor/ds-bot/mentions.js']) {
+    const url = '/conductor/' + path
+    const get = async headers => {
+      const res = makeRes()
+      await handler(makeReq({ url, headers: { host: HOST, ...headers } }), res, owner)
+      return res
+    }
+    const first = await get()
+    const { etag } = first.headers
+    assert.equal(first.statusCode, 200)
+    assert.match(etag, /^".+"$/)
+    assert.equal(first.headers['cache-control'], 'private, no-cache')
+    assert.equal(first.headers.vary, 'Cookie, Authorization')
+    const mime = { css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp' }
+    assert.equal(first.headers['content-type'], mime[path.split('.').at(-1)])
+    if (path === 'client.css') assert.deepEqual(first.body, readFileSync(join(ROOT, path)))
+    for (const value of [etag, '"other", W/' + etag, '*']) {
+      const hit = await get({ 'if-none-match': value })
+      assert.equal(hit.statusCode, 304)
+      assert.equal(hit.headers.etag, etag)
+      assert.equal(hit.headers['cache-control'], first.headers['cache-control'])
+      assert.equal(hit.headers.vary, first.headers.vary)
+      assert.equal(hit.body, undefined)
+    }
+    const stale = await get({ 'if-none-match': '"old"' })
+    assert.equal(stale.statusCode, 200)
+    assert.deepEqual(stale.body, first.body)
+  }
+})
+
+test('bundled assets coalesce reads per handler and path, retry failures and invalidate on reload', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'conductor-asset-cache-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const create = () => createConductorHandler({ connection, assetDirectory: pathToFileURL(dir + '/') })
+  const handler = create()
+  const get = async (route, query, etag) => {
+    const res = makeRes()
+    await route(makeReq({ url: '/conductor/assets/captain.webp' + query,
+      headers: { host: HOST, 'if-none-match': etag } }), res, owner)
+    return res
+  }
+  assert.equal((await get(handler, '', '*')).statusCode, 404)
+  writeFileSync(join(dir, 'captain.webp'), 'first')
+  const [a, b] = await Promise.all([get(handler, ''), get(handler, '?v=2')])
+  assert.equal(a.statusCode, 200)
+  assert.equal(a.body.toString(), 'first')
+  assert.equal(b.body, a.body)
+  writeFileSync(join(dir, 'captain.webp'), 'other')
+  assert.equal((await get(handler, '?v=3')).body, a.body)
+  const fresh = await get(create(), '', a.headers.etag)
+  assert.equal(fresh.statusCode, 200)
+  assert.notEqual(fresh.headers.etag, a.headers.etag)
+  assert.equal(fresh.body.toString(), 'other')
+})
+
+test('a warm asset cache still requires fresh owner admission and a same-origin request', async () => {
+  let admission = { peer: owner }
+  const handler = createConductorHandler({ connection: { admit: () => admission } })
+  const url = '/conductor/assets/captain.webp'
+  const { headers } = await hit(handler, { url, headers: { host: HOST } })
+  const conditional = { host: HOST, 'if-none-match': headers.etag }
+  const guest = { principal: { kind: 'guest' } }
+  for (const [response, peer, extra, expected] of [
+    [{ rejection: 401 }, owner, {}, 401],
+    [{ peer: owner }, guest, {}, 403],
+    [{ peer: guest }, owner, {}, 403],
+    [{ peer: owner }, { ...owner, signal: AbortSignal.abort() }, {}, 401],
+    [{ peer: owner }, owner, { origin: 'https://evil.example' }, 403],
+  ]) {
+    admission = response
+    const result = await hit(handler, { url, headers: { ...conditional, ...extra }, peer })
+    assert.equal(result.status, expected)
+    assert.equal(result.headers['cache-control'], 'no-store')
+    assert.equal(result.headers.etag, undefined)
+  }
+})
+
 test('model icons serve bundled vector and raster marks and reject missing ids', async () => {
   const { handler } = makeHandler()
   for (const [id, mime] of [['deepseek', 'image/svg+xml'], ['anthropic', 'image/svg+xml'], ['google', 'image/png']]) {

@@ -14,6 +14,7 @@
  * The same agent registry powers skills/conductor/scripts/dispatch.py — keep
  * the two in sync when adding CLIs.
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -69,7 +70,8 @@ const ASSETS = Object.freeze({
   '/assets/captain.webp': 'captain.webp',
   '/assets/models/chibi.webp': 'models/chibi.webp',
 })
-const CLIENT_MODULES = Object.freeze({
+const CLIENT_FILES = Object.freeze({
+  '/client.css': new URL('./client.css', import.meta.url),
   '/conductor-recipients.js': new URL('./conductor-recipients.js', import.meta.url),
   '/vendor/ds-bot/mentions.js': new URL('./vendor/ds-bot/mentions.js', import.meta.url),
 })
@@ -576,6 +578,12 @@ function sendJson(res, status, payload) {
   res.end(body)
 }
 
+// GET uses weak comparison, so a client can also revalidate a W/"..." tag.
+function matchesAssetTag(value, etag) {
+  return typeof value === 'string' && (value.trim() === '*' ||
+    value.split(',').some(tag => tag.trim().replace(/^W\//, '') === etag))
+}
+
 async function readJsonBody(req) {
   let raw = ''
   for await (const chunk of req) {
@@ -598,6 +606,8 @@ async function readJsonBody(req) {
  *   POST /conductor/settings {historyLimit} -> persist retention
  */
 export function createConductorHandler({ connection, store, version = PACKAGE_VERSION, agents = [], assetDirectory = new URL('./assets/', import.meta.url), persistSettings = writeSettings, getSubprocess = () => null, probeAgents = AGENTS, platform = process.platform, groups = null, lead = null, bots = null, catalog = null, native = null } = {}) {
+  // Only bundled, fixed paths are eligible. Share in-flight reads until plugin reload.
+  const bundleFiles = new Map()
   return async function conductorHandler(req, res, peer) {
     // Require the host's source and credential checks on every path, including assets.
     let admission
@@ -654,20 +664,35 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         }
       }
       // Fixed names only: never resolve a path supplied by the request.
-      const modulePath = Object.hasOwn(CLIENT_MODULES, route) ? CLIENT_MODULES[route] : null
-      if (req.method === 'GET' && (modulePath || Object.hasOwn(ASSETS, route))) {
-        let body
+      const clientPath = Object.hasOwn(CLIENT_FILES, route) ? CLIENT_FILES[route] : null
+      if (req.method === 'GET' && (clientPath || Object.hasOwn(ASSETS, route))) {
+        let asset
         try {
-          body = await readFile(modulePath || new URL(ASSETS[route], assetDirectory))
+          if (!bundleFiles.has(route)) {
+            const file = clientPath || new URL(ASSETS[route], assetDirectory)
+            bundleFiles.set(route, readFile(file).then(body => ({
+              body, etag: '"' + createHash('sha256').update(body).digest('base64url') + '"',
+            })))
+          }
+          asset = await bundleFiles.get(route)
         } catch {
+          bundleFiles.delete(route)
           sendJson(res, 404, { ok: false, message: 'conductor asset not found' })
           return
         }
+        const { body, etag } = asset
+        const headers = { etag, 'cache-control': 'private, no-cache', vary: 'Cookie, Authorization' }
+        if (matchesAssetTag(req.headers['if-none-match'], etag)) {
+          res.writeHead(304, headers)
+          res.end()
+          return
+        }
         res.writeHead(200, {
-          'content-type': modulePath ? 'text/javascript; charset=utf-8' : 'image/webp',
+          ...headers,
+          'content-type': route === '/client.css' ? 'text/css; charset=utf-8' :
+            clientPath ? 'text/javascript; charset=utf-8' : 'image/webp',
           'content-length': body.length,
           'x-content-type-options': 'nosniff',
-          'cache-control': 'no-cache',
         })
         res.end(body)
         return
