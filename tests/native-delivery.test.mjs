@@ -10,7 +10,7 @@ const reply = (emit, text) => {
   emit('turn/end', { reason: { kind: 'completed' } })
 }
 
-async function harness(t, { delivery, behaviour }) {
+async function harness(t, { delivery, behaviour, modelInfo }) {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-delivery-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const sessions = new Map()
@@ -22,7 +22,7 @@ async function harness(t, { delivery, behaviour }) {
       const agent = {
         id: sessionId,
         session: { header: { cwd }, snapshotEvents: () => history },
-        model: { select() {} },
+        model: { select(selection) { this.current = selection.model } },
         status: 'idle',
         cancelled: false,
         cancel() { this.cancelled = true },
@@ -34,7 +34,7 @@ async function harness(t, { delivery, behaviour }) {
             native.event(sessionId, ev)
           }
           emit('user/message', message)
-          behaviour({ emit, agent, sessionId, native })
+          behaviour({ emit, agent, sessionId, native, message })
         },
       }
       sessions.set(sessionId, agent)
@@ -46,7 +46,9 @@ async function harness(t, { delivery, behaviour }) {
   native = createNativeGroups({
     file,
     controller,
-    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }),
+    modelInfo,
+    catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' },
+      { id: 'vision', provider: 'p', name: 'Vision' }] }),
     delivery,
   })
   const lead = (await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })).bot
@@ -64,6 +66,53 @@ async function harness(t, { delivery, behaviour }) {
   const state = () => JSON.parse(readFileSync(file, 'utf8'))
   return { native, room, send, message, state }
 }
+
+test('a successful text round clears an unsupported image retry without erasing its error (#32)', async t => {
+  const { native, room, send, message, state } = await harness(t, {
+    modelInfo: () => ({ inputModalities: ['text'] }),
+    behaviour: ({ emit }) => reply(emit, '文字已收到'),
+  })
+  const image = message('photo', '看一下图片')
+  image.content.push({ type: 'image' })
+  const data = { roomId: room.id }
+  const view = async () => (await native.command('view', data)).room
+  const row = async () => (await native.command('navigation')).rooms[0]
+
+  assert.match(await send([image]), /投递失败：绑定的模型不支持图片输入/)
+  assert.equal((await row()).attention, 'delivery')
+  assert.equal((await view()).failed, true)
+  const original = state().rooms[0].rounds[0]
+
+  assert.match(await send([image, message('text', '改用文字')]), /文字已收到/)
+  assert.equal((await row()).attention, undefined)
+  assert.equal((await view()).failed, false)
+  assert.equal((await view()).deliveries, undefined)
+  await assert.rejects(native.command('retry', data), /没有待重试的投递/)
+  assert.deepEqual(state().rooms[0].rounds[0], original)
+})
+
+test('image failures explain both alternatives and the original image can be retried after rebinding', async t => {
+  const received = []
+  const { native, room, send, message, state } = await harness(t, {
+    modelInfo: ({ model }) => ({ inputModalities: model === 'vision' ? ['text', 'image'] : ['text'] }),
+    behaviour({ emit, agent, message }) {
+      received.push([agent.model.current, message.content])
+      reply(emit, '看到了')
+    },
+  })
+  const image = message('photo', '看一下图片')
+  image.content.push({ type: 'image', data: 'sample' })
+  const data = { roomId: room.id }
+  assert.match(await send([image]), /模型与连接.*支持图片的模型.*纯文字/)
+  const failed = (await native.command('view', data)).room
+  assert.match(failed.deliveries[0].error, /支持图片的模型/)
+  assert.equal(state().bots[0].model, 'm')
+  await native.command('bot', { id: room.leadId, provider: 'p', model: 'vision', nickname: '主管' })
+  assert.deepEqual(received, [])
+  assert.match(await send([image, message('again', '重试失败投递 photo')]), /看到了/)
+  assert.deepEqual(received, [['vision', image.content]])
+  assert.equal((await native.command('view', data)).room.failed, false)
+})
 
 test('a delivery that goes quiet is interrupted, and retrying runs instead of failing on an old turn', async t => {
   let attempts = 0

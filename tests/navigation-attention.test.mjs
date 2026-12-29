@@ -21,7 +21,9 @@ function fixture(t, options = {}) {
     cliConnections: ['alice', 'bob'].map(id => ({ id, agentId: 'fake' })),
     directs: [{ id: 'private', direct: true, leadId: 'lead', members: [{ id: 'lead' }],
       rounds: [{ text: 'private input', targets: [{ id: 'lead', reply: 'private reply' }] }] }] }))
-  const open = () => createNativeGroups({ file, cli: { agents: [{ id: 'fake' }], run: options.run } })
+  const prompts = []
+  const open = () => createNativeGroups({ file, controller: () => ({ prompt: input => prompts.push(input) }),
+    cli: { agents: [{ id: 'fake' }], run: options.run } })
   const api = open()
   const row = async (client = api) => (await client.command('navigation')).rooms[0]
   const send = async (...inputs) => {
@@ -32,7 +34,7 @@ function fixture(t, options = {}) {
     }
     return output
   }
-  return { api, open, row, send }
+  return { api, open, row, send, prompts }
 }
 
 test('navigation previews follow completion order, survive reload and clear at a project boundary', async t => {
@@ -57,13 +59,18 @@ test('navigation previews follow completion order, survive reload and clear at a
   assert.doesNotMatch(JSON.stringify(await api.command('navigation')), /old input|old output|private input|private reply|Later/)
 })
 
-test('a failed member has one stable jump target, and an older retry can become the newest preview', async t => {
+test('only the latest round offers a retry, but a queued retry can still update the preview', async t => {
   const failure = { key: 'failed', projectEpoch: 'current', text: '@alice Review',
-    targets: [{ id: 'alice', name: 'alice-Test', error: 'timed out (private error)', partial: 'partial output' }] }
-  const current = { key: 'later', projectEpoch: 'current', text: 'user question',
-    targets: [{ id: 'lead', reply: 'visible answer', tasks: [{ id: 'job', goal: 'secret assignment' }] }] }
+    targets: [{ id: 'alice', name: 'alice-Test', error: 'timed out (private error)', partial: 'partial output' },
+      { id: 'lead', reply: 'visible answer', tasks: [{ id: 'job', goal: 'secret assignment' }] }] }
   let runs = 0
-  const { api, row, send } = fixture(t, { rounds: [failure, current], run: () => { runs++; return 'retried' },
+  const { api, open, row, send, prompts } = fixture(t, {
+    rounds: [failure],
+    run: ({ connection }) => {
+      if (connection.id === 'bob') return 'new answer'
+      runs++
+      return 'retried'
+    },
     suggestions: [{ id: 'previous', projectEpoch: 'old', botId: 'bob', rule: 'old rule' },
       { id: 'idea', projectEpoch: 'current', botId: 'alice', rule: 'new rule' }] })
   const failed = await row()
@@ -77,13 +84,44 @@ test('a failed member has one stable jump target, and an older retry can become 
   assert.equal(failed.attentionId, (await api.command('view', { roomId: 'g' })).room.deliveries[0].attentionId)
   assert.doesNotMatch(JSON.stringify(failed), /private error|partial output|secret assignment|old rule|new rule/)
   assert.equal(runs, 0)
-  assert.match(await send(['failed', failure.text], ['retry', '重试失败投递 failed']), /retried/)
+  await api.command('retry', { roomId: 'g' })
+  assert.equal(prompts[0].content[0].text, '重试失败投递 failed')
+  assert.match(await send(['later', '@bob Follow up']), /new answer/)
+  const latest = await row(open())
+  assert.equal(latest.preview, 'bob：new answer')
+  assert.equal(latest.attention, 'preference')
+  assert.equal(latest.attentionId, 'idea')
+  assert.equal(latest.hasPartial, undefined)
+  assert.match(await send(['failed', failure.text], ['retry', prompts[0].content[0].text]), /retried/)
   assert.equal(runs, 1)
   const suggestion = await row()
   assert.equal(suggestion.preview, 'alice：retried')
   assert.equal(suggestion.attention, 'preference')
   assert.equal(suggestion.attentionId, 'idea')
   assert.equal(suggestion.attentionName, 'alice')
+})
+
+test('a pending round or a failure for a removed member never revives an earlier failure', async t => {
+  const previous = { key: 'previous', projectEpoch: 'current', targets: [{ id: 'alice', error: 'timeout' }] }
+  for (const target of [{ id: 'bob' }, { id: 'removed', error: 'no longer a member' }]) {
+    const { api, row } = fixture(t, { rounds: [previous, { key: 'now', projectEpoch: 'current', targets: [target] }] })
+    assert.equal((await row()).attention, undefined)
+    assert.equal((await api.command('view', { roomId: 'g' })).room.failed, false)
+  }
+})
+
+test('an open drawer cannot retry a newer failure for the same Bot', async t => {
+  const { api, row, send, prompts } = fixture(t, { run: () => { throw Error('timeout') } })
+  await send(['first', '@alice First'])
+  const first = await row()
+  await send(['second', '@alice Second'])
+  const second = await row()
+  assert.notEqual(first.attentionId, second.attentionId)
+  const retry = id => api.command('retry', { roomId: 'g', expectedDeliveryIds: [id] })
+  await assert.rejects(retry(first.attentionId), /投递状态已变更/)
+  assert.equal(prompts.length, 0)
+  await retry(second.attentionId)
+  assert.equal(prompts[0].content[0].text, '重试失败投递 second')
 })
 
 test('a pending delivery shows only the user-facing text and no host mention IDs', async t => {

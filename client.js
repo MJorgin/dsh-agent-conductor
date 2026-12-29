@@ -47,6 +47,16 @@ window.__ModuleLoader__.load({
       return `rgba(${r}, ${g}, ${b}, ${alpha})`
     }
 
+    // Existing transcripts and saved deliveries retain the original short error.
+    const legacyImageError = '绑定的模型不支持图片输入'
+    const imageError = legacyImageError + '。请在 Bot 资料的「模型与连接」中选择支持图片的模型，或改发纯文字。'
+    // Chat bubbles may include a partial reply after the error paragraph.
+    function imageErrorReason(message) {
+      if (typeof message !== 'string') return
+      const reason = message.split('\n\n', 1)[0]
+      if (reason === legacyImageError || reason === imageError) return reason
+    }
+
     const GROUP_EN = {
       "新建普通会话": "New DSH chat",
       "选择会话所在的工作区": "Choose a workspace for this chat",
@@ -486,7 +496,7 @@ window.__ModuleLoader__.load({
       "查看分工": "View assignments",
       "主管分工": "Supervisor assignment",
       "已交回结果": "Result returned",
-      "查看投递与重试": "View delivery and retry",
+      "查看最新一轮投递": "View latest round deliveries",
       "审校此稿": "Review this draft",
       "文件": "Files",
       "群聊提及": "Group mentions",
@@ -566,6 +576,7 @@ window.__ModuleLoader__.load({
       "正在升级旧群": "Upgrading the legacy group.",
       "群不存在": "Group not found.",
       "这个群没有待重试的投递": "This group has no failed deliveries to retry.",
+      "投递状态已变更，请重新确认": "Delivery status changed. Check the latest results before retrying.",
       "群成员正在工作，请结束本轮后切换项目": "Group members are still working. Wait for this round to finish before switching projects.",
       "请输入群名": "Enter a group name.",
       "每群最多八只 Bot": "A group can hold up to eight Bots.",
@@ -583,7 +594,7 @@ window.__ModuleLoader__.load({
       "无法确定群工作区目录": "Could not resolve the group workspace directory.",
       "成员会话无法打开": "Could not open the member’s conversation.",
       "模型不可用，请在 Bot 资料中重新绑定": "The model is unavailable. Rebind it in the Bot profile.",
-      "绑定的模型不支持图片输入": "This model does not accept image input.",
+      [imageError]: "This model cannot read images. In the Bot profile, open Model and connection and choose a model that accepts images, or send text only.",
       "该成员仍在处理上一条消息": "This member is still working on the previous message.",
       "Bot 已移出本群": "This Bot was removed from the group.",
       "同名 Bot，请从 @ 菜单选择。": "Multiple Bots share this name. Choose one from the @ menu.",
@@ -598,6 +609,8 @@ window.__ModuleLoader__.load({
     }
 
     function translateDeliveryMessage(message) {
+      const reason = imageErrorReason(message)
+      if (reason) return t(imageError) + message.slice(reason.length)
       if (Object.hasOwn(GROUP_EN, message)) return t(message)
       const timeout = /^投递超时：超过 (.+)仍未结束$/u.exec(message)
       const interrupted = /^投递中断：(.+)没有新进展$/u.exec(message)
@@ -3061,6 +3074,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         return () => cancelAnimationFrame(frame)
       }, [attentionId, inView])
       const highlight = id => id && id === attentionId ? { ref: targetRef, tabIndex: -1, 'data-dshc-attention-target': true } : {}
+      const editImageBot = item => {
+        if (!imageErrorReason(item.error)) return null
+        const bot = room.members.find(member => member.id === item.id && member.kind !== 'cli')
+        return bot && h(BotProfileButton, { host, bot, className: 'dshc-text-btn' })
+      }
       const choices = data?.bots.filter(b => !room.members.some(m => m.id === b.id)) || []
       const { hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const spaces = projectSpaces(host, hiddenWorkspaceIds)
@@ -3143,9 +3161,11 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               ...room.deliveries.map(item => h('article', { key: item.id, ...highlight(item.attentionId) },
                 h('strong', null, item.name), h('small', null, item.error ? t('投递失败') : item.delivered ? t('已投递') : t('待接收')),
                 item.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(item.error)),
+                editImageBot(item),
                 item.partial && h('details', null, h('summary', null, t('查看已有输出')), h(MarkdownResult, { text: item.partial })))),
               h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: async () => {
-                if (await update('retry', {})) setPanel('members')
+                const expectedDeliveryIds = room.deliveries.filter(item => item.error).map(item => item.attentionId)
+                if (await update('retry', { expectedDeliveryIds })) setPanel('members')
               } }, t('重试失败投递')))
               : h('p', null, t('当前没有待重试的投递。'))),
           editingRules && h(Dialog, { title: room.workspaceId ? t('工作区项目规则') : t('群规则'), close: () => setEditingRules(false) },
@@ -3439,7 +3459,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           : h('p', { role: 'status' }, t('正在加载群详情…')))
     }
 
-    function EditDirectBot({ host, bot, close }) {
+    function EditBotProfile({ host, bot, close }) {
       const { data, busy, notice, run } = useNativeData()
       return h(Dialog, { title: t('direct.edit'), close },
         data
@@ -3451,12 +3471,12 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
         notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
     }
 
-    function DirectBotProfileButton({ host, bot, className, children, ...attrs }) {
+    function BotProfileButton({ host, bot, className, children, ...attrs }) {
       const [editing, setEditing] = React.useState(false)
       return h(React.Fragment, null,
         h('button', { ...attrs, type: 'button', className, 'aria-label': t('direct.edit'), 'aria-haspopup': 'dialog',
           onClick: () => setEditing(true) }, children || t('direct.edit')),
-        editing && h(EditDirectBot, { host, bot, close: () => setEditing(false) }))
+        editing && h(EditBotProfile, { host, bot, close: () => setEditing(false) }))
     }
 
     function RoomHeader({ host, sessionId, showTitle }) {
@@ -3464,7 +3484,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId))
       const room = data?.room
       const direct = directs.find(item => item.id === sessionId)
-      if (direct) return h(DirectBotProfileButton, { host, bot: direct.bot, className: 'dshc-room-header-button' },
+      if (direct) return h(BotProfileButton, { host, bot: direct.bot, className: 'dshc-room-header-button' },
         h(BotAvatar, { bot: direct.bot, size: 22 }), h('span', { className: 'dshc-room-short-title' }, botLabel(direct.bot)),
         h('span', { className: 'dshc-tag' }, direct.bot.kind === 'cli' ? 'CLI Bot' : 'Bot'))
       if (!room || room.id !== sessionId) return null
@@ -3518,7 +3538,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
             h('p', { className: 'dshc-direct-copy' }, [bot.modelName || bot.model, bot.role].filter(Boolean).join(' · ')))),
         h('p', { className: 'dshc-direct-intro' }, t(cli ? 'direct.cliIntro' : 'direct.intro')),
         h('div', { className: 'dshc-guide-footer' },
-          h(DirectBotProfileButton, { host, bot, className: 'dshc-guide-action' }),
+          h(BotProfileButton, { host, bot, className: 'dshc-guide-action' }),
           h('button', { type: 'button', className: 'dshc-guide-action', onClick: useExample }, t('guide.try'))),
         error && h('p', { className: 'dshc-guide-error', role: 'status' }, error))
     }
@@ -4394,9 +4414,10 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           h('p', null, line.text),
           history || h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'work') }, t('查看分工')))
         const body = line.text
-        const failure = room && body.startsWith('投递失败：') ? body.slice('投递失败：'.length) : null
-        const canRetry = !line.archived && failure !== '这条消息属于之前的项目，不能在当前项目重试'
-          && failure !== '这条消息的投递记录已过期，请重新发送'
+        const [, kind, reason] = /^(投递失败|未完成)：([\s\S]+)$/.exec(body) || []
+        const failure = (room && kind === '投递失败') || imageErrorReason(reason)
+        const showDeliveries = kind === '投递失败' && room?.attention === 'delivery' && !line.archived &&
+          reason !== '这条消息属于之前的项目，不能在当前项目重试' && reason !== '这条消息的投递记录已过期，请重新发送'
         const avatar = line.bot || { modelName: line.identity || t('群聊会话') }
         return h('article', { key: index, className: 'dshc-group-reply', 'data-bot-message': line.identity || undefined },
           line.archived ? h(BotAvatar, { bot: avatar, size: 32 }) : h(ReplyAvatar, { bot: avatar, host, room, direct, lead: isLead }),
@@ -4406,8 +4427,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               history,
               line.label?.endsWith(' · 已交回结果') && h('span', { className: 'dshc-tag' }, t('已交回结果'))),
             body && h('div', { className: 'dshc-group-bubble' }, failure
-              ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t('投递失败')), h('p', null, translateDeliveryMessage(failure)),
-                canRetry && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看投递与重试')))
+              ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t(kind)), h('p', null, translateDeliveryMessage(reason)),
+                showDeliveries && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看最新一轮投递')))
               : h(React.Fragment, null,
                 h(MarkdownText, { text: body, labels: groupMarkdownLabels(), streaming: props.node.data.status === 'running' }),
                 room && !line.archived && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)
@@ -4678,7 +4699,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
       const bot = directs.find(item => item.id === sessionId)?.bot
       if (!bot) return null
       const binding = bot.modelName || bot.model
-      return h(DirectBotProfileButton, { host, bot, className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
+      return h(BotProfileButton, { host, bot, className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
         t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
     }
 
