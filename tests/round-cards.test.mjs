@@ -10,7 +10,10 @@ const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     navigation.rooms = [window.room]
     navigation.directs = [{ id: 'dm', bot: window.room.members[0] }]
     roomDrawers.set(window.room.id, request => window.opened.push(request))
-    useNativeData = () => ({ data: { room: window.details } })
+    useNativeData = () => ({ data: { room: window.details }, run: async (action, fields) => {
+      window.opened.push({action, fields})
+      return {reviewId:'from-current-delivery'}
+    } })
     t = (key, vars) => interpolate(COPY.zh[key] ?? key, vars)
     function apply(ctx) {`)
 const body = 'First paragraph\n\nOriginal second'
@@ -34,7 +37,10 @@ function fixture() {
     const action = url.split('/').at(-1)
     const pending = action === 'review-content' ? Promise.withResolvers() : undefined
     requests.push({ action, data: JSON.parse(options.body), pending, signal: options.signal })
-    return { ok: true, json: async () => pending ? pending.promise : { ok: true } }
+    return { ok: true, json: async () => pending ? pending.promise : action === 'review-preview'
+      ? { version: JSON.parse(options.body).version, snapshot: 'preview', pending: [],
+        unverified: [{ taskId: 'b', name: 'Tester', goal: 'Check', status: 'failed' }] }
+      : { ok: true } }
   }
   let module, state, cursor
   const window = { room, details, opened, __ModuleLoader__: { load: spec => { module = spec } } }
@@ -108,17 +114,27 @@ test('delegated progress carries the task status and links to the chosen member�
 })
 
 test('only a matching, settled coordinator block renders a card; identical ordinary replies remain reviewable', async () => {
-  const { room, header, reply, render, requests } = fixture()
+  const { room, header, reply, render, requests, opened } = fixture()
   room.leadId = 'tester' // current supervisor is not the supervisor of r1
   header()
-  const card = render(reply().card)
+  const hooks = []
+  const draw = () => render(reply().card, hooks)
+  const card = draw()
   assert.equal(card.find(node => node.type === 'markdown').props.text, body)
   assert.match(card.text, /本轮回执 1\/2/)
-  assert.match(card.text, /本轮有未完成的分工/)
+  assert.match(card.text, /本轮有 1 项未核验/)
+  assert.match(card.button('查看缺项').props.className, /dshc-btn-primary/)
+  assert.doesNotMatch(card.button('确认此版').props.className, /dshc-btn-primary/)
+  card.button('查看缺项').props.onClick()
+  assert.deepEqual(opened.at(-1).draftSource, { roundKey: 'r1', deliveryId: 'd1', taskId: 'b' })
   await card.button('确认此版').props.onClick()
-  assert.deepEqual(requests.map(item => [item.action, item.data]), [['review-confirm', {
+  assert.deepEqual(requests.map(item => [item.action, item.data]), [['review-preview', {
     roomId: 'room', expectedEpoch: 'p', roundKey: 'r1', deliveryId: 'd1', version: 1,
   }]])
+  assert.match(text(draw().child('Dialog')), /未核验的分工.*Tester.*Check.*未核验项仍会保留/)
+  await draw().button('按当前正文定稿').props.onClick()
+  assert.equal(requests.at(-1).action, 'review-confirm')
+  assert.deepEqual(requests.at(-1).data, { ...requests[0].data, snapshot: 'preview' })
   for (const other of [reply(message('editor:p:d1')), reply(message(), 'running'), reply(message(), 'done', 'dm')]) {
     assert.ok(!other.card)
   }
@@ -135,6 +151,7 @@ test('only a matching, settled coordinator block renders a card; identical ordin
 
 test('a late manuscript response cannot replace the selected version or enable confirmation while loading', async () => {
   const { details, header, reply, render, requests, clipboard } = fixture()
+  details.recentDeliveries[0].tasks[1].status = 'done'
   const review = { id: 'draft', roundKey: 'r1', deliveryId: 'd1', version: 2, changedId: 'second' }
   details.linkedReviews = [{ id: 'other', roundKey: 'r2', deliveryId: 'd2', version: 4 }, review]
   const hooks = []
@@ -164,6 +181,36 @@ test('a late manuscript response cannot replace the selected version or enable c
   assert.deepEqual(clipboard, ['First paragraph\n\nCurrent'])
 })
 
+test('two proposed paragraphs outrank confirmation until a missing assignment needs a decision', async () => {
+  const { details, header, reply, render, requests, opened } = fixture()
+  const member = details.recentDeliveries[0].tasks[1]
+  member.status = 'done'
+  details.linkedReviews = [{ id: 'draft', roundKey: 'r1', deliveryId: 'd1', version: 1,
+    pendingId: 'one', noteId: 'A', pendingCount: 3, pendingIds: ['one', 'two'], commentCount: 1 }]
+  const hooks = []
+  const draw = () => render(reply().card, hooks)
+  header()
+  draw()
+  requests[0].pending.resolve({ ...requests[0].data, paragraphs: [{ id: 'one', text: 'First' }, { id: 'two', text: 'Second' }] })
+  await setImmediate()
+  assert.match(draw().text, /2 段有 3 条建议.*1 条批注/)
+  assert.match(draw().button('查看 3 条建议').props.className, /dshc-btn-primary/)
+  assert.doesNotMatch(draw().button('确认此版').props.className, /dshc-btn-primary/)
+  await draw().button('查看 3 条建议').props.onClick()
+  assert.equal(opened.at(-1).draftSource.noteId, 'A')
+  await draw().button('第 2 段建议').props.onClick()
+  assert.equal(opened.at(-1).draftSource.paragraphId, 'two')
+  assert.equal(opened.at(-1).draftSource.noteId, undefined)
+  assert.equal(opened.at(-1).draftSource.reviewId, 'draft')
+  member.status = 'interrupted'
+  header()
+  assert.match(draw().button('查看缺项').props.className, /dshc-btn-primary/)
+  member.skipped = true
+  header()
+  assert.match(draw().button('查看 3 条建议').props.className, /dshc-btn-primary/)
+  assert.equal(requests.length, 1)
+})
+
 test('older deliveries retain the linked review action and never open a duplicate draft', () => {
   const { details, header, reply, opened } = fixture()
   assert.ok(!reply().button('审校此稿'))
@@ -175,4 +222,18 @@ test('older deliveries retain the linked review action and never open a duplicat
   reply().button('查看审校稿 · v2').props.onClick()
   assert.equal(opened.at(-1).draftSource.roundKey, 'r1')
   assert.ok(!reply(message('lead:old:d1')).button('查看审校稿 · v2'))
+})
+
+test('the header opens the new summary even when the last reviewed manuscript belongs to another round', async () => {
+  const { header, opened, details } = fixture()
+  details.linkedReviews = [{ id:'old', roundKey:'r0', deliveryId:'old' }]
+  await header().button('审阅').props.onClick()
+  assert.equal(opened[0].action,'review-create')
+  assert.equal(opened[0].fields.deliveryId,'d1')
+  assert.equal(opened[1].draftSource.reviewId,'from-current-delivery')
+  details.linkedReviews.push({ id:'edited', roundKey:'r1', deliveryId:'d1', pendingId:'two' })
+  await header().button('审阅').props.onClick()
+  assert.equal(opened.length,3)
+  assert.equal(opened[2].draftSource.reviewId,'edited')
+  assert.equal(opened[2].draftSource.paragraphId,'two')
 })

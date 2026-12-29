@@ -58,6 +58,105 @@ window.__ModuleLoader__.load({
     }
 
     const GROUP_EN = {
+      "请先保存或取消正在编辑的内容。": "Save or cancel your edits first.",
+      "正在查看较早的一轮。": "You’re viewing an earlier round.",
+      "查看最新分工": "View latest assignments",
+      "已检测": "Detected",
+      "Bot 默认分工": "Bot default role",
+      "{count} 条批注": "Comments · {count}",
+      "{name} 的分工待验收": "Review {name}’s work",
+      "{name} 的分工未完成": "{name}’s assignment is incomplete",
+      "{name} 的分工超时": "{name}’s assignment timed out",
+      "{name} 的执行结果待核对": "Check {name}’s last run",
+      "{n} 项待核对": "To check · {n}",
+      "{n} 项未完成": "Incomplete · {n}",
+      "{n} 项未核验": "Unverified · {n}",
+      "{n} 项超时": "Timed out · {n}",
+      "{paragraphs} 段有 {count} 条建议": "Suggestions · {count}　Paragraphs · {paragraphs}",
+      "↑↓ 选择 · Enter 勾选 · Esc 取消": "↑↓ Navigate · Enter Select · Esc Cancel",
+      "主管派工": "Assigned by lead",
+      "仅确认稿件，未核验项仍会保留。": "Only the text will be confirmed. Unverified work stays flagged.",
+      "以下建议不会写入定稿": "These suggestions will be left out",
+      "保留原文": "Keep original",
+      "保留自填分工": "Keep custom role",
+      "其他成员的结果会保留。重试将重新执行这一整项。": "Retry runs this entire assignment again. Other results stay in place.",
+      "其他段落保持不变。": "Leave the other paragraphs unchanged.",
+      "原文已变，请重新核对": "The original changed. Check this suggestion again.",
+      "只影响后续任务，已有任务和回执保持原样。": "Only future assignments change. Existing tasks and results stay intact.",
+      "只执行一次，不开启自动返工。工具权限仍需单独审批。": "Run once without enabling automatic revisions. Tool permissions still require separate approval.",
+      "只重试这一项": "Retry only this task",
+      "只重试这一项？": "Retry only this task?",
+      "将在光标后插入，保留原文、附件和引用。": "Insert at the cursor and keep the current text, attachments and references.",
+      "将在草稿末尾追加，保留原文、附件和引用。": "Append to your draft and keep the current text, attachments and references.",
+      "将重新执行整项任务。已保存的部分输出不是续跑点，请先确认上次进程已结束，避免重复写入。": "The entire task will run again from the start. Check that the last process has stopped to avoid duplicate changes.",
+      "已保留原文": "Original kept",
+      "已按现有结果继续，此项未核验。": "Continued with available results. This task is unverified.",
+      "已补回": "Recovered",
+      "已补回 {n} 项": "Recovered · {n}",
+      "已补回回执，原汇总和确认稿未改动。": "Result recovered. The original summary and confirmed text are unchanged.",
+      "已超时": "Timed out",
+      "待核对": "Needs checking",
+      "待验收": "Needs review",
+      "手动重试第 {n} 次": "Manual retry {n}",
+      "打开私聊": "Open private chat",
+      "按已有结果继续": "Use available results",
+      "按当前正文定稿": "Confirm current text",
+      "按段审阅": "Review paragraphs",
+      "插入示例": "Insert example",
+      "搜索昵称或本群分工": "Search by name or group role",
+      "更换后的本群分工": "Roles after changing lead",
+      "未核验": "Unverified",
+      "未核验的分工": "Unverified assignments",
+      "未检测": "Not checked",
+      "未设置分工": "No role set",
+      "本轮参考": "Supporting results",
+      "本轮回执已不可用": "Results for this round are no longer available",
+      "本轮改动": "Changes this round",
+      "本轮有 {count} 项未核验": "Unverified this round · {count}",
+      "查看 {count} 条建议": "Review suggestions ({count})",
+      "查看缺项": "Check missing results",
+      "查看部分输出": "View partial output",
+      "模板分工": "Template role",
+      "此前分工（{count}）": "Earlier assignments ({count})",
+      "独立私聊": "Private chat",
+      "确认当前正文": "Confirm this version",
+      "稍后处理": "Decide later",
+      "稿件或待办已变化，请重新查看。": "The draft or pending items changed. Review them again.",
+      "稿件有修改建议待处理": "New edits to review",
+      "第 {n} 段建议": "Paragraph {n} · Suggestions",
+      "第 {n} 段改动": "Paragraph {n} · Changes",
+      "等待汇总": "Awaiting summary",
+      "继续后会标注这项未核验。已有汇总和稿件不变。": "Continue to mark this task unverified. The summary and draft will stay unchanged.",
+      "继续审阅": "Continue review",
+      "群工作目录": "Group folder",
+      "草稿接收人": "Draft recipient",
+      "请先核对上次执行结果": "Check the previous run first",
+      "请整理这个主题的主要观点和来源，核对证据与反例后汇总结论。": "List the main arguments and sources for this topic. Check the evidence and counterexamples, then summarize.",
+      "请核对发布说明与回归测试记录，列出发布前仍需确认的事项。": "Check the release notes against the regression results and list what still needs checking before release.",
+      "请核对这份文稿的数据和出处，再检查措辞与结构，汇总修改建议。": "Verify the data and sources in this draft, review wording and structure, then summarize the suggested edits.",
+      "请检查这次改动的兼容性和测试覆盖，按风险排序并给出验证步骤。": "Review compatibility and test coverage for this change. Rank risks and include verification steps.",
+      "返回审阅": "Back to review",
+      "返回第 {n} 段": "Back to paragraph {n}",
+      "返工到限": "Revision limit reached",
+      "这份稿件的分工": "Assignments for this draft",
+      "这项分工未完成": "Assignment incomplete",
+      "这项分工超时了": "Assignment timed out",
+      "重新核对": "Check again",
+      "重试一次": "Retry once",
+      "重试中": "Retrying",
+      "上次执行结果不明，请先核对工作区和外部进程": "The last result is unknown. Check the workspace and external processes first.",
+      "主管或分工已变化，请重新确认。": "The lead or roles changed. Review them again.",
+      "原消息引用已变更，请重新派工": "The original references changed. Reassign the task.",
+      "原返工要求已不可用，请重新派工": "Original revision instructions are unavailable. Reassign the task.",
+      "成员正在补做，请稍后再试": "An assignment is being retried. Try again later.",
+      "旧分工没有保存执行配置，请核对后重新派工": "No execution settings were saved for this assignment. Check and reassign it.",
+      "稿件建议或分工已变化，请重新确认": "Suggestions or assignments changed. Review them before confirming.",
+      "群成员、模型或 CLI 连接已变更，请重新派工": "The group, model or CLI connection changed. Reassign the task.",
+      "该成员正在工作，请稍后重试": "This member is busy. Try again later.",
+      "分工状态已变更，请刷新后重新确认": "Assignment status changed. Refresh and confirm again.",
+      "补做期间分工或执行配置已变更，请先核对原任务": "The assignment or execution settings changed during retry. Check the original task.",
+      "上次执行中断，请先核对外部执行情况": "The previous run was interrupted. Check external processes first.",
+      "宿主无法读取原消息": "The host cannot load the original message.",
       "【稿件 #{id} · v{version} · 第 {n} 段】": "【Draft #{id} · v{version} · §{n}】",
       "请选择一位模型 Bot 审阅稿件": "Select one model Bot to review this draft.",
       "此请求只允许审阅指定段落": "This request is limited to the selected paragraph.",
@@ -683,6 +782,16 @@ window.__ModuleLoader__.load({
     }
 
     function translateDeliveryMessage(message) {
+      // Some providers wrap the actual reason in a JSON error envelope.
+      // Display text only, and keep non-JSON errors intact.
+      const envelope = /^(?:\d{3}:\s*)?(\{.*\})$/su.exec(message)
+      if (envelope) {
+        try {
+          const body = JSON.parse(envelope[1])
+          const detail = body?.error?.message ?? body?.message
+          if (typeof detail === 'string' && detail.trim()) message = detail.trim()
+        } catch { /* A truncated provider error can still be useful. */ }
+      }
       const reason = imageErrorReason(message)
       if (reason) return t(imageError) + message.slice(reason.length)
       if (Object.hasOwn(GROUP_EN, message)) return t(message)
@@ -1176,7 +1285,7 @@ window.__ModuleLoader__.load({
         : availability.status === 'available' ? 'idle'
           : availability.status === 'missing' ? 'missing'
             : availability.status === 'unsupported' ? 'unsupported' : 'unknown'
-      const pillLabel = run !== null ? statusLabel(run) : t(`status.${pillStatus}`)
+      const pillLabel = run !== null ? statusLabel(run) : pillStatus === 'idle' ? t('已检测') : t(`status.${pillStatus}`)
       const elapsed = elapsedOf(run, nowMs)
       return h('div', { className: 'dshc-card', 'data-fleet-agent': crew.id, tabIndex: -1,
         'data-status': status === 'idle' ? 'idle' : status, style: { '--crew-accent': crew.accent } },
@@ -1188,7 +1297,7 @@ window.__ModuleLoader__.load({
           h(StatusPill, { status: pillStatus, label: pillLabel })),
         h('div', { className: 'dshc-availability', 'data-availability': availability?.status ?? 'loading' },
           h('span', { className: 'dshc-availability-dot' }), t(availability ? `availability.${availability.status}` : 'availability.loading')),
-        h('div', { className: 'dshc-task' }, run === null ? t(availability?.status === 'available' ? 'task.idle' : 'task.connect') : (run.taskPreview || t('task.empty'))),
+        h('div', { className: 'dshc-task' }, run === null ? t(availability?.status === 'available' ? 'connect.found' : 'task.connect') : (run.taskPreview || t('task.empty'))),
         run === null
           ? h('div', { className: 'dshc-meta' }, h('span', null, t('hint.idle')))
           : h('div', { className: 'dshc-meta' },
@@ -1838,6 +1947,11 @@ window.__ModuleLoader__.load({
         const name = title.trim() || profiles.map(bot => bot.nickname || bot.modelName).join('、').slice(0, 60) || t('群聊会话')
         const payload = { title: name, workspaceId, leadId, memberIds: members, legacyId: legacy?.id }
         if (Object.keys(roles).length) payload.roles = roles
+        if (!legacy && template !== '空白') {
+          payload.template = template
+          payload.templateLeadRole = t('统筹分工并汇总结论')
+          payload.templateMemberIds = Object.keys(roles).filter(id => editedRoles[template]?.[id] === undefined)
+        }
         if (await run('create', payload)) close()
       }
       return h(React.Fragment, null,
@@ -1915,8 +2029,9 @@ window.__ModuleLoader__.load({
               : h(MarkdownText, { text: message.text, labels, variant: 'compact' }))) : h('p', null, t('旧群没有聊天记录'))))
     }
 
-    function useNativeData(sessionId, enabled = true, view = 'view') {
+    function useNativeData(sessionId, enabled = true, view = 'view', filter) {
       const [data, setData] = React.useState(null)
+      const scope = filter ? JSON.stringify([sessionId, view, filter]) : ''
       const controls = useNativeCommand()
       const { setNotice } = controls
       React.useEffect(() => {
@@ -1930,11 +2045,11 @@ window.__ModuleLoader__.load({
           const request = ++revision
           try {
             const result = sessionId ? await nativePost(view === 'header' ? 'view' : view, {
-              roomId: sessionId, ifRevision, ...(view === 'header' && { headerOnly: true }),
+              ...filter, roomId: sessionId, ifRevision, ...(view === 'header' && { headerOnly: true }),
             }) : await api('/native/list')
             if (!live || request !== revision || result.unchanged) return
             ifRevision = result.revision || ''
-            setData(result)
+            setData(scope ? { scope, result } : result)
           } catch (error) {
             if (live && request === revision) setNotice(error.message)
           }
@@ -1947,8 +2062,9 @@ window.__ModuleLoader__.load({
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
         }
-      }, [sessionId, enabled, view])
-      return { data, ...controls }
+      }, [sessionId, enabled, view, scope])
+      // During a selection change never render the previous manuscript under its new title.
+      return { data: data?.scope ? data.scope === scope ? data.result : null : data, ...controls }
     }
 
     function useNativeCommand() {
@@ -1969,7 +2085,7 @@ window.__ModuleLoader__.load({
       return { notice, setNotice, busy, run }
     }
 
-    function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot }) {
+    function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot, openChat }) {
       const { connections = [], cliAgents = [] } = data
       const saved = focusAgent ? connections.filter(item => item.agentId === focusAgent) : connections
       const [editor, setEditor] = React.useState(null)
@@ -2043,11 +2159,15 @@ window.__ModuleLoader__.load({
               h('small', null, connection.executable || t('通过 PATH 查找 ') + (type?.bin || connection.agentId)),
               createBot && h('div', { className: 'dshc-cli-links' },
                 h('small', null, t('已绑定 {count} 个 Bot', { count: linked.length })),
-                ...linked.map(bot => h('button', { key: bot.id, type: 'button', className: 'dshc-text-btn',
-                  onClick: () => editBot(bot) }, h(BotAvatar, { bot, size: 22 }), botLabel(bot))),
+                ...linked.map(bot => h('div', { key: bot.id, className: 'dshc-cli-linked', role: 'group', 'aria-label': botLabel(bot) },
+                  h(BotAvatar, { bot, size: 24 }), h('strong', { title: botLabel(bot) }, botLabel(bot)),
+                  openChat && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
+                    onClick: () => openChat(bot) }, t('打开私聊')),
+                  h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy, onClick: () => editBot(bot) }, t('编辑')))),
                 h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => createBot(connection) },
                   h(DockIcon, { name: 'plus' }), t('创建 CLI Bot'))),
-              checks[connection.id] && h('p', { role: 'status', className: 'dshc-dialog-note' }, status[checks[connection.id]]))
+              checks[connection.id] ? h('p', { role: 'status', className: 'dshc-dialog-note' }, status[checks[connection.id]])
+                : h('small', null, t('未检测')))
           })),
         !editor && notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
         editor && h(Dialog, { title: editor.id ? t('编辑 CLI 连接') : t('添加 CLI 连接'), close: () => setEditor(null) },
@@ -2198,17 +2318,55 @@ window.__ModuleLoader__.load({
       const state = editor?.state?.getSnapshot()
       const document = editor?.draftSnapshot
       // An empty plain-text draft may still route to a CLI or carry a file chip.
-      const occupied = !state || state.draft?.trim() || state.occurrences?.length || state.command ||
+      const occupied = !state || state.draft?.trim() || state.occurrences?.length || state.attachmentIds?.length || state.command ||
         (state.phase && state.phase !== 'plain') || document?.text?.trim() || document?.command ||
-        document?.references?.length || document?.quotes?.length
+        document?.references?.length || document?.quotes?.length || document?.attachmentIds?.length
       return { editor, revision: state?.draftRev, occupied }
     }
 
-    function RoomReview({ room, host, draftSource }) {
-      const { data, busy, notice, run } = useNativeData(room.id, true, 'review-view')
+    function reviewQueue(paragraphs) {
+      const queue = []
+      let commentCount = 0
+      for (const paragraph of paragraphs) {
+        for (const note of paragraph.notes) {
+          if (!note.replacement) commentCount++
+          else if (!note.kept && !note.accepted && !note.undone && note.revision === paragraph.revision) {
+            queue.push({ paragraph, note })
+          }
+        }
+      }
+      queue.sort((a, b) => Number(Boolean(a.note.deferred)) - Number(Boolean(b.note.deferred)))
+      const pendingIds = new Set(queue.map(item => item.paragraph.id))
+      return { queue, pendingIds, commentCount }
+    }
+
+    function reviewDirectory(paragraphs, { pendingIds, pendingCount, commentCount, changedIds }, select, selectedId) {
+      const changed = paragraphs.filter(p => p.undo || changedIds?.includes(p.id))
+      const link = (p, label) => h('button', { type: 'button', key: p.id, className: 'dshc-text-btn',
+        'aria-current': p.id === selectedId || undefined, onClick: () => select(p.id) },
+      t(label, { n: paragraphs.indexOf(p) + 1 }))
+      if (!pendingCount && !commentCount && !changed.length) return null
+      return h('div', { className: 'dshc-review-directory' },
+        (pendingCount > 0 || commentCount > 0) && h('div', null,
+          pendingCount > 0 && h('strong', null, t('{paragraphs} 段有 {count} 条建议', { paragraphs: pendingIds.size, count: pendingCount })),
+          commentCount > 0 && h('small', null, t('{count} 条批注', { count: commentCount })),
+          ...paragraphs.filter(p => pendingIds.has(p.id)).map(p => link(p, '第 {n} 段建议'))),
+        changed.length > 0 && h('div', null, h('strong', null, t('本轮改动')), ...changed.map(p => link(p, '第 {n} 段改动'))))
+    }
+
+    function RoomReview({ room, host, draftSource, openReceipt, onLocation, active = true }) {
       const delivery = draftSource?.roundKey ? draftSource : null
-      const [draftId, setDraftId] = React.useState('')
-      const [paragraphId, setParagraphId] = React.useState(delivery?.paragraphId || '')
+      const [draftId, setDraftId] = React.useState(draftSource?.reviewId || '')
+      const [paragraphId, setParagraphId] = React.useState(draftSource?.paragraphId || '')
+      const [noteId, setNoteId] = React.useState(draftSource?.noteId || '')
+      const [archivedId, setArchivedId] = React.useState('')
+      const [resumeId, setResumeId] = React.useState('')
+      const { data, busy, notice, run } = useNativeData(room.id, true, 'review-view',
+        { scoped: true, reviewId: draftId, roundKey: delivery?.roundKey, expectedEpoch: room.projectEpoch })
+      // Looking up an older draft must not remount the active editor or lose
+      // an unsaved comment. Only the expanded archive needs a body.
+      const archive = useNativeData(room.id, Boolean(archivedId), 'review-view',
+        { scoped: true, archivedOnly: true, archivedId, expectedEpoch: room.projectEpoch })
       const [adding, setAdding] = React.useState(delivery || typeof draftSource === 'string' ? 'source' : '')
       const [noteRevision, setNoteRevision] = React.useState(null)
       const [replyTo, setReplyTo] = React.useState(null)
@@ -2220,17 +2378,39 @@ window.__ModuleLoader__.load({
       const archived = data?.room.archivedReviews || []
       const linked = delivery && reviews.find(item => item.roundKey === delivery.roundKey)
       const addingDraft = adding === 'new' || (adding === 'source' && Boolean(data) && !linked)
-      const draft = reviews.find(item => item.id === draftId) || linked || reviews.at(-1)
-      const evidence = draft?.roundKey && room.recentDeliveries?.find(item => item.key === draft.roundKey)
+      const draft = draftId ? reviews.find(item => item.id === draftId) : delivery ? linked : reviews.at(-1)
+      const evidence = draft?.roundKey && (data?.room.evidence || room.recentDeliveries?.find(item =>
+        item.key === draft.roundKey && item.deliveryId === draft.deliveryId))
       const version = draft?.version || 1
       const confirmed = draft?.confirmedVersion === version
-      const pending = item => item.notes.some(n => n.replacement && !n.accepted && !n.undone && n.revision === item.revision)
-      const selected = draft?.paragraphs.find(item => item.id === paragraphId) || draft?.paragraphs.find(pending)
+      const { queue, pendingIds, commentCount } = reviewQueue(draft?.paragraphs || [])
+      const pending = item => pendingIds.has(item.id)
+      const readOnly = confirmed && !queue.length && draft?.roundKey && room.latestRound?.key &&
+        draft.roundKey !== room.latestRound.key && draft.id !== resumeId
+      const selected = draft?.paragraphs.find(item => item.id === paragraphId)
+        || (!paragraphId && draft?.roundKey === delivery?.roundKey && draft?.paragraphs[draftSource?.paragraphIndex])
+        || queue[0]?.paragraph
         || draft?.paragraphs.find(item => item.id === draft.changedId) || draft?.paragraphs[0]
       const index = draft?.paragraphs.indexOf(selected)
+      const suggestions = queue.filter(item => item.paragraph === selected).map(item => item.note)
+      const focused = suggestions.find(item => item.id === noteId) || suggestions[0]
+      const location = selected && { reviewId: draft.id, roundKey: draft.roundKey, deliveryId: draft.deliveryId,
+        paragraphId: selected.id, paragraphIndex: index, noteId: focused?.id }
+      React.useEffect(() => {
+        if (location && (data.room.projectEpoch == null || data.room.projectEpoch === room.projectEpoch)) onLocation?.(location)
+      }, [draft?.id, selected?.id, focused?.id, index])
       const reviewers = room.members.filter(bot => bot.kind !== 'cli')
       const roster = JSON.stringify(room.members.map(bot => [bot.id, bot.kind, bot.mention]))
       const current = React.useRef(null)
+      const proposal = React.useRef(null)
+      const [moveToNext, setMoveToNext] = React.useState(false)
+      React.useEffect(() => {
+        if (!moveToNext) return
+        setMoveToNext(false)
+        const target = proposal.current || current.current
+        target?.focus({ preventScroll: true })
+        target?.scrollIntoView({ block: 'nearest' })
+      }, [moveToNext])
       React.useEffect(() => {
         // Only preload the parser. Validation and insertion happen together on a
         // fresh click, never in an import callback after the dialog was closed.
@@ -2256,12 +2436,15 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => setCopied(''), 1800)
         return () => clearTimeout(timer)
       }, [copied])
-      const changeParagraph = id => { setParagraphId(id); setReplyTo(null); setNoteRevision(null); setError('') }
+      const changeParagraph = (id, note = '') => {
+        setParagraphId(id); setNoteId(note); setReplyTo(null); setNoteRevision(null); setError('')
+      }
       const update = (action, fields) => {
         setError('')
         return run(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...fields })
       }
-      const { confirm, invitation } = useDraftConfirmation(room, { reviewId: draft?.id, version }, confirmed, update)
+      const { confirm, invitation, dialog } = useDraftConfirmation(room, { reviewId: draft?.id, version }, confirmed, update,
+        { active, busy, notice, pendingCount: queue.length, tasks: evidence?.tasks, unavailable: Boolean(draft?.deliveryId && !evidence) })
       if (data?.room.projectEpoch != null && data.room.projectEpoch !== room.projectEpoch) {
         return h('p', { role: 'alert', className: 'dshc-group-error' }, t('项目关联已变更，请刷新后重试'))
       }
@@ -2284,12 +2467,12 @@ window.__ModuleLoader__.load({
         } catch { setError(t('复制失败，请手动复制正文。')) }
       }
       const openEdit = bot => {
-        changeParagraph(selected.id)
-        setEditing({ id: selected.id, revision: selected.revision, text: selected.text, value: bot ? '' : selected.text,
+        changeParagraph(selected.id, focused?.id)
+        setEditing({ id: selected.id, version, revision: selected.revision, text: selected.text, value: bot ? '' : selected.text,
           ...(bot && { botId: bot.id, roster, epoch: room.projectEpoch, composer: reviewComposer(host, room.id) }) })
       }
       const closeEdit = () => { setEditing(null); setError('') }
-      const changed = editing && (editing.id !== selected?.id || editing.revision !== selected.revision)
+      const changed = editing && (editing.id !== selected?.id || editing.revision !== selected.revision || editing.version !== version)
       const invalid = editing && !editing.botId && /\n[\t \r]*\n/.test(editing.value.trim())
       const reviewer = reviewers.find(bot => bot.id === editing?.botId)
       const waiting = editing?.botId && editing.value.includes('@') && routing === null
@@ -2331,23 +2514,46 @@ window.__ModuleLoader__.load({
       }
       const source = adding === 'source' ? (delivery ? delivery.text : draftSource) : ''
       const undo = selected?.undo?.revision === selected?.revision ? selected?.undo : null
-      const activeNote = note => note.id === undo?.noteId || (!note.accepted && !note.undone && note.revision === selected.revision)
+      const activeNote = note => note.id === undo?.noteId || (!note.kept && !note.accepted && !note.undone && note.revision === selected.revision)
       const earlier = selected?.notes.filter(note => !activeNote(note)) || []
+      const author = selected?.notes.find(note => note.id === undo?.noteId)?.botId ||
+        (selected?.revision === 0 && evidence?.coordinatorId)
+      const decide = async (action, note) => {
+        const accept = action === 'review-accept'
+        const result = await update(action, { paragraphId: selected.id, noteId: note.id,
+          ...(!accept && { revision: selected.revision }) })
+        if (!result) return
+        // Accepting supersedes every other proposal based on this paragraph.
+        // Keeping and deferring affect only the chosen candidate.
+        const next = queue.find(entry => accept ? entry.paragraph !== selected : entry.note.id !== note.id)
+        if (next) {
+          changeParagraph(next.paragraph.id, next.note.id)
+          setMoveToNext(true)
+        }
+      }
       const renderNote = note => {
         const bot = room.members.find(item => item.id === note.botId)
         const latest = undo?.noteId === note.id
-        const applicable = !note.accepted && !note.undone && note.revision === selected.revision && note.replacement
-        const status = note.undone ? t('已撤回') : note.accepted ? t('已改') : !activeNote(note) ? t('旧版本') : applicable ? t('待确认') : t('建议')
-        return h('article', { key: note.id, className: 'dshc-review-note', 'data-accepted': note.accepted || undefined },
+        const applicable = suggestions.includes(note)
+        const status = note.undone ? t('已撤回') : note.accepted ? t('已改') : note.kept ? t('已保留原文')
+          : !activeNote(note) ? t(note.replacement ? '原文已变，请重新核对' : '旧版本')
+            : applicable ? t(note.deferred ? '稍后处理' : '待确认') : t('批注意见')
+        return h('article', { key: note.id, className: 'dshc-review-note', 'data-accepted': note.accepted || undefined,
+          'data-selected': note === focused || undefined, onFocus: applicable ? () => setNoteId(note.id) : undefined,
+          ...(note === focused && { ref: proposal, tabIndex: -1 }) },
           h('header', null, bot && h(BotAvatar, { bot, size: 22 }),
             h('strong', null, bot ? botLabel(bot) : note.botId ? t('已离群的 Bot') : t('你')), h('small', { className: 'dshc-tag' }, status)),
           !note.manual && h('p', { className: 'dshc-review-text' }, note.text),
           latest ? reviewComparison(undo.text, selected.text, false) : applicable ? reviewComparison(selected.text, note.replacement, true)
             : note.replacement && h('blockquote', { className: 'dshc-review-text' }, note.replacement),
           ...note.replies.map(reply => h('p', { key: reply.id, className: 'dshc-review-text' }, h('strong', null, t('你 ')), reply.text)),
-          h('div', { className: 'dshc-review-v11-actions' },
+          !readOnly && h('div', { className: 'dshc-review-v11-actions' },
             applicable && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
-              onClick: () => update('review-accept', { paragraphId: selected.id, noteId: note.id }) }, t('采纳')),
+              onClick: () => decide('review-accept', note) }, t('采纳')),
+            applicable && h('button', { type: 'button', className: 'dshc-btn', disabled: busy,
+              onClick: () => decide('review-keep', note) }, t('保留原文')),
+            applicable && !note.deferred && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
+              onClick: () => decide('review-defer', note) }, t('稍后处理')),
             latest && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
               onClick: () => update('review-undo', { paragraphId: selected.id, noteId: note.id, revision: undo.revision }) }, t('撤回这次修改')),
             h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setNoteRevision(null); setReplyTo(note.id) } }, t('回复'))),
@@ -2362,11 +2568,19 @@ window.__ModuleLoader__.load({
             ...reviews.map(item => option(item.id, item.title)))),
           h('button', { type: 'button', className: 'dshc-btn', onClick: () => setAdding('new') }, t('＋ 添加审校稿'))),
         !data && h('p', { role: 'status' }, notice || t('正在读取稿件…')),
-        archived.length > 0 && h('details', { className: 'dshc-review-notes' },
+        archived.length > 0 && h('details', { className: 'dshc-review-notes', onToggle: event => {
+          if (event.target === event.currentTarget && !event.currentTarget.open) setArchivedId('')
+        } },
           h('summary', null, t('历史审校稿（只读）'), ' · ', archived.length),
-          ...archived.map(item => h('details', { key: item.id, className: 'dshc-review-note' },
+          ...archived.map(item => h('details', { key: item.id, className: 'dshc-review-note',
+            open: item.id === archivedId, onToggle: event => {
+              if (event.currentTarget.open && item.id !== archivedId) setArchivedId(item.id)
+              else if (!event.currentTarget.open && item.id === archivedId) setArchivedId('')
+            } },
             h('summary', null, item.title),
-            ...item.paragraphs.map(section => h('section', { key: section.id },
+            item.id === archivedId && !archive.data && h('p', { role: 'status' }, archive.notice || t('正在读取稿件…')),
+            ...(item.paragraphs || archive.data?.room.archivedReviews?.find(row => row.id === item.id)?.paragraphs || [])
+              .map(section => h('section', { key: section.id },
               h('p', { className: 'dshc-review-text' }, section.text),
               ...section.notes.map(note => h('blockquote', { key: note.id, className: 'dshc-review-text' },
                 h('p', null, note.manual ? t('自己改') : note.text),
@@ -2386,7 +2600,8 @@ window.__ModuleLoader__.load({
           h('footer', { className: 'dshc-dialog-actions' }, h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, t('保存审校稿'))))),
         editing && draft && h(Dialog, { title: t(editing.comment ? '请 Bot 批注' : '只改这一段'), close: closeEdit },
           h('form', { className: 'dshc-profile-form dshc-review-v11-form', onSubmit: saveEdit },
-            h('div', { className: 'dshc-review-v11-bar' }, h('strong', null, draft.title), h('small', null, t('第 {n} 段', { n: index + 1 }))),
+            h('div', { className: 'dshc-review-v11-bar' }, h('strong', null, draft.title),
+              h('small', null, 'v' + editing.version, ' · ', t('第 {n} 段', { n: index + 1 }))),
             h('div', { className: 'dshc-review-v11-source' }, editing.text),
             editing.botId && h('label', null, t(editing.comment ? '选择审校 Bot' : '交给谁修改'),
               h('select', { value: editing.botId, onChange: event => setEditing({ ...editing, botId: event.target.value }) },
@@ -2399,7 +2614,8 @@ window.__ModuleLoader__.load({
               h('textarea', { value: editing.value, maxLength: editing.botId ? 2000 : 24000, required: !editing.botId,
                 rows: editing.botId ? 3 : 6, autoFocus: true, placeholder: editing.botId ? t('例如先给结论，再说明修改理由') : '',
                 onChange: event => setEditing({ ...editing, value: event.target.value }) })),
-            editing.botId && h('small', null, t('这次仅请所选成员改段，不安排其他分工。'), ' ', t('仅更新草稿，确认发送后才会通知成员。')),
+            reviewer && h('small', null, t('草稿接收人'), ' · ', botLabel(reviewer), ' · ', t('第 {n} 段', { n: index + 1 }),
+              ' · ', t('其他段落保持不变。'), ' ', t('这次仅请所选成员改段，不安排其他分工。'), ' ', t('仅更新草稿，确认发送后才会通知成员。')),
             (changed || invalid || notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' },
               changed ? t('段落已修改，请先重新读取') : invalid ? t('请保留为一个段落，去掉段间空行。') : error || notice),
             h('footer', { className: 'dshc-dialog-actions' },
@@ -2407,29 +2623,34 @@ window.__ModuleLoader__.load({
               h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy || changed || invalid || waiting ||
                 (editing.botId ? !reviewer : !editing.value.trim() || editing.value.trim() === editing.text) },
               t(waiting ? 'recipients.loading' : editing.botId ? '放入群聊草稿' : '保存修改'))))),
+        dialog,
         selected && h('div', { className: 'dshc-review-grid' },
           h('section', { className: 'dshc-review-v11-paper', 'aria-label': t('稿件正文') },
             h('header', { className: 'dshc-review-v11-bar' }, h('strong', null, draft.title),
               h('small', { role: 'status', 'data-confirmed': confirmed || undefined }, 'v' + version, ' · ', t(confirmed ? '已确认' : '待确认'))),
+            reviewDirectory(draft.paragraphs, { pendingIds, pendingCount: queue.length, commentCount,
+              changedIds: draft.changedIds }, changeParagraph, selected.id),
             h('div', { className: 'dshc-review-v11-pages' }, ...draft.paragraphs.map((item, position) => h('button', {
               key: item.id, type: 'button', className: 'dshc-review-paragraph', 'aria-pressed': item.id === selected.id,
               ref: item.id === selected.id ? current : undefined, 'data-pending': pending(item) || undefined,
               'aria-label': t(item.undo ? '第 {n} 段（已改）' : '第 {n} 段', { n: position + 1 }) + (pending(item) ? ' · ' + t('有修改建议') : ''),
               'aria-describedby': 'dshc-review-p-' + item.id, onClick: () => changeParagraph(item.id) },
-            h('span', { className: 'dshc-tag' }, position + 1), h('span', { id: 'dshc-review-p-' + item.id }, item.text)))),
-            h('footer', { className: 'dshc-review-v11-bar' },
-              h('small', null, t(!confirmed && draft.paragraphs.some(pending) ? '仅确认当前稿件，不会采纳待处理的建议。' : '选中段落后可修改或批注。')),
-              confirmed ? h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: copy },
-                t(copied === draft.id + '/' + version ? '已复制' : '复制文案'))
-                : h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
-                  onClick: confirm }, t('确认此版'))),
-            invitation,
-            evidence && deliveryEvidence(room, evidence.tasks)),
+            h('span', { className: 'dshc-tag' }, position + 1), h('span', { id: 'dshc-review-p-' + item.id }, item.text))))),
           h('section', { className: 'dshc-review-v11-notes', 'aria-label': t('当前段落批注') },
             h('h3', null, t('第 {n} 段批注', { n: index + 1 })),
-            h('div', { className: 'dshc-review-v11-actions' },
+            h('div', { className: 'dshc-review-notes' },
+              ...suggestions.map(renderNote),
+              ...selected.notes.filter(note => activeNote(note) && !suggestions.includes(note)).reverse().map(renderNote),
+              earlier.length > 0 && h('details', { key: selected.id },
+                h('summary', null, t('先前批注'), ' · ', earlier.length,
+                  earlier.some(note => note.replacement && !note.accepted && !note.undone && !note.kept)
+                    && ' · ' + t('原文已变，请重新核对')),
+                h('div', { className: 'dshc-review-notes' }, ...earlier.reverse().map(renderNote)))),
+            readOnly ? h('button', { type: 'button', className: 'dshc-btn', onClick: () => setResumeId(draft.id) }, t('继续审阅'))
+              : h('div', { className: 'dshc-review-v11-actions' },
               reviewers.length > 0 && h('button', { type: 'button', className: 'dshc-btn',
-                onClick: () => openEdit(reviewers.find(bot => bot.id === room.leadId) || reviewers[0]) }, t('请 Bot 修改')),
+                onClick: () => openEdit(reviewers.find(bot => bot.id === author) ||
+                  reviewers.find(bot => bot.id === room.leadId) || reviewers[0]) }, t('请 Bot 修改')),
               h('button', { type: 'button', className: 'dshc-btn', onClick: () => openEdit() }, t('自己改')),
               h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => { setReplyTo(null); setNoteRevision(selected.revision) } }, t('新增批注'))),
             noteRevision !== null && h('form', { key: selected.id, className: 'dshc-profile-form dshc-review-form',
@@ -2439,11 +2660,18 @@ window.__ModuleLoader__.load({
               h('footer', { className: 'dshc-dialog-actions' },
                 h('button', { type: 'button', className: 'dshc-btn', onClick: () => setNoteRevision(null) }, t('取消')),
                 h('button', { className: 'dshc-btn dshc-btn-primary', disabled: busy }, t('保存批注')))),
-            !selected.notes.length && h('p', null, t('本段还没有批注。')),
-            h('div', { className: 'dshc-review-notes' }, ...selected.notes.filter(activeNote).reverse().map(renderNote),
-              earlier.length > 0 && h('details', { key: selected.id },
-                h('summary', null, t('先前批注'), ' · ', earlier.length),
-                h('div', { className: 'dshc-review-notes' }, ...earlier.reverse().map(renderNote)))))),
+            !selected.notes.length && h('p', null, t('本段还没有批注。'))),
+          h('div', { className: 'dshc-review-finish' },
+            h('footer', { className: 'dshc-review-v11-bar' },
+              !readOnly && h('small', null, t(!confirmed && queue.length ? '仅确认当前稿件，不会采纳待处理的建议。' : '选中段落后可修改或批注。')),
+              confirmed ? h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: copy },
+                t(copied === draft.id + '/' + version ? '已复制' : '复制文案'))
+                : h('button', { type: 'button', className: 'dshc-btn' + (queue.length ? '' : ' dshc-btn-primary'), disabled: busy,
+                  onClick: confirm }, t('确认此版'))),
+            invitation,
+            evidence && h('div', { className: 'dshc-review-reference' }, h('small', null, t('本轮参考')),
+              deliveryEvidence(room, evidence.tasks, host, openReceipt && (task => openReceipt({ ...location, taskId: task.id })))),
+            draft.deliveryId && !evidence && h('small', null, t('本轮回执已不可用')))),
         !addingDraft && !editing && (notice || error) && h('p', { role: 'alert', className: 'dshc-group-error' }, error || notice))
     }
 
@@ -2514,7 +2742,180 @@ window.__ModuleLoader__.load({
             } }, t('确认切换')))))
     }
 
-    function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource, attentionId }) {
+    // Only opaque locations survive drawer closes. Never cache draft bodies or
+    // recover a selection from an old project or another group's conversation.
+    const reviewLocations = new Map()
+    function rememberReview(room, location) {
+      reviewLocations.delete(room.id)
+      reviewLocations.set(room.id, { epoch: room.projectEpoch, latest: room.latestRound?.key, location })
+      if (reviewLocations.size > 32) reviewLocations.delete(reviewLocations.keys().next().value)
+    }
+
+    function resumeReview(room) {
+      const saved = reviewLocations.get(room.id)
+      if (!saved || saved.epoch !== room.projectEpoch || saved.latest !== room.latestRound?.key) return
+      if (saved.location.roundKey && !room.linkedReviews?.some(item => item.id === saved.location.reviewId &&
+          item.deliveryId === saved.location.deliveryId && item.roundKey === saved.location.roundKey)) return
+      return saved.location
+    }
+
+    async function reviewForDelivery(room, source, update) {
+      const linked = room.linkedReviews?.find(item => item.deliveryId === source.deliveryId && item.roundKey === source.roundKey)
+      const result = linked || await update('review-create', { ...source, title: t('主管汇总') })
+      if (result) return { ...source, reviewId: linked?.id || result.reviewId, paragraphId: linked?.pendingId, noteId: linked?.noteId }
+    }
+
+    // The native transcript and its composer stay mounted. Keep the selected
+    // manuscript alive while reading a receipt, including unsent inline edits.
+    function useRoundPages({ room, panel, setPanel, draftSource, update, close }) {
+      const root = React.useRef(null)
+      const scroll = React.useRef({})
+      const origin = React.useRef(null)
+      const [review, setReview] = React.useState(panel === 'review' ? { source: draftSource } : null)
+      const [cursor, setCursor] = React.useState(draftSource || (panel === 'work' && room.latestRound?.deliveryId
+        ? { roundKey: room.latestRound.key, deliveryId: room.latestRound.deliveryId } : undefined))
+      const [picked, setPicked] = React.useState(draftSource?.taskId)
+      const [history, setHistory] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [warning, setWarning] = React.useState('')
+      const recent = room.recentDeliveries || []
+      const latest = room.latestRound
+      const current = cursor?.roundKey ? cursor : recent.find(item => item.tasks.some(task => task.id === picked))
+      const key = current?.roundKey || current?.key
+      const deliveryId = current?.deliveryId || recent.find(item => item.key === key)?.deliveryId
+      const historical = Boolean(key && deliveryId && key !== latest?.key)
+      const requested = panel === 'work' && historical && deliveryId
+      React.useEffect(() => {
+        if (!requested) return
+        const abort = new AbortController()
+        setError('')
+        nativePost('round-detail', { roomId: room.id, expectedEpoch: room.projectEpoch, roundKey: key, deliveryId }, abort.signal)
+          .then(result => { if (!abort.signal.aborted) setHistory(result) })
+          .catch(failure => { if (!abort.signal.aborted) setError(failure.message) })
+        return () => abort.abort()
+      }, [room.id, room.projectEpoch, requested, key, deliveryId])
+      const past = history?.round?.key === key && history?.round?.deliveryId === deliveryId ? history : null
+      const round = historical ? past?.round : latest
+      const box = () => root.current?.closest('.dshc-dialog-body') || root.current
+      const move = id => {
+        if (id === panel) return
+        const element = box()
+        if (element) scroll.current[panel] = element.scrollTop
+        setPanel(id)
+      }
+      React.useEffect(() => {
+        if (!box()) return
+        const frame = requestAnimationFrame(() => {
+          const element = box()
+          if (!element) return
+          if (panel !== 'work' || !picked) element.scrollTop = scroll.current[panel] || 0
+          if (panel === 'review' && origin.current) {
+            const anchor = origin.current.isConnected ? origin.current :
+              element.querySelector('.dshc-review-paragraph[aria-pressed=true]')
+            anchor?.focus({ preventScroll: true })
+            origin.current = null
+          }
+        })
+        return () => cancelAnimationFrame(frame)
+      }, [panel])
+      const openReceipt = source => {
+        origin.current = document.activeElement
+        setCursor(source)
+        setPicked(source.taskId)
+        move('work')
+      }
+      const onLocation = value => {
+        // The hidden manuscript must never take focus away from a newer request.
+        if (panel !== 'review') return
+        setWarning('')
+        rememberReview(room, value)
+        setCursor(prev => {
+          if (prev && Object.keys(value).every(field => prev[field] === value[field])) return prev
+          return value
+        })
+      }
+      const go = async id => {
+        if (id === 'chat') return close?.()
+        if (id === panel) return
+        if (id === 'review' && !review) {
+          // The historical fetch can still be pending. Keep its exact source even
+          // if the user opens Review before those receipts have arrived.
+          const source = historical ? { roundKey: key, deliveryId }
+            : round?.deliveryId ? { roundKey: round.key, deliveryId: round.deliveryId } : null
+          const resolved = source && await reviewForDelivery(room, source, update)
+          if (source && !resolved) return
+          setReview({ source: resolved })
+        }
+        if (id === 'work' && !cursor?.roundKey && latest?.deliveryId) {
+          setCursor({ roundKey: latest.key, deliveryId: latest.deliveryId })
+        }
+        move(id)
+      }
+      const newer = historical && latest && ['work', 'review'].includes(panel)
+      const jumpLatest = () => {
+        // Don't discard a paragraph editor or an unsent comment in the hidden pane.
+        if (root.current?.querySelector('.dshc-review form')) {
+          move('review')
+          setWarning(t('请先保存或取消正在编辑的内容。'))
+          return
+        }
+        setError('')
+        setWarning('')
+        setReview(null)
+        setHistory(null)
+        setCursor({ roundKey: latest.key, deliveryId: latest.deliveryId })
+        setPicked(undefined)
+        origin.current = null
+        scroll.current.work = 0
+        move('work')
+      }
+      return { root, go, newer, jumpLatest, warning: panel === 'review' && newer && warning,
+        message: requested && !past ? error || t('正在载入…') : '',
+        review: review && { draftSource: review.source, openReceipt, onLocation, active: panel === 'review' },
+        work: { round, historical, work: historical ? past?.work || [] : room.work,
+          taskId: picked, onSelect: setPicked, reviewRound: () => go('review'),
+          returnLabel: review && (cursor?.paragraphIndex != null ? t('返回第 {n} 段', { n: cursor.paragraphIndex + 1 }) : t('返回审阅')) } }
+    }
+
+    function RoundMap({ room, round, selected, select, review, historical }) {
+      const lead = room.members.find(item => item.id === round.coordinatorId)
+      const owner = round.targets?.find(item => item.id === round.coordinatorId)
+      const summary = round.deliveryId
+      const linked = room.linkedReviews?.find(item => item.deliveryId === summary && item.roundKey === round.key)
+      const confirmed = (linked ? linked.confirmedVersion === linked.version :
+        room.recentDeliveries?.some(item => item.deliveryId === summary && item.confirmed))
+      const name = owner?.name || lead?.nickname || t('主管')
+      const tasks = round.tasks
+      const end = summary ? confirmed ? t('已确认') : linked?.pendingCount ? t('查看建议') : t('审阅稿件')
+        : owner?.status === 'failed' ? t('投递失败') : t('等待汇总')
+      const wires = side => h('svg', { 'aria-hidden': true, className: 'dshc-route-lines', viewBox: '0 0 100 100', preserveAspectRatio: 'none' },
+        ...tasks.map((task, i) => {
+          const y = 100 * (i + 0.5) / tasks.length
+          return h('path', { key: task.id, vectorEffect: 'non-scaling-stroke',
+            d: side === 'in' ? 'M0 50 C42 50 58 ' + y + ' 100 ' + y : 'M0 ' + y + ' C42 ' + y + ' 58 50 100 50' })
+        }))
+      return h('section', { className: 'dshc-round-map', 'aria-label': t('本轮分工') },
+        h('header', null, h('strong', null, historical ? t('这份稿件的分工') : t('本轮分工')),
+          h('small', { role: 'status' }, roundCaption(round))),
+        h('div', { className: 'dshc-route', 'data-long': tasks.length > 4 || undefined },
+          h('div', { className: 'dshc-route-node' },
+            lead && h(BotAvatar, { bot: lead, size: 28 }), h('span', null, h('strong', null, name), h('small', null, t('主管派工')))),
+          wires('in'),
+          h('div', { className: 'dshc-route-tasks' }, ...tasks.map(task => {
+            const member = room.members.find(item => item.id === task.memberId)
+            return h('button', { key: task.id, type: 'button', className: 'dshc-route-node', title: task.goal,
+              'aria-pressed': selected === task.id, onClick: () => select(task.id) },
+              member && h(BotAvatar, { bot: member, size: 28 }),
+              h('span', null, h('strong', null, task.name || member?.nickname), h('small', null, task.goal)),
+              h('span', { className: 'dshc-duty-state', 'data-state': progressState(task) }, progressLabel(task)))
+          })),
+          wires('out'),
+          h('button', { type: 'button', className: 'dshc-route-node', disabled: !summary, onClick: review },
+            h(DockIcon, { name: 'paper', size: 20 }),
+            h('span', null, h('strong', null, t('主管汇总')), h('small', null, end)))))
+    }
+
+    function RoomDetails({ room, run, busy, notice, host, initialPanel = 'members', draftSource, attentionId, close }) {
       const { data } = useNativeData()
       const [panel, setPanel] = React.useState(initialPanel)
       const [selected, setSelected] = React.useState(null)
@@ -2523,8 +2924,9 @@ window.__ModuleLoader__.load({
       const [editingRules, setEditingRules] = React.useState(false)
       const [confirming, setConfirming] = React.useState(null)
       const [leadId, setLead] = React.useState(null)
+      const plan = room.leadPlans?.[leadId]
       const update = (action, fields) => {
-        const guarded = ['project-preview', 'project', 'retry'].includes(action)
+        const guarded = ['project-preview', 'project', 'retry', 'retry-assignment', 'skip-assignment', 'review-create'].includes(action)
           || (room.projectEpoch != null && ['rules', 'max-attempts', 'accept-assignment'].includes(action))
         return run(action, { roomId: room.id, ...fields, ...(guarded ? { expectedEpoch: room.projectEpoch || '' } : {}) })
       }
@@ -2551,16 +2953,30 @@ window.__ModuleLoader__.load({
       const choices = data?.bots.filter(b => !room.members.some(m => m.id === b.id)) || []
       const { hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const spaces = projectSpaces(host, hiddenWorkspaceIds)
-      const tabs = [['members', t('成员')], ['work', t('分工')], ['review', t('审阅')], ['settings', t('设置')],
+      const tabs = [...(close ? [['chat', t('对话')]] : []), ['review', t('审阅')], ['work', t('分工')], ['members', t('成员')], ['settings', t('设置')],
         ...(room.failed || panel === 'deliveries' ? [['deliveries', t('投递')]] : []), ...(room.archive ? [['archive', t('旧群记录')]] : [])]
-      return h('section', { className: 'dshc-room-details', 'data-panel': panel },
+      const pages = useRoundPages({ room, panel, setPanel, draftSource, update, close })
+      const blocking = readNavigation().rooms.find(row => row.id === room.id && row.projectEpoch === room.projectEpoch &&
+        (row.attention === 'question' || row.attention === 'approval'))
+      const showBlocking = () => {
+        close?.()
+        requestAnimationFrame(() => focusRoomAttention(blocking))
+      }
+      return h('section', { ref: pages.root, className: 'dshc-room-details', 'data-panel': panel },
         h('header', { className: 'dshc-room-details-head' },
-          h(AvatarStack, { members: room.members, leadId: room.leadId, size: panel === 'review' ? 26 : 42 }),
+          h(AvatarStack, { members: room.members, leadId: room.leadId, size: panel === 'review' || panel === 'work' ? 26 : 42 }),
           h('h2', null, room.title), h('small', null, t('{count} 位成员', { count: room.members.length }))),
         h('div', { className: 'dshc-segmented', role: 'group', 'aria-label': t('群详情') },
-          ...tabs.map(([id, label]) => h('button', { type: 'button', key: id, 'aria-pressed': panel === id, onClick: () => setPanel(id) }, label))),
+          ...tabs.map(([id, label]) => h('button', { type: 'button', key: id, 'aria-pressed': panel === id, onClick: () => pages.go(id) }, label))),
         h('fieldset', { disabled: busy },
           projectBoundary(room, spaces),
+          panel === 'work' && blocking && close && h('div', { className: 'dshc-round-banner' },
+            h('span', null, blocking.attentionName, ' · ', waitingLabel(blocking.attention)),
+            h('button', { className: 'dshc-btn', type: 'button', onClick: showBlocking },
+              t(blocking.attention === 'approval' ? '查看审批' : '查看提问'))),
+          pages.newer && h('div', { className: 'dshc-round-banner' },
+            h('span', { role: 'status' }, pages.warning || t('正在查看较早的一轮。')),
+            h('button', { className: 'dshc-text-btn', type: 'button', onClick: pages.jumpLatest }, t('查看最新分工'))),
           panel === 'members' && h(React.Fragment, null,
             h('ul', { className: 'dshc-directory-list', 'aria-label': t('群成员') },
               ...room.members.map(bot => h('li', { key: bot.id }, h('button', { type: 'button', className: 'dshc-directory-row', onClick: () => setSelected(bot.id) },
@@ -2584,8 +3000,10 @@ window.__ModuleLoader__.load({
             room.activity?.length > 0 && h('section', { className: 'dshc-archive-list', 'aria-label': t('群记录') },
               h('h3', null, t('群记录')), ...room.activity.slice().reverse().map(item => h('article', { key: item.id },
                 h('span', null, item.text), h('small', null, formatClock(item.at)))))),
-          panel === 'work' && h(RoomWork, { room, host, update, taskId: draftSource?.taskId }),
-          panel === 'review' && h(RoomReview, { room, host, draftSource }),
+          panel === 'work' && (pages.message ? h('p', { role: 'status' }, pages.message) :
+            h(RoomWork, { room, host, update, ...pages.work })),
+          pages.review && h('div', { hidden: panel !== 'review', className: 'dshc-review-page' },
+            h(RoomReview, { room, host, ...pages.review })),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
             h(ProjectLink, { room, spaces, update, notice }),
             notice && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
@@ -2598,9 +3016,22 @@ window.__ModuleLoader__.load({
             h('section', { className: 'dshc-settings-block' }, h('h3', null, t('谁来回答')),
               h('small', null, t('没点名时由主管回答。')),
               h(BotPicker, { bots: room.members.filter(bot => bot.kind !== 'cli'), selected: [leadId || room.leadId], label: t('选择新主管'), onPick: setLead }),
-              leadId && leadId !== room.leadId && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: async () => {
-                if (await update('lead', { id: leadId })) setLead(null)
-              } }, t('更换主管'))),
+              plan && h('section', { className: 'dshc-lead-preview', 'aria-label': t('更换后的本群分工') },
+                h('strong', null, t('更换后的本群分工')),
+                ...plan.map(change => {
+                  const bot = room.members.find(bot => bot.id === change.id)
+                  const source = change.source === 'template' ? t('模板分工') : change.source === 'custom' ? t('保留自填分工') : t('Bot 默认分工')
+                  return h('div', { key: change.id },
+                    h('strong', null, botLabel(bot)), ' · ', change.id === leadId ? t('主管') : t('成员'),
+                    h('p', null, change.before !== change.after && h('span', null, change.before || t('未设置分工'), ' → '),
+                      change.after || t('未设置分工')), h('small', null, source))
+                }),
+                h('small', null, t('只影响后续任务，已有任务和回执保持原样。')),
+                h('div', { className: 'dshc-dialog-actions' },
+                  h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => setLead(null) }, t('取消')),
+                  h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy, onClick: async () => {
+                    if (await update('lead', { id: leadId, expectedEpoch: room.projectEpoch, expectedPlan: plan })) setLead(null)
+                  } }, t('更换主管'))))),
             h('section', { className: 'dshc-settings-block' },
               h('label', { className: 'dshc-review-mode' }, t('主管审查'),
                 h('select', { name: 'reviewMode', value: reviewMode,
@@ -2743,8 +3174,9 @@ window.__ModuleLoader__.load({
 
     // A saved version can be open in several views. Only the view that just
     // confirmed it can use the shared invitation, once the matching copy loads.
-    function useDraftConfirmation(room, source, confirmed, update) {
+    function useDraftConfirmation(room, source, confirmed, update, { active = true, busy, notice, pendingCount, tasks, unavailable } = {}) {
       const [receipt, setReceipt] = React.useState(null)
+      const [decision, setDecision] = React.useState(null)
       const matches = receipt && receipt.roomId === room.id && receipt.projectEpoch === room.projectEpoch &&
         receipt.version === source.version && (source.reviewId ? receipt.reviewId === source.reviewId :
           source.deliveryId && receipt.deliveryId === source.deliveryId && receipt.roundKey === source.roundKey)
@@ -2753,30 +3185,113 @@ window.__ModuleLoader__.load({
         if (!matches) setReceipt(null)
         else if (confirmed && !receipt.shown) setReceipt(takeStarInvitation() ? { ...receipt, shown: true } : null)
       }, [receipt, matches, confirmed])
-      const confirm = async () => {
-        const result = await update('review-confirm', source)
+      const identity = JSON.stringify([room.id, room.projectEpoch, source.reviewId, source.roundKey, source.deliveryId])
+      const previewToken = React.useRef(0)
+      React.useEffect(() => {
+        if (!active) setDecision(null)
+        return () => { previewToken.current++ }
+      }, [active, identity])
+      React.useEffect(() => {
+        if (decision && decision.identity !== identity) setDecision(null)
+      }, [decision, identity])
+      const missing = (tasks || []).filter(task => task.status !== 'done' || task.skipped)
+      const scope = JSON.stringify([source.version, pendingCount, unavailable, missing.map(task => [task.id, task.status, task.skipped])])
+      const stale = decision && (decision.scope !== scope || decision.refresh)
+      const preview = async () => {
+        const token = ++previewToken.current
+        const result = await update('review-preview', source)
+        if (token === previewToken.current && result?.snapshot) setDecision({ ...result, identity, scope })
+      }
+      const close = () => setDecision(null)
+      const finish = async () => {
+        if (busy || (decision && (decision.identity !== identity || stale))) return
+        const result = await update('review-confirm', decision ? { ...source, snapshot: decision.snapshot } : source)
+        if (!result && decision) setDecision({ ...decision, refresh: true })
+        else close()
         if (result?.roomId) setReceipt(result)
       }
-      return { confirm, invitation: matches && confirmed && receipt.shown && starInvitation(() => setReceipt(null)) }
+      const dialog = active && decision?.identity === identity && h(Dialog, { title: t('确认当前正文') + ' · v' + decision.version, close },
+        h('div', { className: 'dshc-review-decision' },
+          stale ? h('p', { role: 'alert' }, notice || t('稿件或待办已变化，请重新查看。')) : h(React.Fragment, null,
+            decision.pending.length > 0 && h('strong', null, t('以下建议不会写入定稿')),
+            ...decision.pending.map(note => h('details', { key: note.noteId },
+              h('summary', null, t('第 {n} 段', { n: note.paragraphIndex + 1 }), ' · ', note.text),
+              h('p', { className: 'dshc-review-text' }, note.replacement))),
+            decision.unverified.length > 0 && h('strong', null, t('未核验的分工')),
+            ...decision.unverified.map(task => h('p', { key: task.taskId || 'missing' }, task.unavailable
+              ? t('本轮回执已不可用') : [task.name, task.goal, task.skipped ? t('已按现有结果继续，此项未核验。')
+                : task.status === 'running' ? t('重试中') : t('未完成')].filter(Boolean).join(' · '))),
+            decision.unverified.length > 0 && h('small', null, t('仅确认稿件，未核验项仍会保留。'))),
+          h('footer', { className: 'dshc-dialog-actions' },
+            h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: close }, t('取消')),
+            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
+              onClick: stale ? preview : finish }, t(stale ? '重新核对' : '按当前正文定稿')))))
+      return { confirm: pendingCount || missing.length || unavailable ? preview : finish, dialog,
+        invitation: matches && confirmed && receipt.shown && starInvitation(() => setReceipt(null)) }
     }
 
-    function RoomWork({ room, host, update, taskId }) {
+    function RoomWork({ room, host, update, taskId, round = room.latestRound, work = room.work, historical, reviewRound, returnLabel, onSelect }) {
       const receipt = React.useRef(null)
-      const hasReceipt = Boolean(taskId && room.work?.some(item => item.id === taskId))
+      const hasReceipt = Boolean(taskId && work?.some(item => item.id === taskId))
       React.useEffect(() => {
         if (!hasReceipt || !receipt.current) return
-        const frame = requestAnimationFrame(() => focusAttentionCard(receipt.current))
+        const frame = requestAnimationFrame(() => {
+          const item = receipt.current
+          if (!item) return
+          item.focus({ preventScroll: true })
+          const scroll = item.closest('.dshc-dialog-body') || item.closest('.dshc-room-details')
+          if (scroll && item.offsetHeight + item.offsetTop <= scroll.clientHeight + 80) scroll.scrollTop = 0
+          else item.scrollIntoView({ block: 'nearest' })
+        })
         return () => cancelAnimationFrame(frame)
       }, [taskId, hasReceipt])
       const [error, setError] = React.useState('')
       const [now, setNow] = React.useState(Date.now)
       const [invitation, setInvitation] = React.useState(null)
+      const [retry, setRetry] = React.useState(null)
+      const recover = (task, action) => update(action, {
+        roundKey: room.latestRound.key, taskId: task.id, recoveryId: task.recoveryId,
+      })
+      const actions = task => {
+        if (!task.recoveryId || !room.latestRound?.tasks.some(item => item.id === task.id)) return null
+        return h('div', { className: 'dshc-recovery' },
+          h('strong', null, task.needsCheck ? t('请先核对上次执行结果') : task.timedOut ? t('这项分工超时了') : t('这项分工未完成')),
+          h('p', null, task.retryBlocked ? translateDeliveryMessage(task.retryBlocked)
+            : t('其他成员的结果会保留。重试将重新执行这一整项。')),
+          h('div', { className: 'dshc-duty-actions' },
+            !task.retryBlocked && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary',
+              onClick: () => setRetry(task.recoveryId) }, t('只重试这一项')),
+            !task.skipped && h('button', { type: 'button', className: 'dshc-btn',
+              onClick: () => recover(task, 'skip-assignment') }, t('按已有结果继续'))),
+          !task.skipped && h('small', null, t('继续后会标注这项未核验。已有汇总和稿件不变。')),
+          retry === task.recoveryId && !task.retryBlocked && h(Dialog, { title: t('只重试这一项？'), close: () => setRetry(null) },
+            h('div', { className: 'dshc-retry-scope' },
+              h('strong', null, task.name), h('p', null, task.goal),
+              task.acceptanceCriteria && h('p', null, t('验收标准'), ' · ', task.acceptanceCriteria),
+              h('small', null, t('工作目录'), ' · ', room.resolvedCwd || room.workerCwd || t('群工作目录')),
+              h('p', null, t('将重新执行整项任务。已保存的部分输出不是续跑点，请先确认上次进程已结束，避免重复写入。')),
+              h('p', null, t('只执行一次，不开启自动返工。工具权限仍需单独审批。'))),
+            h('footer', { className: 'dshc-dialog-actions' },
+              h('button', { type: 'button', className: 'dshc-btn', onClick: () => setRetry(null) }, t('取消')),
+              h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => {
+                setRetry(null)
+                return recover(task, 'retry-assignment')
+              } }, t('重试一次')))))
+      }
       const accept = async taskId => {
         const result = await update('accept-assignment', { taskId })
         if (claimStarPrompt(result, room, taskId)) setInvitation(taskId)
       }
-      const threads = workThreads(room.work)
-      const tasks = threads.map(thread => thread.at(-1))
+      const threads = workThreads(work)
+      const mapped = Boolean(round?.coordinatorId && round.tasks?.length)
+      const ids = new Set(round?.tasks?.map(task => task.id))
+      const belongs = thread => ids.has(thread.at(-1).id)
+      const shown = round ? threads.filter(belongs) : threads
+      const older = round ? threads.filter(thread => !belongs(thread)) : []
+      const tasks = shown.map(thread => thread.at(-1))
+      const selected = tasks.find(task => task.id === taskId)
+        || shown.find(thread => thread.some(item => item.id === taskId))?.at(-1)
+        || tasks.find(task => task.recoveryId && !task.skipped) || tasks.find(activeWork) || tasks[0]
       const active = tasks.filter(activeWork)
       const running = active.some(task => task.status === 'running')
       React.useEffect(() => {
@@ -2787,6 +3302,10 @@ window.__ModuleLoader__.load({
       }, [running])
       const draftPrompt = async prompt => {
         try {
+          // A pre-existing mention could route this quote to the wrong worker.
+          if (host.get?.('sessions')?.scope && reviewComposer(host, room.id).occupied) {
+            throw Error(t('请先处理群聊发送栏里的内容。'))
+          }
           appendRoomDraft(host, room.id, prompt)
           await openNativeRoom(host, room.id)
         } catch (failure) { setError(failure.message) }
@@ -2820,7 +3339,7 @@ window.__ModuleLoader__.load({
         const waiting = state === 'running' && (task ? task.waiting : bot?.waiting)
         const review = state === 'done' && reviewModeOf(task) !== 'summary' ? task.reviewStatus || 'pending' : null
         const caption = review === 'approved' && task.acceptedByUser ? t('你已接受')
-          : task ? t(review ? reviewLabels[review] || '待审查' : workLabels[state] || '未完成')
+          : task ? task.memberId ? progressLabel(task) : t(review ? reviewLabels[review] || '待审查' : workLabels[state] || '未完成')
           : bot?.working ? t('正在回复') : t('待分工')
         const end = task && (state === 'running' ? Math.max(now, task.startedAt) : task.endedAt)
         const elapsed = end - task?.startedAt
@@ -2830,17 +3349,22 @@ window.__ModuleLoader__.load({
       }
       const submission = (task, current, previous, archived = false) => h(React.Fragment, null,
         h('header', null, h('strong', null, task.name), status(task)),
-        reviewModeOf(task) === 'auto' && h('small', null, t('第 {n}/{max} 次提交', { n: task.attempt || 1, max: task.maxAttempts || 3 })),
+        task.manualRetry && h('small', null, t('手动重试第 {n} 次', { n: task.retryIndex || 1 })),
+        reviewModeOf(task) === 'auto' && !task.manualRetry && h('small', null, t('第 {n}/{max} 次提交', { n: task.attempt || 1, max: task.maxAttempts || 3 })),
         current && h('p', null, task.goal),
         task.reviewNote && h('p', { className: 'dshc-duty-note' }, h('strong', null, t('审查意见')), ' · ', task.reviewNote),
         task.fixInstructions && h('p', { className: 'dshc-duty-note' }, h('strong', null, t('修改要求')), ' · ', task.fixInstructions),
         !task.reviewNote && previous?.reviewNote && h('p', { className: 'dshc-duty-note' },
           h('strong', null, t('上次退回原因')), ' · ', previous.reviewNote),
         task.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(task.error)),
-        task.reply && h('details', null, h('summary', null, t('查看结果')),
+        task.reply && h('details', { open: current && (taskId === task.id || Boolean(task.recoveryId) || (mapped && selected === task)) || undefined },
+          h('summary', null, t(task.hasPartial ? '查看部分输出' : '查看结果')),
           task.originalReplyChars > task.reply.length && h('small', null, t('仅显示已保存的部分内容')),
           h(MarkdownResult, { text: task.reply }),
           !archived && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => followUp(task) }, t('带回群里追问'))),
+        current && task.skipped && h('small', null, t('已按现有结果继续，此项未核验。')),
+        current && task.supplemented && h('small', null, t('已补回回执，原汇总和确认稿未改动。')),
+        current && !archived && actions(task),
         !archived && current && task.status === 'done' && reviewModeOf(task) !== 'summary' && needsDecision.has(task.reviewStatus) &&
           h('div', { className: 'dshc-duty-actions' },
             h('button', { type: 'button', className: 'dshc-btn',
@@ -2849,8 +3373,22 @@ window.__ModuleLoader__.load({
             h('small', null, t('继续修改会将要求填入群聊草稿，由你确认发送。'))),
         !archived && current && invitation === task.id && task.acceptedByUser &&
           starInvitation(() => setInvitation(null)))
+      const renderThread = (thread, readOnly) => {
+        const current = thread.at(-1)
+        const focused = taskId && thread.some(task => task.id === taskId)
+        return h('article', { className: 'dshc-duty-receipt', key: thread[0].id,
+          ...(focused ? { ref: receipt, tabIndex: -1 } : {}), 'data-picked': mapped && selected === current || undefined },
+          submission(current, true, thread.at(-2), readOnly),
+          thread.length > 1 && h('details', { className: 'dshc-duty-history' },
+            h('summary', null, t('之前的提交（{count}）', { count: thread.length - 1 })),
+            ...thread.slice(0, -1).reverse().map(task => h('section', { key: task.id }, submission(task, false, null, true)))))
+      }
       return h('div', { className: 'dshc-duty' },
-        h('section', { className: 'dshc-duty-board', 'aria-label': t('值班板') },
+        returnLabel && h('button', { type: 'button', className: 'dshc-return dshc-text-btn', onClick: reviewRound }, '‹ ', returnLabel),
+        error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
+        mapped && h(RoundMap, { round, room, selected: selected?.id, select: onSelect, review: reviewRound, historical }),
+        !historical && h(mapped ? 'details' : 'section', { className: 'dshc-duty-board', 'aria-label': t('值班板') },
+          mapped && h('summary', null, t('值班板'), ' · ', t('群成员'), ' / ', t('准备群聊指令')),
           h('header', { className: 'dshc-duty-title' }, h('h3', null, t('值班板')),
             h('small', null, active.length ? active.length + t(' 项进行中') : t('暂无进行中的分工'))),
           h('ul', null, ...room.members.map(bot => {
@@ -2870,16 +3408,14 @@ window.__ModuleLoader__.load({
         h('section', { className: 'dshc-duty-receipts', 'aria-label': t('分工回执') },
           h('h3', null, t('分工回执')),
           !tasks.length && h('p', null, t('主管派工后，可以在这里查看每位成员的任务和结果。')),
-          ...threads.map(thread => h('article', { className: 'dshc-duty-receipt', key: thread[0].id,
-            ...(taskId && thread.some(item => item.id === taskId) ? { ref: receipt, tabIndex: -1 } : {}) },
-            submission(thread.at(-1), true, thread.at(-2)),
-            thread.length > 1 && h('details', { className: 'dshc-duty-history' },
-              h('summary', null, t('之前的提交（{count}）', { count: thread.length - 1 })),
-              ...thread.slice(0, -1).reverse().map(task => h('section', { key: task.id }, submission(task, false)))))),
-          room.archivedWork?.length > 0 && h('details', { className: 'dshc-duty-history' },
+          ...shown.slice().sort((a, b) => Number(b.at(-1) === selected) - Number(a.at(-1) === selected))
+            .map(thread => renderThread(thread, historical)),
+          older.length > 0 && h('details', { className: 'dshc-duty-history' },
+            h('summary', null, t('此前分工（{count}）', { count: older.length })),
+            ...older.map(thread => renderThread(thread, true))),
+          !historical && room.archivedWork?.length > 0 && h('details', { className: 'dshc-duty-history' },
             h('summary', null, t('历史分工（{count}）· 只读', { count: room.archivedWork.length })),
-            ...room.archivedWork.slice().reverse().map(task => h('article', { key: task.id }, submission(task, true, null, true)))),
-          error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)))
+            ...room.archivedWork.slice().reverse().map(task => h('article', { key: task.id }, submission(task, true, null, true))))))
     }
 
     // Keep native chat and the draft mounted during review. Hosts without the shell slot
@@ -2919,7 +3455,11 @@ window.__ModuleLoader__.load({
       } else {
         const show = roomDrawers.get(sessionId)
         if (!show) return
-        show({ panel: jump.kind === 'delivery' ? 'deliveries' : 'settings', sourceEpoch: jump.sourceEpoch, attentionId: jump.attentionId })
+        const panel = { delivery: 'deliveries', assignment: 'work', review: 'review' }[jump.kind] || 'settings'
+        const draftSource = panel === 'work' ? { taskId: jump.attentionId }
+          : panel === 'review' ? { reviewId: room.reviewId || jump.attentionId, paragraphId: room.paragraphId,
+            noteId: room.noteId, roundKey: room.roundKey, deliveryId: room.deliveryId } : undefined
+        show({ panel, ...(draftSource && { draftSource }), sourceEpoch: jump.sourceEpoch, attentionId: jump.attentionId })
       }
       pendingAttention = undefined
     }
@@ -2941,7 +3481,7 @@ window.__ModuleLoader__.load({
         data?.room?.id === sessionId
           ? h(RoomDetails, { key: sessionId + '/' + data.room.projectEpoch + '/' + (request.attentionId || ''), room: data.room, busy, notice, run, host,
             attentionId: request.sourceEpoch === data.room.projectEpoch ? request.attentionId : undefined,
-            initialPanel: request.panel, draftSource: request.sourceEpoch === data.room.projectEpoch ? request.draftSource : undefined })
+            close, initialPanel: request.panel, draftSource: request.sourceEpoch === data.room.projectEpoch ? request.draftSource : undefined })
           : h('p', { role: 'status' }, notice || t('正在载入…')))
     }
 
@@ -2969,7 +3509,7 @@ window.__ModuleLoader__.load({
         error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
         data?.room && (!sessionId || data.room.id === sessionId)
           ? h(RoomDetails, { key: sessionId + '/' + panel + '/' + data.room.projectEpoch, room: data.room, busy, notice, run, host,
-            initialPanel: panel, draftSource: sourceEpoch === data.room.projectEpoch ? draftSource : undefined })
+            close, initialPanel: panel, draftSource: sourceEpoch === data.room.projectEpoch ? draftSource : undefined })
           : h('p', { role: 'status' }, t('正在加载群详情…')))
     }
 
@@ -3026,15 +3566,21 @@ window.__ModuleLoader__.load({
     }
 
     function progressState(entry) {
-      return entry?.status === 'running' && entry.waiting || entry?.status
+      if (entry?.status === 'running' && entry.waiting) return entry.waiting
+      if (entry?.status === 'done' && entry.memberId && reviewModeOf(entry) !== 'summary') return entry.reviewStatus || 'pending'
+      return entry?.status
     }
 
     function progressLabel(entry) {
       const waiting = waitingLabel(progressState(entry))
       if (waiting) return waiting
       if (entry.memberId) {
-        const review = entry.status === 'done' && reviewModeOf(entry) !== 'summary' && entry.reviewStatus
-        return t(review && reviewLabels[review] || workLabels[entry.status] || '未完成')
+        if (entry.skipped) return t('未核验')
+        if (entry.needsCheck) return t('待核对')
+        if (entry.status === 'failed' && entry.timedOut) return t('已超时')
+        if (entry.manualRetry && activeWork(entry)) return t('重试中')
+        if (entry.supplemented && progressState(entry) === 'done') return t('已补回')
+        return t(reviewLabels[progressState(entry)] || workLabels[entry.status] || '未完成')
       }
       return t(({ done: '已回复', running: '正在回复', failed: '回复失败', interrupted: '上次中断' })[entry.status] || '等待回复')
     }
@@ -3048,7 +3594,23 @@ window.__ModuleLoader__.load({
       const progress = t(work ? '本轮交回 {count}/{total}' : '本轮已回 {count}/{total}', {
         count: entries.filter(item => item.status === 'done').length, total: entries.length,
       })
-      return waiting ? waiting + ' · ' + progress : progress
+      if (waiting) return waiting + ' · ' + progress
+      if (!work) return progress
+      const count = predicate => entries.filter(predicate).length
+      // A gap is not a running task. Count only the latest attempt of each assignment.
+      const gaps = entries.filter(item => !item.skipped && ['failed', 'interrupted'].includes(item.status))
+      const checks = count(item => !item.skipped && item.needsCheck)
+      const blocked = count(item => needsDecision.has(progressState(item)))
+      const skipped = count(item => item.skipped)
+      const recovered = count(item => item.supplemented)
+      const detail = checks ? t('{n} 项待核对', { n: checks })
+        : gaps.length ? t(gaps.every(item => item.timedOut) ? '{n} 项超时' : '{n} 项未完成', { n: gaps.length })
+        : blocked ? t(entries.some(item => progressState(item) === 'escalated') ? '返工到限' : '待验收')
+        : entries.some(item => item.manualRetry && activeWork(item)) ? t('重试中')
+        : skipped ? t('{n} 项未核验', { n: skipped })
+        : recovered ? t('已补回 {n} 项', { n: recovered })
+        : entries.some(activeWork) ? t('执行中') : ''
+      return detail ? progress + ' · ' + detail : progress
     }
 
     function MemberProgress({ room, bot, round = room.latestRound }) {
@@ -3066,8 +3628,10 @@ window.__ModuleLoader__.load({
 
     function RoomHeader({ host, sessionId, showTitle }) {
       const { rooms, directs, hiddenWorkspaceIds } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const { data } = useNativeData(sessionId, rooms.some(item => item.id === sessionId), 'header')
+      const { data, busy, notice, run } = useNativeData(sessionId, rooms.some(item => item.id === sessionId), 'header')
       const room = data?.room
+      const selection = React.useRef(null)
+      React.useEffect(() => () => { selection.current = null }, [sessionId, room?.projectEpoch, room?.latestRound?.key])
       const epoch = rooms.find(item => item.id === sessionId)?.projectEpoch
       React.useEffect(() => {
         if (!room || room.id !== sessionId || room.projectEpoch !== epoch) return
@@ -3090,6 +3654,15 @@ window.__ModuleLoader__.load({
       const projectInfo = [t('当前项目') + ' · ' + project, room.workerCwd,
         room.projectChangedAt && t('Bot 不再自动引用旧对话。旧记录可回看，旧任务无法重试。')].filter(Boolean).join('\n')
       const running = room.members.filter(bot => bot.working).length
+      const openReview = async () => {
+        const saved = resumeReview(room)
+        const round = room.latestRound
+        if (saved || !round?.deliveryId) return openRoomDetails(host, sessionId, 'review', saved, epoch)
+        const token = selection.current = {}
+        const source = await reviewForDelivery(room, { roundKey: round.key, deliveryId: round.deliveryId },
+          (action, fields) => run(action, { ...fields, roomId: sessionId, expectedEpoch: epoch }))
+        if (source && selection.current === token) openRoomDetails(host, sessionId, 'review', source, epoch)
+      }
       const progress = roundCaption(room.latestRound)
       const label = progress || (running ? running + t(' 位 Bot 正在回复') : t('{count} 位成员', { count: room.members.length }))
       const tasks = room.latestRound?.tasks ?? workThreads(room.work).map(thread => thread.at(-1))
@@ -3104,7 +3677,8 @@ window.__ModuleLoader__.load({
           'aria-label': t('群详情') + ' · ' + label, 'aria-haspopup': 'dialog',
           onClick: () => openRoomDetails(host, sessionId) },
           showTitle && h('span', { className: 'dshc-room-short-title' }, room.title),
-          members.length > 3 && h('span', { className: 'dshc-more-count' }, '+' + (members.length - 3)),
+          members.length > 3 && h('span', { className: 'dshc-more-count', 'data-visible': 3 }, '+' + (members.length - 3)),
+          members.length > 2 && h('span', { className: 'dshc-more-count', 'data-visible': 2 }, '+' + (members.length - 2)),
           h('span', { className: progress ? 'dshc-round-label' : 'dshc-member-count', role: 'status' }, label),
           h(DockIcon, { name: 'down', size: 13 })),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-project-trigger',
@@ -3119,20 +3693,102 @@ window.__ModuleLoader__.load({
         room.failed && h('button', { type: 'button', className: 'dshc-room-header-button dshc-attention',
           'data-reason': 'delivery', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('待重试')),
         h('button', { type: 'button', className: 'dshc-room-header-button dshc-room-extra',
-          onClick: () => openRoomDetails(host, sessionId, 'review') }, h(DockIcon, { name: 'paper', size: 15 }), t('审阅')),
+          disabled: busy, onClick: openReview }, h(DockIcon, { name: 'paper', size: 15 }), t('审阅')),
+        notice && h('small', { className: 'dshc-group-error', role: 'alert' }, notice),
         (room.hasSuggestions ?? room.suggestions?.length > 0) && h('button', { type: 'button', className: 'dshc-room-header-button dshc-room-extra',
           onClick: () => openRoomDetails(host, sessionId, 'settings') }, t('待确认偏好')))
     }
 
-    function DirectGuide({ host, sessionId, bot }) {
+    function exampleContext(text, snapshot, span) {
+      // Preview visible labels, never a serialized session identifier or the
+      // expanded body of an inline quote. Each chip occupies one editor unit.
+      const atoms = [...(snapshot?.references || []), ...(snapshot?.quotes || [])].sort((a, b) => a.offset - b.offset)
+      const at = span ? Math.max(span.start, span.end) : Infinity
+      let previous = 0, projected = 0, before = '', after = ''
+      for (const atom of [...atoms, { offset: text.length, length: 0 }]) {
+        const plain = text.slice(previous, atom.offset)
+        const split = Math.max(0, at - projected)
+        before += plain.slice(0, split)
+        after += plain.slice(split)
+        projected += plain.length
+        if (atom.length) {
+          const label = atom.source && atom.label ? '@' + atom.label : '«…»'
+          if (projected < at) before += label
+          else after += label
+          previous = atom.offset + atom.length
+          projected++
+        }
+      }
+      return { before: before.length > 56 ? '…' + before.slice(-55) : before, after: after.length > 56 ? after.slice(0, 55) + '…' : after }
+    }
+
+    function useGuideExample(host, sessionId, epoch) {
+      const [draft, setDraft] = React.useState(null)
       const [error, setError] = React.useState('')
-      const cli = bot.kind === 'cli'
-      const useExample = () => {
+      const getEditor = () => {
+        const scope = host.get?.('sessions')?.scope?.(sessionId)
+        return scope && host.get?.('conversation')?.input?.for?.(scope)
+      }
+      const close = () => {
+        setDraft(null)
+        if (draft?.editor) requestAnimationFrame(() => {
+          if (getEditor() === draft.editor) draft.editor.focus?.()
+        })
+      }
+      const start = prompt => {
+        setError('')
         try {
-          appendRoomDraft(host, sessionId, t(cli ? 'direct.cliExample' : 'direct.example'))
-          setError('')
+          const editor = getEditor()
+          const state = editor?.state?.getSnapshot?.()
+          if (state?.phase && state.phase !== 'plain') throw Error()
+          if (!state?.draft && !state?.attachmentIds?.length && !state?.occurrences?.length && !editor?.draftSnapshot?.quotes?.length) {
+            appendRoomDraft(host, sessionId, prompt)
+            return
+          }
+          // DSH counts a reference or quote as one character. Its retained
+          // selection lets us insert after a selection without deleting it.
+          const span = editor.actions?.insertText && editor.actions.captureInsertion?.()
+          setDraft({ editor, sessionId, epoch, prompt, span, rev: state.draftRev, text: state.draft,
+            ...exampleContext(state.draft || '', editor.draftSnapshot, span) })
         } catch { setError(t('guide.draftError')) }
       }
+      const insert = () => {
+        const editor = getEditor()
+        const state = editor?.state?.getSnapshot?.()
+        try {
+          if (editor !== draft.editor || state?.draftRev !== draft.rev || state?.draft !== draft.text ||
+              (state.phase && state.phase !== 'plain') || draft.sessionId !== sessionId || draft.epoch !== epoch) {
+            throw Error(t('草稿已变化，请重新选择。'))
+          }
+          if (draft.span) {
+            const at = Math.max(draft.span.start, draft.span.end)
+            const text = (draft.before && !draft.before.endsWith('\n') ? '\n' : '') + draft.prompt
+              + (draft.after && !draft.after.startsWith('\n') ? '\n' : '')
+            if (!editor.actions.insertText(text, { ...draft.span, start: at, end: at })) throw Error(t('guide.draftError'))
+          } else appendRoomDraft(host, sessionId, draft.prompt)
+        } catch (failure) { setError(failure.message) }
+        close()
+      }
+      return {
+        button: prompt => h('button', { type: 'button', className: 'dshc-guide-action',
+          onMouseDown: event => event.preventDefault(), onClick: () => start(prompt) }, t('guide.try')),
+        preview: draft?.sessionId === sessionId && draft?.epoch === epoch && h(Dialog, { title: t('插入示例'), close },
+          h('p', { className: 'dshc-dialog-note' }, draft.span
+            ? t('将在光标后插入，保留原文、附件和引用。') : t('将在草稿末尾追加，保留原文、附件和引用。')),
+          h('div', { className: 'dshc-guide-example' },
+            draft.before && h('small', null, draft.before),
+            h('p', null, draft.prompt),
+            draft.after && h('small', null, draft.after)),
+          h('div', { className: 'dshc-dialog-actions' },
+            h('button', { type: 'button', className: 'dshc-btn', onClick: close }, t('取消')),
+            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: insert }, t('插入示例')))),
+        error: error && h('p', { className: 'dshc-guide-error', role: 'status' }, error),
+      }
+    }
+
+    function DirectGuide({ host, sessionId, bot }) {
+      const example = useGuideExample(host, sessionId)
+      const cli = bot.kind === 'cli'
       return h('section', { className: 'dshc-group-guide dshc-direct-guide', 'data-dshc-conversation-guide': true,
         'data-dshc-direct-guide': true, 'aria-label': t('direct.title') },
         h('div', { className: 'dshc-guide-cover' },
@@ -3144,16 +3800,16 @@ window.__ModuleLoader__.load({
         h('p', { className: 'dshc-direct-intro' }, t(cli ? 'direct.cliIntro' : 'direct.intro')),
         h('div', { className: 'dshc-guide-footer' },
           h(BotProfileButton, { host, bot, className: 'dshc-guide-action' }),
-          h('button', { type: 'button', className: 'dshc-guide-action', onClick: useExample }, t('guide.try'))),
-        error && h('p', { className: 'dshc-guide-error', role: 'status' }, error))
+          example.button(t(cli ? 'direct.cliExample' : 'direct.example'))),
+        example.preview, example.error)
     }
 
     function GroupHero({ host, sessionId }) {
       const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const [error, setError] = React.useState('')
+      const room = rooms.find(item => item.id === sessionId)
+      const example = useGuideExample(host, sessionId, room?.projectEpoch)
       const direct = directs.find(item => item.id === sessionId)
       if (direct) return h(DirectGuide, { key: sessionId, host, sessionId, bot: direct.bot })
-      const room = rooms.find(item => item.id === sessionId)
       if (!room) return h(RoomHeader, { host, sessionId, showTitle: true })
       const lead = room.members.find(bot => bot.id === room.leadId)
       const hasTeam = room.members.length > 1
@@ -3162,12 +3818,12 @@ window.__ModuleLoader__.load({
         ['@', 'guide.mention', 'guide.mentionHelp'],
         ['⇄', 'guide.delegate', hasTeam ? 'guide.delegateHelp' : 'guide.delegateSingle'],
       ]
-      const useExample = () => {
-        try {
-          appendRoomDraft(host, sessionId, t(hasTeam ? 'guide.draft' : 'guide.singleDraft'))
-          setError('')
-        } catch { setError(t('guide.draftError')) }
-      }
+      const prompt = ({
+        '文稿审校': t('请核对这份文稿的数据和出处，再检查措辞与结构，汇总修改建议。'),
+        '代码评审': t('请检查这次改动的兼容性和测试覆盖，按风险排序并给出验证步骤。'),
+        '资料研究': t('请整理这个主题的主要观点和来源，核对证据与反例后汇总结论。'),
+        '发布检查': t('请核对发布说明与回归测试记录，列出发布前仍需确认的事项。'),
+      })[room.template] || t(hasTeam ? 'guide.draft' : 'guide.singleDraft')
       return h('section', { className: 'dshc-group-guide', 'data-dshc-group-guide': true, 'data-dshc-conversation-guide': true, 'aria-label': t('guide.title') },
         h('div', { className: 'dshc-guide-cover' },
           h('div', null, h('p', { className: 'dshc-guide-eyebrow' }, t('guide.title')),
@@ -3184,8 +3840,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshc-guide-route-head' }, h('span', { className: 'dshc-guide-icon', 'aria-hidden': 'true' }, icon), t(title)),
             h('p', null, t(help))))),
         h('div', { className: 'dshc-guide-footer' }, h('small', null, t('guide.privacy')),
-          h('button', { type: 'button', className: 'dshc-guide-action', onClick: useExample }, t('guide.try'))),
-        error && h('p', { className: 'dshc-guide-error', role: 'status' }, error))
+          example.button(prompt)),
+        example.preview, example.error)
     }
 
     function MentionChip({ node }) {
@@ -3531,7 +4187,8 @@ window.__ModuleLoader__.load({
     const DOCK_TABS = [['rooms', '群聊'], ['bots', 'nav.bots'], ['fleet', '舰队']]
     const fleetJumps = new Set()
 
-    const attentionLabels = { approval: '待审批', question: '待回答', delivery: '待重试', preference: '待确认偏好建议' }
+    const attentionLabels = { approval: '待审批', question: '待回答', delivery: '待重试', assignment: '查看分工',
+      review: '查看建议', preference: '待确认偏好建议' }
 
     function dockTimestamp(value, now) {
       if (!Number.isFinite(value) || value <= 0) return ''
@@ -3646,6 +4303,7 @@ window.__ModuleLoader__.load({
           // openSession itself selects the conversation panel and aborts
           // beginNavigation's signal. openNativeRoom checks it before commit.
           if (opened) {
+            if (dialog?.kind === 'cli') dismiss()
             setCursor(-1)
             onNavigate()
             if (jump && row.type === 'room') focusRoomAttention(row.value)
@@ -3686,13 +4344,15 @@ window.__ModuleLoader__.load({
         const linked = isBot && value.kind === 'cli' && connections.find(item => item.id === value.connectionId)
         const time = isRoom && dockTimestamp(value.updatedAt, now)
         const reason = isRoom ? value.attention : isBot && pendingBots.has(value.id) && 'approval'
-        const actionLabel = reason && t({ approval: '查看审批', question: '查看提问', delivery: '查看投递', preference: '查看偏好' }[reason])
+        const actionLabel = reason && t({ approval: '查看审批', question: '查看提问', delivery: '查看投递', assignment: '查看分工', review: '查看建议', preference: '查看偏好' }[reason])
         const delivery = value.approvalTimedOut ? '{name} 等待审批超时' : value.timedOut
           ? value.hasPartial ? '{name} 回复超时，已保留部分输出' : '{name} 回复超时'
           : '发给{name}的消息投递失败'
-        const hint = reason && t({ approval: '{name} 正等你审批', question: '{name} 正等你回答', delivery,
+        const assignment = value.needsCheck ? '{name} 的执行结果待核对' : value.timedOut ? '{name} 的分工超时'
+          : needsDecision.has(value.reviewStatus) ? '{name} 的分工待验收' : '{name} 的分工未完成'
+        const hint = reason && t({ assignment, review: '稿件有修改建议待处理', approval: '{name} 正等你审批', question: '{name} 正等你回答', delivery,
           preference: '{name} 提出了偏好建议' }[reason], { name: isBot ? label : value.attentionName || t('群成员') })
-        const detail = isRoom ? ((pendingOnly || reason === 'approval') && hint) || value.preview || hint || t('{count} 位成员', { count: value.members.length })
+        const detail = isRoom ? ((pendingOnly || ['approval', 'assignment', 'review'].includes(reason)) && hint) || value.preview || hint || t('{count} 位成员', { count: value.members.length })
           : isBot ? [linked?.name || value.modelName || value.model, value.role].filter(Boolean).join(' · ')
             : !links.length ? t('未配置') : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
               : links[0].timeoutMinutes + t(' 分钟') + ' · ' + t('已绑定 {count} 个 Bot', {
@@ -3808,7 +4468,8 @@ window.__ModuleLoader__.load({
               disabled: opening, onClick: () => openWorkspace(space.workspaceId) }, h(DockIcon, { name: 'folder' }),
               workspaceLabel(space) || space.workspaceId)),
             error && h('p', { role: 'alert', className: 'dshc-group-error' }, error)),
-          dialog.kind === 'cli' ? h(CliConnections, { data, busy, run, notice, focusAgent: dialog.agentId, editBot,
+          dialog.kind === 'cli' ? h(CliConnections, { data, busy: busy || opening, run, notice: notice || error, focusAgent: dialog.agentId, editBot,
+            openChat: bot => activate({ type: 'bot', value: bot }),
             createBot: initialConnection => setDialog({ kind: 'bot', initialConnection }) })
             : h('fieldset', { disabled: busy },
               dialog.kind === 'room' && h(CreateRoom, { ...shared, spaces,
@@ -4019,7 +4680,8 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState(false)
       const live = useRoundFeed(expanded && !compact ? room : null)
       const entries = memberResults(room?.latestRound || live?.round, bot.id)
-      const entry = waitingWork(entries) || entries.find(activeWork) || entries.find(item => item.status === 'failed') || entries[0]
+      const entry = waitingWork(entries) || entries.find(item => !item.skipped && ['failed', 'interrupted'].includes(item.status))
+        || entries.find(activeWork) || entries.find(item => needsDecision.has(progressState(item))) || entries[0]
       const label = t(compact ? '查看 {name} 的进度' : '查看 {name} 的名片', { name: botLabel(bot) })
         + (entry ? ' · ' + progressLabel(entry) : '')
       const anchor = React.useRef(null)
@@ -4073,7 +4735,7 @@ window.__ModuleLoader__.load({
             } }, t(!entry?.memberId && entry?.status === 'failed' ? '查看本轮投递' : '查看分工')))))
     }
 
-    function deliveryEvidence(room, tasks, host) {
+    function deliveryEvidence(room, tasks, host, openReceipt) {
       const complete = tasks.filter(item => item.status === 'done').length
       const { id: roomId, projectEpoch: expectedEpoch } = room
       return h('details', { className: 'dshc-delivery-evidence', open: !host },
@@ -4082,9 +4744,10 @@ window.__ModuleLoader__.load({
             h(DockIcon, { name: 'down', size: 15 })),
           ...tasks.map(task => {
             const member = room.members.find(bot => bot.id === task.memberId)
-            return h(task.visible ? 'button' : 'div', { key: task.id, className: 'dshc-delivery-row',
-              ...(task.visible && { type: 'button', title: t('查看分工回执'),
-                onClick: () => openRoomDetails(host, roomId, 'work', { taskId: task.id }, expectedEpoch) }) },
+            const interactive = task.visible || openReceipt
+            return h(interactive ? 'button' : 'div', { key: task.id, className: 'dshc-delivery-row',
+              ...(interactive && { type: 'button', title: t('查看分工回执'),
+                onClick: () => openReceipt ? openReceipt(task) : openRoomDetails(host, roomId, 'work', { taskId: task.id }, expectedEpoch) }) },
             member && h(BotAvatar, { bot: member, size: 23 }),
             h('span', null, h('strong', null, member?.nickname || task.name), ' · ', task.goal,
               task.summary && h('small', null, task.summary)),
@@ -4131,22 +4794,30 @@ window.__ModuleLoader__.load({
       const ready = !reviewId || (content?.reviewId === reviewId && content.version === version)
       const paragraphs = ready && reviewId ? content.paragraphs : []
       const text = reviewId ? reviewText(paragraphs) : body
-      const changed = paragraphs.find(p => p.id === review?.changedId && p.undo)
-      const pending = paragraphs.find(p => p.id === review?.pendingId)
-      const open = async () => {
-        if (!reviewId && !await update('review-create', {
+      const changed = paragraphs.find(p => p.id === review?.changedId && p.undo) || paragraphs.find(p => p.undo)
+      const pendingIds = new Set(review?.pendingIds || (review?.pendingId ? [review.pendingId] : []))
+      const pendingCount = review?.pendingCount ?? pendingIds.size
+      const sections = reviewId ? paragraphs : body.split(/\r?\n(?:[\t ]*\r?\n)+/).map(text => ({ text }))
+      const open = async (paragraphId, paragraphIndex) => {
+        const result = reviewId ? { reviewId } : await update('review-create', {
           roundKey: source.roundKey, deliveryId: source.deliveryId, title: source.title,
-        })) return
-        openRoomDetails(host, roomId, 'review', { ...source, paragraphId: pending?.id || changed?.id }, expectedEpoch)
+        })
+        if (!result) return
+        openRoomDetails(host, roomId, 'review', { ...source, reviewId: result.reviewId, paragraphId, paragraphIndex,
+          noteId: paragraphId === review?.pendingId ? review?.noteId : undefined }, expectedEpoch)
       }
-      const { confirm, invitation } = useDraftConfirmation(room, reviewId ? { reviewId, version }
-        : { roundKey: delivery.key, deliveryId: delivery.deliveryId, version }, ready && confirmed, update)
+      const receipt = task => openRoomDetails(host, roomId, 'work',
+        { roundKey: delivery.key, deliveryId: delivery.deliveryId, taskId: task.id }, expectedEpoch)
+      const { confirm, invitation, dialog } = useDraftConfirmation(room, reviewId ? { reviewId, version }
+        : { roundKey: delivery.key, deliveryId: delivery.deliveryId, version }, ready && confirmed, update,
+      { busy, notice, pendingCount, tasks })
       const copy = async () => {
         try { await navigator.clipboard.writeText(text); notify(t('已复制')) }
         catch { notify(t('复制失败，请手动复制正文。')) }
       }
       const render = value => h(MarkdownText, { text: value, labels: groupMarkdownLabels() })
       const incomplete = complete < tasks.length
+      const missing = tasks.find(task => !task.skipped && (task.status === 'failed' || task.status === 'interrupted'))
       const requiresReview = tasks.some(task => reviewModeOf(task) !== 'summary' && task.reviewStatus !== 'approved')
       return h('section', { className: 'dshc-group-bubble dshc-delivery', 'aria-label': t('主管汇总') },
         h('header', null, h(DockIcon, { name: 'paper' }), h('strong', null, title),
@@ -4156,6 +4827,13 @@ window.__ModuleLoader__.load({
             onClick: () => reload(n => n + 1) }, t('重新加载稿件')))
           : t('正在读取稿件…'))
           : h('div', { className: 'dshc-delivery-body' }, render(text)),
+        ready && reviewDirectory(paragraphs, { pendingIds, pendingCount, commentCount: review?.commentCount,
+          changedIds: review?.changedIds }, open),
+        ready && sections.length > 1 && sections.length <= 60 && h('details', { className: 'dshc-review-sections' },
+          h('summary', null, t('按段审阅')),
+          ...sections.map((section, index) => h('button', { type: 'button', className: 'dshc-text-btn',
+            key: section.id || index, disabled: busy, onClick: () => open(section.id, index) },
+          h('strong', null, t('第 {n} 段', { n: index + 1 })), h('span', null, section.text.slice(0, 100))))),
         changed && h('div', { className: 'dshc-delivery-diff' },
           h('button', { type: 'button', 'aria-expanded': compare, onClick: () => setCompare(!compare) },
             t('第 {n} 段有改动', { n: paragraphs.indexOf(changed) + 1 }),
@@ -4163,19 +4841,22 @@ window.__ModuleLoader__.load({
           compare && reviewComparison(changed.undo.text, changed.text, false)),
         version > 1 && h('details', { className: 'dshc-delivery-origin' },
           h('summary', null, t('查看原始汇总')), render(body)),
-        deliveryEvidence(room, tasks, host),
-        (incomplete || requiresReview || pending) && h('small', { className: 'dshc-delivery-note' },
-          incomplete && t('本轮有未完成的分工') + ' · ',
-          t(pending ? '仅确认当前稿件，不会采纳待处理的建议。' : '仅确认稿件，分工仍需单独验收。')),
+        deliveryEvidence(room, tasks, host, receipt),
+        (incomplete || requiresReview || pendingCount > 0) && h('small', { className: 'dshc-delivery-note' },
+          incomplete && t('本轮有 {count} 项未核验', { count: tasks.length - complete }) + ' · ',
+          t(pendingCount ? '仅确认当前稿件，不会采纳待处理的建议。' : '仅确认稿件，分工仍需单独验收。')),
         h('footer', null,
-          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy || !ready,
+          missing && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => receipt(missing) }, t('查看缺项')),
+          pendingCount > 0 && h('button', { type: 'button', className: 'dshc-btn' + (missing ? '' : ' dshc-btn-primary'),
+            disabled: busy || !ready, onClick: () => open(review.pendingId) }, t('查看 {count} 条建议', { count: pendingCount })),
+          h('button', { type: 'button', className: 'dshc-btn' + (missing || pendingCount ? '' : ' dshc-btn-primary'), disabled: busy || !ready,
             onClick: confirmed ? copy : confirm }, !confirmed && h(DockIcon, { name: 'check', size: 16 }), t(confirmed ? '复制文案' : '确认此版')),
-          h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: open },
-            pending ? t('查看第 {n} 段建议', { n: paragraphs.indexOf(pending) + 1 }) : t(reviewId ? '继续调整' : '审阅稿件')),
+          !pendingCount && h('button', { type: 'button', className: 'dshc-btn', disabled: busy,
+            onClick: () => open(changed?.id) }, t(reviewId ? '继续调整' : '审阅稿件')),
           changed && !confirmed && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
             onClick: () => update('review-undo', { paragraphId: changed.id, noteId: changed.undo.noteId, revision: changed.undo.revision }) },
           t('撤回这次修改'))),
-        invitation,
+        dialog, invitation,
         notice && h('div', { role: 'alert', className: 'dshc-group-error' }, notice),
         feedback && h('div', { role: 'status' }, feedback))
     }
@@ -4280,8 +4961,15 @@ window.__ModuleLoader__.load({
     const NO_MEMBER_MATCH = 'conductor:no-member-match'
     const BROADCAST_MENTIONS = new Set(['所有人', 'everyone'])
 
+    const matchesMember = (bot, query) => [bot.name, bot.nickname, bot.role, bot.modelName]
+      .some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))
+
     function MentionPopover({ room, state, headers, onPick, onCrumb, onHover, onDismiss }) {
       const [tab, setTab] = React.useState(state.hit?.quoted ? 'files' : 'members')
+      const [choice, setChoice] = React.useState(null)
+      const [filter, setFilter] = React.useState('')
+      const [cursor, setCursor] = React.useState(0)
+      const [error, setError] = React.useState('')
       const root = React.useRef(null)
       const groups = state.groups || []
       const rows = groups.filter(group => group.status === 'ready')
@@ -4305,23 +4993,63 @@ window.__ModuleLoader__.load({
       }
       const multi = tab === 'members' && rows.length > 0 && !state.hit?.quoted && state.hit?.span && recipientPickers.has(room.id)
       const openMulti = () => {
-        recipientPickers.get(room.id)?.(state.hit)
+        const picker = recipientPickers.get(room.id)
+        if (!picker) return
+        try { setChoice(picker.capture(state.hit)) }
+        catch (failure) { setError(translateDeliveryMessage(failure.message)); return }
+        setFilter(state.hit.query || '')
+        setCursor(0)
+        setError('')
+      }
+      const candidates = choice ? room.members.filter(bot => matchesMember(bot, filter)) : []
+      const choose = ids => {
+        setChoice({ ...choice, ids })
+        setError('')
+      }
+      const toggle = bot => {
+        if (!bot) return
+        choose(choice.ids.includes(bot.id) ? choice.ids.filter(id => id !== bot.id) : [...choice.ids, bot.id])
+        if (filter) {
+          setFilter('')
+          setCursor(room.members.indexOf(bot))
+        }
+      }
+      const dismiss = () => {
         onDismiss()
+        if (choice) recipientPickers.get(room.id)?.focus()
+      }
+      const commit = () => {
+        try {
+          const picker = recipientPickers.get(room.id)
+          if (!picker) throw Error(t('草稿已变化，请重新选择。'))
+          picker.apply(choice)
+          dismiss()
+        } catch (failure) { setError(translateDeliveryMessage(failure.message)) }
       }
       React.useLayoutEffect(() => {
         const element = root.current
         const card = element?.closest('[data-composer-card]')
         if (!card) return
-        const reserve = () => card.style.setProperty('--dshc-mention-space', element.offsetHeight + 8 + 'px')
+        const scroll = card.closest('[data-conversation-scroll]')
+        const guide = scroll?.querySelector('[data-dshc-conversation-guide]')
+        const reserve = () => {
+          // At small heights the hero and editor share one scroll area. Let
+          // the menu overlay the guide before pushing the editor off-screen.
+          const height = element.offsetHeight + 8
+          const fits = !guide || height + guide.offsetHeight + card.offsetHeight + 96 <= scroll.clientHeight
+          card.style.setProperty('--dshc-mention-space', (fits ? height : 0) + 'px')
+        }
         const observer = new ResizeObserver(reserve)
         reserve()
         observer.observe(element)
+        observer.observe(card)
+        if (guide) { observer.observe(guide); observer.observe(scroll) }
         return () => { observer.disconnect(); card.style.removeProperty('--dshc-mention-space') }
       }, [])
       React.useEffect(() => {
-        if (highlight < 0 && first) onHover?.(first.source, first.index)
-        root.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-      }, [highlight, tab, first?.source, first?.index, onHover])
+        if (!choice && highlight < 0 && first) onHover?.(first.source, first.index)
+        root.current?.querySelector(choice ? '[data-cursor="true"]' : '[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+      }, [highlight, tab, first?.source, first?.index, onHover, choice, cursor, filter])
       React.useEffect(() => {
         if (state.hit?.quoted) setTab('files')
       }, [state.hit?.quoted])
@@ -4329,10 +5057,23 @@ window.__ModuleLoader__.load({
         const card = root.current?.closest('[data-composer-card]')
         if (!card) return
         const press = event => {
-          if (event.isComposing || event.keyCode === 229 || !(event.target instanceof Element)
-            || !card.contains(event.target) || !event.target.closest('[contenteditable=true],textarea')) return
+          if (!(event.target instanceof Element) || !card.contains(event.target)) return
           const { key } = event
-          if ((key === 'ArrowLeft' || key === 'ArrowRight') && event.altKey) {
+          if (event.isComposing || event.keyCode === 229) {
+            // Let the IME finalize its candidate without invoking the host's submit key.
+            if (key === 'Enter') event.stopPropagation()
+            return
+          }
+          if (key === 'Escape') dismiss()
+          else if (!event.target.closest('[contenteditable=true],textarea,.dshc-mention-search')) return
+          else if (choice) {
+            if (key === 'ArrowDown' || key === 'ArrowUp') {
+              if (candidates.length) setCursor((cursor + (key === 'ArrowDown' ? 1 : -1) + candidates.length) % candidates.length)
+            } else if (key === 'Enter') {
+              if (event.altKey) commit()
+              else toggle(candidates[cursor])
+            } else return
+          } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && event.altKey) {
             const current = MENTION_TABS.findIndex(([id]) => id === tab)
             const next = (current + (key === 'ArrowLeft' ? 2 : 1)) % MENTION_TABS.length
             setTab(MENTION_TABS[next][0])
@@ -4341,7 +5082,6 @@ window.__ModuleLoader__.load({
           } else if (key === 'Enter' && event.altKey && multi) openMulti()
           else if (key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) pick(rows[selected])
           else if (key === 'Tab' && !event.shiftKey && rows[selected]?.item.drill) pick(rows[selected], 'drill')
-          else if (key === 'Escape') onDismiss()
           else return
           event.preventDefault()
           event.stopPropagation()
@@ -4357,10 +5097,41 @@ window.__ModuleLoader__.load({
         }
       })
       return h('div', { ref: root, className: 'dshc-mention-menu', 'data-trigger-menu': '', 'aria-label': t('群聊提及') },
+        choice ? h(React.Fragment, null,
+          h('div', { className: 'dshc-mention-tabs dshc-mention-checks' },
+            h('input', { type: 'text', className: 'dshc-mention-search', autoFocus: true, value: filter,
+              role: 'combobox', 'aria-expanded': true, 'aria-controls': 'dshc-options-' + room.id,
+              'aria-activedescendant': candidates[cursor] && 'dshc-option-' + room.id + '-' + candidates[cursor].id,
+              placeholder: t('搜索昵称或本群分工'), 'aria-label': t('搜索昵称或本群分工'),
+              onChange: event => { setFilter(event.target.value); setCursor(0) } }),
+            h('button', { type: 'button', onMouseDown: event => event.preventDefault(),
+              onClick: () => choose(room.members.map(bot => bot.id)) }, t('全选成员')),
+            h('button', { type: 'button', onMouseDown: event => event.preventDefault(),
+              onClick: () => choose([]) }, t('清空选择'))),
+          h('div', { className: 'dshc-mention-viewport', role: 'listbox', id: 'dshc-options-' + room.id,
+            'aria-multiselectable': true, 'aria-label': t('提及候选') },
+            !candidates.length && h('p', { role: 'status' }, t('没有匹配的群成员')),
+            ...candidates.map((bot, index) => {
+              const checked = choice.ids.includes(bot.id)
+              return h('div', { key: bot.id, className: 'dshc-mention-option', role: 'option',
+                id: 'dshc-option-' + room.id + '-' + bot.id, 'aria-selected': checked,
+                'data-cursor': cursor === index, onMouseMove: () => setCursor(index) },
+                h('button', { type: 'button', tabIndex: -1, onMouseDown: event => event.preventDefault(), onClick: () => toggle(bot) },
+                  h(BotAvatar, { bot, size: 30 }),
+                  h('span', { className: 'dshc-row-copy' }, h('strong', null, botLabel(bot)), h('small', null, bot.role || bot.modelName)),
+                  h('span', { className: 'dshc-tag' }, badge(bot.mention)),
+                  h('span', { className: 'dshc-recipient-tick', 'aria-hidden': true }, checked && '✓')))
+            })),
+          h('footer', { className: 'dshc-mention-commit' },
+            h('div', { role: 'status' }, error || (choice.ids.length ? t('已选 {count} 位成员', { count: choice.ids.length }) : t('未点名，由主管回复')),
+              h('small', null, t('↑↓ 选择 · Enter 勾选 · Esc 取消'))),
+            h('button', { type: 'button', className: 'dshc-text-btn', onClick: dismiss }, t('取消')),
+            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: commit }, t('更新草稿'))))
+        : h(React.Fragment, null,
         h('div', { className: 'dshc-mention-tabs', role: 'group', 'aria-label': t('提及类型') },
           ...MENTION_TABS.map(([id, label]) => h('button', { key: id, type: 'button', 'aria-pressed': tab === id,
             onMouseDown: event => event.preventDefault(), onClick: () => setTab(id) }, t(label))),
-          multi && h('button', { type: 'button', className: 'dshc-recipient-multi', 'aria-haspopup': 'dialog',
+          multi && h('button', { type: 'button', className: 'dshc-recipient-multi',
             title: t('Alt + Enter 多选'), 'aria-keyshortcuts': 'Alt+Enter',
             onMouseDown: event => event.preventDefault(), onClick: openMulti }, t('多选'))),
         crumbs?.length > 0 && h('nav', { className: 'dshc-mention-tabs', 'aria-label': t('文件路径') }, ...crumbs.map((crumb, index) =>
@@ -4378,7 +5149,7 @@ window.__ModuleLoader__.load({
               tab === 'members' && !BROADCAST_MENTIONS.has(row.item.value) && h('span', { className: 'dshc-tag' }, badge(row.item.value))),
             row.item.drill && h('button', { type: 'button', tabIndex: -1, className: 'dshc-text-btn', 'aria-label': t('打开文件夹'),
               onMouseDown: event => event.preventDefault(), onClick: () => pick(row, 'drill') }, '›')))),
-        h('footer', null, t('↑↓ 选择 · Enter 插入 · Esc 收起')))
+        h('footer', { role: 'status' }, error || t('↑↓ 选择 · Enter 插入 · Esc 收起'))))
     }
 
     function GroupInputMenu({ sessionId, original, ...props }) {
@@ -4386,7 +5157,7 @@ window.__ModuleLoader__.load({
       const state = React.useSyncExternalStore(fn => props.menu.subscribe(fn), () => props.menu.getSnapshot())
       const room = rooms.find(item => item.id === sessionId)
       if (!state.open || state.hit?.trigger !== '@' || !room) return h(original, props)
-      return h(MentionPopover, { ...props, state, room })
+      return h(MentionPopover, { ...props, state, room, key: room.id + '/' + room.projectEpoch })
     }
 
     function installGroupInputMenu(ctx) {
@@ -4462,16 +5233,19 @@ window.__ModuleLoader__.load({
       try {
         if (draft?.includes('@') && routing) explicit = routing.draftRecipients(draft, room.members, null).filter(Boolean)
       } catch (err) { issue = translateDeliveryMessage(err.message) }
-      const open = hit => {
-        const current = state.getSnapshot()
-        const rev = hit ? hit.span.draftRev : current.draftRev
-        setChooser({ text: draft, rev, hit, ids: explicit, epoch: room.projectEpoch })
+      const capture = hit => ({ text: draft, rev: hit?.span.draftRev ?? state.getSnapshot().draftRev, hit,
+        ids: hit ? routing.draftRecipients(draft, room.members, null, hit, editor.draftSnapshot).filter(Boolean) : explicit,
+        epoch: room.projectEpoch })
+      const open = () => {
+        setChooser(capture())
         setError('')
       }
       React.useLayoutEffect(() => {
-        if (!routing || issue || draft === null) return
-        recipientPickers.set(room.id, open)
-        return () => { if (recipientPickers.get(room.id) === open) recipientPickers.delete(room.id) }
+        if (!routing || draft === null) return
+        const picker = { capture, apply: choice => updateRecipientDraft(host, room, editor, routing, choice),
+          focus: () => editor.focus?.() }
+        recipientPickers.set(room.id, picker)
+        return () => { if (recipientPickers.get(room.id) === picker) recipientPickers.delete(room.id) }
       })
       const labelProps = { className: 'dshc-group-recipients', 'data-dshc-group-recipients': true, 'data-dshc-recipient-seat': true, role: 'status' }
       if (draft === null || routing === null) return h('span', labelProps, t('recipients.loading'))
@@ -4539,7 +5313,7 @@ window.__ModuleLoader__.load({
       if (!bot) return null
       const binding = bot.modelName || bot.model
       return h(BotProfileButton, { host, bot, className: 'dshc-direct-binding', 'data-dshc-direct-binding': true, 'data-dshc-recipient-seat': true, title: binding },
-        t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
+        t('独立私聊'), ' · ', t(bot.kind === 'cli' ? 'direct.cli' : 'direct.model'), h('strong', null, binding))
     }
 
     function installGroupReplies(ctx) {
@@ -4901,7 +5675,7 @@ window.__ModuleLoader__.load({
           const broadcast = t('所有人')
           rows.push({ name: broadcast, section: t('群成员 · Bot'), value: broadcast === '所有人' ? '所有人' : 'everyone' })
           const needle = query.trim().toLowerCase()
-          const matches = rows.filter(row => (row.label || row.name).toLowerCase().includes(needle))
+          const matches = rows.filter((row, index) => matchesMember(members[index] || row, needle))
           // The host closes a fully empty picker, which makes Enter submit the draft.
           return matches.length ? matches : [{ name: t('没有匹配的群成员'), section: t('群成员 · Bot'), value: NO_MEMBER_MATCH }]
         },

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
@@ -7,7 +7,8 @@ import { nameProblem } from './vendor/ds-bot/mentions.js'
 import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
 import { APPROVAL_WAIT_MS, deliveryClock, trackApprovals } from './conductor-approval.js'
 import { contextTail } from './conductor-history.js'
-import { deliveryTarget, previewLine, roomFeed, settledTasks, workDetails } from './conductor-room-view.js'
+import { assignmentAttention, assignmentRecovery, repeatPrompt } from './conductor-assignment.js'
+import { deliveryTarget, latestTasks, pendingSuggestion, previewLine, reviewAttention, reviewSummary, roomFeed, settledTasks, workDetails } from './conductor-room-view.js'
 import { MAX_DELEGATE_CALLS, MAX_TASKS_PER_ROUND, TASK_REPLY_STORAGE_LIMIT, buildReworkPrompt, createTaskRecord, formatReviewCard, normalizeMaxAttempts, readTaskOutput, recentWork, reviewModeOf, reviewSettings, serializeTaskResult } from './conductor-review-loop.js'
 
 export { displayName, recipients } from './conductor-recipients.js'
@@ -188,6 +189,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     for (const task of target.tasks || []) if (task.status === 'running' || task.status === 'queued') {
       task.status = 'interrupted'
+      task.error ||= '上次执行中断，请先核对外部执行情况'
       recovered = true
     }
   }
@@ -198,6 +200,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const connectionOf = id => connections.find(connection => connection.id === id)
   const cliAgent = id => cli?.agents.find(agent => agent.id === id)
   const cliKey = (room, botId) => room.id + '/' + botId
+  const recovery = assignmentRecovery({ botOf, connectionOf, cliAgent, delivering, assertWorkspaceCurrent,
+    isBusy: (room, id) => runningCli.has(cliKey(room, id)) || pending.has(room.members.find(item => item.id === id)?.sessionId),
+    save, run: retryAssignment })
   // A profile can appear in many rooms. Resolve artwork once, until it is edited.
   const artwork = new WeakMap()
   function visibleBot(profile) {
@@ -228,7 +233,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const bot = botOf(member.id)
       return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role,
         waiting: waitingFor(room, member.id),
-        working: pending.has(member.sessionId) || runningCli.has(cliKey(room, member.id)) }
+        working: pending.has(member.sessionId) || runningCli.has(cliKey(room, member.id)) || recovery.busy(room, { memberId: member.id }) }
     })
   }
   function memberSummary({ id, name, nickname, mention, avatar, avatarUrl, modelName, role, logo, portrait, kind, agentId }) {
@@ -247,7 +252,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   // pending delivery should clear the previous round's retry prompt.
   function latestRetry(room) {
     const round = room.rounds.findLast(item => sameProject(room, item))
-    if (!round) return
+    if (!round || recovery.busy(room, { round })) return
     const failed = retryTargets(room, round)
     if (failed.length && !failed.some(target => delivering.has(target))) return { round, failed }
   }
@@ -293,6 +298,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const failed = latestRetry(room)?.failed[0]
     if (failed) return { attention: 'delivery', attentionId: deliveryId(failed), attentionName: botOf(failed.id)?.nickname || failed.name,
       approvalTimedOut: /^等待审批超时/.test(failed.error), timedOut: /超时|timed?\s*out/i.test(failed.error), hasPartial: Boolean(failed.partial) }
+    const round = room.rounds.findLast(item => sameProject(room, item))
+    if (round?.coordinatorId && round.targets.length === 1 && round.targets[0].id === round.coordinatorId) {
+      const item = assignmentAttention(round.targets[0], taskReviewStatus, botOf)
+      if (item) return { ...item, roundKey: round.key }
+    }
+    const review = reviewAttention(currentRows(room, room.reviews))
+    if (review) return review
     const preference = room.suggestions?.find(item => sameProject(room, item))
     if (preference) {
       const bot = botOf(preference.botId)
@@ -327,7 +339,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function acceptAssignment(room, taskId) {
-    for (const round of currentRows(room, room.rounds)) for (const target of round.targets) {
+    const round = room.rounds.findLast(item => sameProject(room, item))
+    for (const target of round?.targets || []) {
       const tasks = target.tasks || []
       const task = tasks.find(item => item.id === taskId)
       if (!task) continue
@@ -343,6 +356,24 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       return task.id
     }
     throw Error('找不到对应的分工任务')
+  }
+
+  // Only roles explicitly marked at creation can move between members.
+  // Older groups and hand-written overrides never depend on string matching.
+  function leadPlan(room, nextId) {
+    const current = room.members.find(m => m.id === room.leadId)
+    const next = room.members.find(m => m.id === nextId)
+    if (!current || !next) throw Error('主管必须是本群成员')
+    if (botOf(next.id)?.kind === 'cli') throw Error('请选择模型 Bot 担任主管')
+    return [current, next].map(member => {
+      const profileRole = botOf(member.id)?.role || ''
+      const before = member.role ?? profileRole
+      const custom = member.role != null && !member.templateRole
+      const suggestion = member === next ? room.templateLeadRole : next.templateRole ? next.role : ''
+      if (custom) return { id: member.id, before, after: before, source: 'custom' }
+      if (suggestion) return { id: member.id, before, after: suggestion, source: 'template' }
+      return { id: member.id, before, after: profileRole, source: 'profile' }
+    })
   }
 
   function view(room) {
@@ -364,9 +395,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const waiting = wait?.target?.id === entry.id && waitingFor(room, botId)
       return waiting ? { ...entry, waiting } : entry
     }
-    const feed = roomFeed(rounds, currentRows(room, room.reviews), delivering, taskReviewStatus)
+    const actions = recovery.actions(room, rounds.at(-1))
+    const feed = roomFeed(rounds, currentRows(room, room.reviews), delivering, taskReviewStatus, actions)
     if (feed.latestRound) {
       feed.latestRound.tasks = feed.latestRound.tasks.map(live)
+      const card = feed.recentDeliveries[0]
+      if (card && card.key === feed.latestRound.key) card.tasks = feed.latestRound.tasks
       feed.latestRound.targets = feed.latestRound.targets.map(live)
     }
     const failed = Boolean(failedRound)
@@ -376,7 +410,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         workspaceId: room.workspaceId, leadId: room.leadId, members, ...feed, failed,
         visibleTaskIds: tasks.map(task => task.id), hasSuggestions: room.suggestions?.some(item => sameProject(room, item)) }
     }
-    return { ...view(room), resolvedCwd, work: workDetails(tasks, taskReviewStatus).map(live), ...feed,
+    const leadPlans = Object.fromEntries(room.members.filter(m => m.id !== room.leadId && botOf(m.id)?.kind !== 'cli')
+      .map(m => [m.id, leadPlan(room, m.id)]))
+    return { ...view(room), leadPlans, resolvedCwd, work: workDetails(tasks, taskReviewStatus, actions).map(live), ...feed,
       archivedWork: workDetails(recentWork(room.rounds.filter(round => !sameProject(room, round))), taskReviewStatus),
       suggestions: currentRows(room, room.suggestions), activity: currentRows(room, room.activity), failed,
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
@@ -422,10 +458,48 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     delete draft.confirmedVersion
   }
 
+  // Comments and assignment acceptance are independent of the body. Bind a
+  // decision to the exact open suggestions and missing receipts the user saw.
+  function reviewDecision(room, action, data, draft, target) {
+    const pending = []
+    const notes = []
+    draft?.paragraphs.forEach((paragraph, index) => {
+      for (const note of paragraph.notes) {
+        if (!pendingSuggestion(paragraph, note)) continue
+        notes.push(note)
+        pending.push({ paragraphId: paragraph.id, paragraphIndex: index, noteId: note.id,
+          deferred: Boolean(note.deferred), text: note.text, replacement: note.replacement })
+      }
+    })
+    const unverified = target ? latestTasks(target).filter(task => task.status !== 'done' || task.skipped)
+      .map(task => ({ taskId: task.id, name: task.name, goal: previewLine(task.goal, 100),
+        status: task.status, skipped: Boolean(task.skipped) })) : draft?.roundKey ? [{ unavailable: true }] : []
+    const scope = [room.id, room.projectEpoch, draft?.id, target?.deliveryId, data.version]
+    const snapshot = createHash('sha256').update(JSON.stringify([scope, pending, unverified])).digest('hex')
+    if (action === 'review-preview') return { version: data.version, snapshot, pending, unverified }
+    if ((pending.length || unverified.length || data.snapshot !== undefined) && snapshot !== data.snapshot) {
+      throw Error('稿件建议或分工已变化，请重新确认')
+    }
+    for (const note of notes) {
+      note.kept = true
+      delete note.deferred
+    }
+    if (draft?.confirmedVersion === data.version || (!draft && target.confirmed)) {
+      if (notes.length) save()
+      return { version: data.version }
+    }
+    if (draft) draft.confirmedVersion = data.version
+    else target.confirmed = true
+    save()
+    return { version: data.version, roomId: room.id, projectEpoch: room.projectEpoch,
+      ...(draft ? { reviewId: draft.id } : { roundKey: data.roundKey, deliveryId: target.deliveryId }) }
+  }
+
   function reviewCommand(room, action, data) {
     const drafts = currentRows(room, room.reviews)
     const stale = '稿件版本已变化，请重新查看'
-    if (action === 'review-create' || (action === 'review-confirm' && data.roundKey !== undefined)) {
+    const deciding = action === 'review-confirm' || action === 'review-preview'
+    if (action === 'review-create' || (deciding && data.roundKey !== undefined)) {
       let text = typeof data.text === 'string' ? data.text.trim() : ''
       let target
       if (data.roundKey !== undefined) {
@@ -433,13 +507,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         target = deliveryTarget(round)
         if (!target || target.deliveryId !== data.deliveryId) throw Error('找不到这次主管交付')
         const existing = drafts.find(item => item.roundKey === round.key)
-        if (action === 'review-confirm') {
+        if (deciding) {
           if (existing || data.version !== 1) throw Error(stale)
           // Confirmation of the unedited message does not consume a draft slot.
-          if (target.confirmed) return { version: 1 }
-          target.confirmed = true
-          save()
-          return { version: 1, roomId: room.id, projectEpoch: room.projectEpoch, roundKey: round.key, deliveryId: target.deliveryId }
+          return reviewDecision(room, action, data, null, target)
         }
         if (existing) return { reviewId: existing.id }
         text = target.reply
@@ -465,24 +536,33 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       save()
       return { reviewId: review.id }
     }
-    if (action === 'review-confirm' || action === 'review-content') {
+    if (deciding || action === 'review-content') {
       const draft = drafts.find(item => item.id === data.reviewId)
       if (!draft || data.version !== (draft.version || 1)) throw Error(stale)
       if (action === 'review-content') {
         return { reviewId: draft.id, version: data.version,
-          paragraphs: draft.paragraphs.map(({ id, text, separator, undo }) => ({ id, text, separator,
-            ...(id === draft.changedId && undo && { undo }) })) }
+          paragraphs: draft.paragraphs.map(({ id, text, separator, undo }) => ({ id, text, separator, ...(undo && { undo }) })) }
       }
-      if (draft.confirmedVersion === data.version) return { version: data.version }
-      draft.confirmedVersion = data.version
-      save()
-      return { version: data.version, roomId: room.id, projectEpoch: room.projectEpoch, reviewId: draft.id }
+      const round = draft.roundKey && room.rounds.find(item => sameProject(room, item) && item.key === draft.roundKey)
+      const target = deliveryTarget(round)
+      // Drafts can outlive the rolling chat log. Keep them usable, with an
+      // explicit warning that their receipts can no longer be checked.
+      if (round && (!target || target.deliveryId !== draft.deliveryId)) throw Error(stale)
+      return reviewDecision(room, action, data, draft, target)
     }
 
     const paragraph = reviewParagraph(room, data.paragraphId)
     const draft = drafts.find(item => item.paragraphs.includes(paragraph))
     if (action === 'review-note') addReviewNote(paragraph, data)
-    else if (action === 'review-undo') {
+    else if (action === 'review-keep' || action === 'review-defer') {
+      const note = paragraph.notes.find(item => item.id === data.noteId)
+      if (!note || data.revision !== paragraph.revision || !pendingSuggestion(paragraph, note)) throw Error(stale)
+      if (action === 'review-defer') note.deferred = true
+      else {
+        note.kept = true
+        delete note.deferred
+      }
+    } else if (action === 'review-undo') {
       const undo = paragraph.undo
       const note = paragraph.notes.find(item => item.id === data.noteId)
       if (!undo || !note?.accepted || note.id !== undo.noteId ||
@@ -513,12 +593,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         note = paragraph.notes.find(item => item.id === data.noteId)
         if (!note) throw Error('找不到这条批注')
         if (note.accepted) return { id: note.id }
-        if (!note.replacement || note.undone || note.revision !== paragraph.revision) throw Error('改文缺失或段落已更新，请重新复核')
+        if (!pendingSuggestion(paragraph, note)) throw Error('改文缺失或段落已更新，请重新复核')
         checkLength(draft, paragraph, note.replacement)
       }
       paragraph.undo = { text: paragraph.text, noteId: note.id, revision: paragraph.revision + 1 }
       changeText(draft, paragraph, note.replacement)
       note.accepted = true
+      delete note.deferred
     }
     save()
     return { id: paragraph.id }
@@ -684,12 +765,15 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (!resolved.agent) throw Error('会话无法打开')
     resolved.agent.model.select(composerModel)
     await host.rename({ sessionId, title })
+    const template = !direct && !legacyId && ['文稿审校', '代码评审', '资料研究', '发布检查'].includes(settings.template)
+      ? settings.template : ''
+    const templateIds = new Set(template && Array.isArray(settings.templateMemberIds) ? settings.templateMemberIds : [])
     const created = { id: sessionId, title, workspaceId, workerCwd: cwd, teamWorkspaceId: backingWorkspace, leadId: lead.id, updatedAt: Date.now(),
-      ...review,
+      ...review, ...(template && { template, templateLeadRole: clean(settings.templateLeadRole, 200) }),
       members: memberIds.map(id => {
         // Bind only this group's overrides. Unspecified roles keep following the Bot profile.
         const role = !direct && !legacyId && settings.roles?.[id]
-        return typeof role === 'string' ? { id, role: clean(role, 200) } : { id }
+        return typeof role === 'string' ? { id, role: clean(role, 200), ...(templateIds.has(id) && { templateRole: true }) } : { id }
       }),
       rounds: [], ...(legacyId ? { legacyId } : {}), ...(direct ? { direct: true } : { projectEpoch: randomUUID() }) }
     if (!direct) record(created, legacyId ? '由旧群升级' : '群聊已创建')
@@ -724,13 +808,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     const stamp = {}
     if (typeof data.ifRevision === 'string' && !(details && room.legacyId)) {
-      stamp.revision = JSON.stringify([instance, revision, action, room?.id, headerOnly, resolvedCwd])
+      const reviewScope = action === 'review-view' && data.scoped && [data.reviewId, data.roundKey, data.archivedId, data.archivedOnly]
+      stamp.revision = JSON.stringify([instance, revision, action, room?.id, headerOnly, resolvedCwd, reviewScope])
       if (data.ifRevision === stamp.revision) return { unchanged: true }
     }
     if (action === 'navigation') {
       return { ...stamp,
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
-          ...projectInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...attention(room),
+          ...projectInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...(room.template && { template: room.template }), ...attention(room),
           updatedAt: Number.isFinite(room.updatedAt) ? room.updatedAt : undefined, preview: projectPreview(room),
           members: roster(room).map(memberSummary) })),
         directs: directs.map(room => ({ id: room.id, bot: visibleBot(botOf(room.leadId)),
@@ -740,9 +825,24 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (action === 'view') return { ...stamp, room: roomDetails(room, headerOnly, resolvedCwd) }
-    if (action === 'review-view') return { ...stamp, room: { id: room.id, projectEpoch: room.projectEpoch,
-      reviews: currentRows(room, room.reviews).map(draft => ({ ...draft, version: draft.version || 1 })),
-      archivedReviews: (room.reviews || []).filter(review => !sameProject(room, review)) } }
+    if (action === 'review-view') {
+      if (data.scoped && data.archivedOnly) {
+        const archive = room.reviews?.find(item => !sameProject(room, item) && item.id === data.archivedId)
+        return { ...stamp, room: { id: room.id, projectEpoch: room.projectEpoch, archivedReviews: archive ? [archive] : [] } }
+      }
+      const reviews = currentRows(room, room.reviews)
+      const selected = data.reviewId ? reviews.find(draft => draft.id === data.reviewId)
+        : data.roundKey ? reviews.find(draft => draft.roundKey === data.roundKey) : reviews.at(-1)
+      const round = selected?.roundKey && room.rounds.find(item => sameProject(room, item) && item.key === selected.roundKey)
+      const evidence = round && roomFeed([round], [], delivering, taskReviewStatus).recentDeliveries[0]
+      const summary = ({ id, title, roundKey, deliveryId }) => ({ id, title, roundKey, deliveryId })
+      return { ...stamp, room: { id: room.id, projectEpoch: room.projectEpoch,
+        ...(evidence && evidence.deliveryId === selected.deliveryId && { evidence }),
+        reviews: reviews.map(draft => data.scoped && draft !== selected ? summary(draft)
+          : { ...draft, version: draft.version || 1, ...(data.scoped && { changedIds: reviewSummary(draft).changedIds }) }),
+        archivedReviews: (room.reviews || []).filter(review => !sameProject(room, review))
+          .map(draft => data.scoped ? summary(draft) : draft) } }
+    }
     if (action === 'questions') return { ...stamp, approvals: approvals.forRoom(room), questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id && sameProject(room, entry))
       .map(({ id, botName, questions }) => ({ id, botName, questions })) }
   }
@@ -754,6 +854,18 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (action === 'navigation' || (room && ['view', 'review-view', 'questions'].includes(action))) {
       return readSnapshot(action, room, data)
+    }
+    // A review can outlive both recent windows. Resolve exactly the immutable
+    // source of its receipts, never the current lead or a similar-looking reply.
+    if (action === 'round-detail' && room) {
+      const round = room.rounds.find(entry => sameProject(room, entry) && entry.key === data.roundKey)
+      const target = deliveryTarget(round)
+      if (!target || target.deliveryId !== data.deliveryId || data.expectedEpoch !== room.projectEpoch) {
+        throw Error('找不到这次主管交付')
+      }
+      const actions = recovery.actions(room, round)
+      return { round: roomFeed([round], [], delivering, taskReviewStatus, actions).latestRound,
+        work: workDetails(target.tasks, taskReviewStatus, actions) }
     }
     if (action === 'cli-save') {
       const old = connectionOf(data.id)
@@ -887,8 +999,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (!room) throw Error('群不存在')
     if (action === 'answer-question') return answerGroupQuestion(room, data)
+    if (action === 'retry-assignment' || action === 'skip-assignment') {
+      const retryTaskId = recovery.command(room, data, action === 'skip-assignment')
+      return { room: view(room), retryTaskId }
+    }
     if (['review-create', 'review-note', 'review-reply', 'review-accept', 'review-undo',
-         'review-edit', 'review-content', 'review-confirm'].includes(action)) return reviewCommand(room, action, data)
+         'review-edit', 'review-content', 'review-confirm', 'review-preview', 'review-keep', 'review-defer'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
       const retry = latestRetry(room)
       if (!retry) throw Error('这个群没有待重试的投递')
@@ -906,7 +1022,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'project-preview') return { workerCwd: workerDirectory(clean(data.workspaceId), room.id, true) }
     if (action === 'project') {
       const workspaceId = clean(data.workspaceId)
-      if ([...active.keys()].some(key => key.startsWith(room.id + '/')) ||
+      if (recovery.busy(room) || [...active.keys()].some(key => key.startsWith(room.id + '/')) ||
           room.members.some(member => pending.has(member.sessionId) || runningCli.has(cliKey(room, member.id)))) {
         throw Error('群成员正在工作，请结束本轮后切换项目')
       }
@@ -932,20 +1048,37 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       if (!botOf(data.id)) throw Error('Bot 不存在')
       const member = room.members.find(m => m.id === data.id)
       if (!member && room.members.length >= 8) throw Error('每群最多八只 Bot')
-      if (member) member.role = clean(data.role, 200)
-      else room.members.push({ id: data.id, ...(data.role ? { role: clean(data.role, 200) } : {}) })
+      if (member) {
+        member.role = clean(data.role, 200)
+        delete member.templateRole
+      } else room.members.push({ id: data.id, ...(data.role ? { role: clean(data.role, 200) } : {}) })
     } else if (action === 'remove') {
       if (data.id === room.leadId) throw Error('请先指定新的主管')
       const member = room.members.find(m => m.id === data.id)
-      if (pending.has(member?.sessionId) || runningCli.has(cliKey(room, data.id))) throw Error('这只 Bot 正在回复，请稍后移出')
+      if (pending.has(member?.sessionId) || runningCli.has(cliKey(room, data.id)) || recovery.busy(room, { memberId: data.id })) throw Error('这只 Bot 正在回复，请稍后移出')
       if (member?.sessionId) (room.previousSessions ??= []).push(member.sessionId)
       room.members = room.members.filter(m => m.id !== data.id)
       if (member) record(room, displayName(botOf(data.id)) + ' 已移出群聊')
     } else if (action === 'lead') {
-      if (!room.members.some(m => m.id === data.id)) throw Error('主管必须是本群成员')
-      if (botOf(data.id)?.kind === 'cli') throw Error('请选择模型 Bot 担任主管')
-      if (room.leadId !== data.id) record(room, displayName(botOf(data.id)) + ' 成为主管')
-      room.leadId = data.id
+      const plan = leadPlan(room, data.id)
+      if (data.expectedPlan !== undefined && JSON.stringify(plan) !== JSON.stringify(data.expectedPlan)) {
+        throw Error('主管或分工已变化，请重新确认。')
+      }
+      if (room.leadId !== data.id) {
+        for (const change of plan) {
+          if (change.source === 'custom') continue
+          const member = room.members.find(m => m.id === change.id)
+          if (change.source === 'template') {
+            member.role = change.after
+            member.templateRole = true
+          } else {
+            delete member.role
+            delete member.templateRole
+          }
+        }
+        record(room, displayName(botOf(data.id)) + ' 成为主管')
+        room.leadId = data.id
+      }
     } else if (action === 'decide') {
       const item = room.suggestions?.find(s => sameProject(room, s) && s.id === data.suggestionId)
       if (!item) throw Error('建议已处理或来自其他会话')
@@ -998,7 +1131,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         const key = input.source.rpcId || input.id
         if (!key || room.expiredInputKeys?.includes(key) || room.rounds.some(r => r.key === key) ||
             admissions.some(a => a.key === key)) continue
-        members ??= roster(room).map(({ id, nickname, modelName, model, name }) => ({ id, nickname, modelName, model, name }))
+        members ??= roster(room).map(({ id, nickname, modelName, model, name, role }) => ({ id, nickname, modelName, model, name,
+          ...(room.template && { role: role || '' }) }))
         admissions.push({ key, projectEpoch: room.projectEpoch, leadId: room.leadId, members, ...reviewSnapshot(room) })
       }
       if (members) {
@@ -1068,7 +1202,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       wait.finished = true
       const reason = ev.data?.reason
       if (reason && !['completed', 'yielded'].includes(reason.kind)) {
-        wait.reject(Object.assign(Error(clean(reason.error?.message, 300) || '回合结束：' + reason.kind), { settled: true }))
+        const partial = wait.target?.memberId && wait.text.join('\n\n')
+        wait.reject(Object.assign(Error(clean(reason.error?.message, 300) || '回合结束：' + reason.kind),
+          { settled: true, ...(partial && { partialOutput: partial }) }))
       }
       else {
         // A tool preamble, a yielded turn or text predating a later rework
@@ -1081,7 +1217,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function askCli(room, target, profile, member, content, references, signal, previous, assignment) {
+  async function askCli(room, target, profile, member, content, references, signal, previous, assignment, roles) {
     const connection = connectionOf(profile.connectionId)
     if (!connection || !cliAgent(connection.agentId)) throw Error('CLI 连接不可用，请重新绑定 Bot')
     if (content.some(block => block.type !== 'text') || references.length) {
@@ -1096,7 +1232,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const rules = !room.direct && (room.workspaceId ? state.projects[room.workspaceId] : room.rules)
       const task = [
         (room.direct ? '你正在与用户单独对话。' : '你正在群聊「' + room.title + '」中。') + '你的名称是 ' + target.name + '。',
-        '分工：' + ((member.role ?? profile.role) || '无'),
+        '分工：' + ((roles?.[member.id] ?? member.role ?? profile.role) || '无'),
         rules && '项目规则（优先于通用偏好）：\n' + rules,
         profile.preference && '通用偏好：\n' + profile.preference,
         previous && (room.direct ? '本私聊近期消息：\n' : '本群近期消息：\n') + previous,
@@ -1107,6 +1243,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       target.requestId ||= randomUUID()
       save()
       const checkGrant = () => {
+        if (target.manualRetry) return recovery.check(target)
         if (target.parentTaskId && (!target.cliReworkGrant || target.cliReworkGrant !== room.cliReworkGrant || !room.allowCliRework)) {
           throw Error('CLI 自动返工授权已撤销')
         }
@@ -1119,7 +1256,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       checkGrant()
       signal?.throwIfAborted()
       assertWorkspaceCurrent(room)
-      const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal })).trim()
+      const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal, checkGrant })).trim()
       return output || '（CLI 无文字输出）'
     } finally {
       runningCli.delete(key)
@@ -1127,13 +1264,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function ask(room, target, content, references, signal, previous, coordination = null, assignment = null, paragraph = null, parent = null) {
+  async function ask(room, target, content, references, signal, previous, coordination = null, assignment = null, paragraph = null, parent = null, roles = parent?.coordination?.round?.roleSnapshot) {
     const botId = target.memberId || target.id
     const profile = botOf(botId)
     const member = room.members.find(m => m.id === botId)
     if (!member || !profile) throw Error('Bot 已不可用')
+    recovery.check(target)
     assertWorkspaceCurrent(room)
-    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment)
+    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles)
     const epoch = room.projectEpoch
     if (!member.sessionId) {
       const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd
@@ -1143,10 +1281,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), cwd })
       // An aborted supervisor can release the group while a child session
       // is still opening. Never attach that session to a different binding.
-      if (epoch !== room.projectEpoch || !room.members.includes(member)) {
+      try {
+        recovery.check(target)
+        if (epoch !== room.projectEpoch || !room.members.includes(member) || member.sessionId) throw Error(oldDelivery)
+      } catch (error) {
         (room.previousSessions ??= []).push(sessionId)
         save()
-        throw Error(oldDelivery)
+        throw error
       }
       member.sessionId = sessionId
       save()
@@ -1166,10 +1307,11 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (epoch !== room.projectEpoch) throw Error(oldDelivery)
     signal?.throwIfAborted()
     assertWorkspaceCurrent(room)
+    recovery.check(target)
     agent.model.select(selection)
     const context = [
       room.direct ? '你正在与用户单独对话，你的名称是 ' + target.name : '你是群聊中的 ' + target.name,
-      (room.direct ? '默认分工：' : '本群分工：') + ((member.role ?? profile.role) || '无'),
+      (room.direct ? '默认分工：' : '本群分工：') + ((roles?.[botId] ?? member.role ?? profile.role) || '无'),
       '通用偏好：' + (profile.preference || '无'),
       !room.direct && '优先执行的规则：' + ((room.workspaceId ? state.projects[room.workspaceId] : room.rules) || '无'),
       paragraph && '仅审阅本次指定段落。先用 conductor_review_paragraph 读取 paragraphId: ' + paragraph.id +
@@ -1180,7 +1322,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         reviewInstructions(coordination) +
         '本条消息最多执行 ' + MAX_TASKS_PER_ROUND + ' 项分工（含返工）。请清晰汇总结果和未完成事项。小问题可直接回答。' +
         '本群可委派成员及 ID：' + JSON.stringify(roster(room).filter(bot => bot.id !== target.id)
-          .map(({ id, name, role }) => ({ id, name, role }))) : '',
+          .map(({ id, name, role }) => ({ id, name, role: roles?.[id] ?? role }))) : '',
       assignment ? '你收到主管委派。只完成这项分工，将结论和依据交还主管：\n' + assignment : '',
       previous && (room.direct ? '近期私聊：\n' : '本群近期消息：\n') + previous,
     ].filter(Boolean).join('\n')
@@ -1390,6 +1532,32 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return next
   }
 
+  async function retryAssignment(room, round, target, task) {
+    // Only compact plain text can be reconstructed from a round. Never send
+    // a truncated message or silently drop images and session references.
+    let message = { content: [{ type: 'text', text: round.text }] }
+    let references = []
+    if (round.needsOriginalInput) {
+      const { agent } = await controller().resolveAgent(room.id)
+      const messages = agent?.session.snapshotEvents(0).filter(ev => ev.type === 'user/message').map(ev => ev.data) || []
+      const index = messages.findIndex(m => m.source?.kind === 'user' && (m.source.rpcId || m.id) === round.key)
+      message = messages[index]
+      if (!message || (message.source.principal && message.source.principal.kind !== 'owner')) throw Error('宿主无法读取原消息')
+      for (const item of messages.slice(index + 1)) {
+        if (item.source?.kind === 'user') break
+        if (item.source?.kind === 'session-reference') references.push(item)
+      }
+      if (references.length !== round.referenceCount) throw Error('原消息引用已变更，请重新派工')
+    }
+    recovery.check(task)
+    const previous = contextTail(currentRows(room, room.rounds.slice(0, room.rounds.indexOf(round))))
+    const prompt = repeatPrompt(target.tasks, task, botOf(task.memberId)?.kind === 'cli')
+    // The original group turn has finished. Keep this receipt on its card,
+    // with a fresh worker request, no supervisor and no new group delivery.
+    await runDelegatedTask({ room, round, target, projectEpoch: round.projectEpoch, message, references,
+      previous, recent: previous, publish() {} }, task, new AbortController().signal, prompt)
+  }
+
   function runDelegatedTask(coordination, task, combined, promptOverride = null, bannerTitle = null) {
     const { room, message, references, previous, recent, publish } = coordination
     const running = coordination.running ??= new Map()
@@ -1402,6 +1570,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         save()
         return
       }
+      if (!task.manualRetry) task.binding = recovery.binding(room, task.memberId, true)
       task.status = 'running'
       task.startedAt = Date.now()
       delete task.endedAt
@@ -1416,11 +1585,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         const assignmentText = promptOverride || (task.acceptanceCriteria
           ? task.goal + '\n\n验收标准：\n' + task.acceptanceCriteria
           : task.goal)
-        const rawReply = await ask(room, task, message.content, references, combined, ctxHistory, null, assignmentText, null, coordination.wait)
+        const rawReply = await ask(room, task, message.content, references, combined, ctxHistory, null,
+          assignmentText, null, coordination.wait, coordination.round.roleSnapshot)
         task.originalReplyChars = rawReply.length
         task.reply = rawReply.slice(0, TASK_REPLY_STORAGE_LIMIT)
+        recovery.check(task)
         task.status = 'done'
-        markReply(room, coordination.round, coordination.target, task)
+        if (!task.manualRetry) markReply(room, coordination.round, coordination.target, task)
       } catch (error) {
         task.status = 'failed'
         task.error = clean(error.summary || error.message, 300) || '执行中断'
@@ -1429,6 +1600,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           task.reply = error.partialOutput.slice(0, TASK_REPLY_STORAGE_LIMIT)
         }
         if (error.settled) { delete task.requestId; delete task.contextId }
+        if (task.manualRetry) {
+          try { recovery.check(task) } catch {
+            task.status = 'interrupted'
+            task.error = '补做期间分工或执行配置已变更，请先核对原任务'
+          }
+        }
       }
       task.endedAt = Math.max(task.startedAt, Date.now())
       save()
@@ -1534,6 +1711,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const admission = room.admissions?.find(a => a.key === key)
     if ((round && !sameProject(room, round)) || (admission && !sameProject(room, admission)) ||
         (onlyFailed && !round)) throw Error(oldDelivery)
+    if (round && recovery.busy(room, { round }) && round.targets.some(target => target.error)) throw Error('成员正在补做，请稍后再试')
     const members = admission?.members || roster(room)
     // Resolve the visible reference before persisting a new round or running a Bot.
     let paragraph
@@ -1543,6 +1721,11 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const ids = room.direct ? [room.leadId] : recipients(text, members, admission?.leadId || room.leadId, labels)
       const leadId = admission?.leadId || room.leadId
       round = { key, projectEpoch: room.projectEpoch, text: text.slice(0, 20000),
+        ...((references.length || text.length > 20000 || message.content.length !== 1 || message.content[0].type !== 'text') &&
+          { needsOriginalInput: true, referenceCount: references.length }),
+        // A template can move a role on a handoff. Retain the admitted roles
+        // for queued messages, subsequent delegation and retries of this round.
+        ...(room.template && { roleSnapshot: Object.fromEntries(members.map(bot => [bot.id, bot.role || ''])) }),
         ...(!room.direct && (admission
           ? { reviewMode: reviewModeOf(admission), reviewLimit: admission.reviewLimit || 1, cliReworkGrant: admission.cliReworkGrant }
           : reviewSnapshot(room))),
@@ -1582,7 +1765,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           ? { room, round, projectEpoch: room.projectEpoch, target, message, references, signal, previous: delta, recent: previous, publish,
               reviewMode, maxAttempts: round.reviewLimit || 1, cliReworkGrant: round.cliReworkGrant } : null
         const isCli = botOf(target.id)?.kind === 'cli'
-        const output = await ask(room, target, message.content, references, signal, isCli ? previous : delta, coordination, null, paragraph)
+        const output = await ask(room, target, message.content, references, signal, isCli ? previous : delta, coordination, null, paragraph, null, round.roleSnapshot)
         const finalText = coordination?.finalText
         if (finalText?.trim() && finalText.length <= 20000) {
           const progress = output.slice(0, -finalText.length).trimEnd()

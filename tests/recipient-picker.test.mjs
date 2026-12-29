@@ -183,3 +183,83 @@ test('picker keeps choices local until commit, supports cancellation, and cleari
   assert.deepEqual(recipients(changes[1]), ['lead'])
   assert.equal(changes[1].text, '请检查')
 })
+
+test('an exact nickname inside a live query is not already checked and becomes a stable chip after a pick', () => {
+  const bots = [...members, { ...members[2], id: 'other' }]
+  const file = '@目录/说明.txt'
+  const snapshot = { text: file + ' @验收鱼', references: [reference(file, 0, 'file')] }
+  const hit = { query: '验收鱼', span: { start: 2, end: 6 } }
+  assert.deepEqual(routing.draftRecipients(snapshot.text, bots, null, hit, snapshot), [null])
+  const first = routing.editDraftRecipients(snapshot, bots, ['other'], hit)
+  assert.deepEqual(routing.draftRecipients(first.text, bots, null), ['other'])
+  assert.equal(first.references[1].ref, routing.selectedLabel(bots.at(-1)))
+  assert.equal(first.references[0].clipboardText, file)
+  const pending = { text: '@Pro 鱼 请复核 @验收鱼' }
+  const next = { query: '验收鱼', span: { start: pending.text.lastIndexOf('@'), end: pending.text.length } }
+  assert.deepEqual(routing.draftRecipients(pending.text, bots, null, next, pending), ['pro'])
+  assert.equal(routing.editDraftRecipients(pending, bots, [], next).text.trim(), '请复核')
+})
+
+test('the inline selector filters by local role, keeps checks until commit and ignores IME Enter', () => {
+  const script = source.replace('function apply(ctx) {',
+    'window.popup = MentionPopover; window.pickers = recipientPickers; function apply(ctx) {')
+  let spec, cursor, press, dismissals = 0
+  const hooks = [], writes = []
+  class Element { closest() { return true } }
+  const document = { addEventListener(name, handler) { if (name === 'keydown') press = handler } }
+  const globals = { __ModuleLoader__: { load: module => { spec = module } } }
+  new Function('window', 'document', 'Element', script)(globals, document, Element)
+  spec.factory(() => ({
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState(initial) {
+      const i = cursor++
+      if (!(i in hooks)) hooks[i] = initial
+      return [hooks[i], value => { hooks[i] = value }]
+    },
+    useLayoutEffect() {}, useEffect(fn) { fn() },
+    useRef() { return { current: { closest: () => ({ contains: () => true }), querySelector() {} } } },
+  }))
+  const room = { id: 'r', leadId: 'lead', members: members.map(bot => ({
+    ...bot, name: routing.displayName(bot), mention: routing.selectedLabel(bot), role: bot.id === 'pro' ? '核对来源' : '审校',
+  })) }
+  globals.pickers.set(room.id, { capture: hit => ({ hit, ids: [] }), apply: value => writes.push(value), focus() {} })
+  const state = { hit: { query: '来源', span: { start: 0, end: 3 } },
+    groups: [{ source: 'conductor-members', status: 'ready', items: [{ value: room.members[1].mention, name: 'Pro 鱼' }] }] }
+  const render = () => {
+    cursor = 0
+    const list = value => value && typeof value === 'object' ? [value, ...value.children.flatMap(list)] : []
+    return list(globals.popup({ state, room, onPick: () => assert.fail(), onDismiss: () => dismissals++ }))
+  }
+  const button = label => render().find(node => node.type === 'button' && node.children.includes(label)).props.onClick()
+  const options = () => render().filter(node => node.props.role === 'option')
+  const key = (key, extras) => {
+    let prevented = false, stopped = false
+    render()
+    press({ key, target: new Element(), ...extras,
+      preventDefault: () => { prevented = true }, stopPropagation: () => { stopped = true } })
+    assert.equal(stopped, true)
+    return prevented
+  }
+  assert.equal(key('Enter', { keyCode: 229 }), false)
+  key('Enter', { altKey: true })
+  assert.equal(options().length, 1)
+  assert.equal(key('Enter', { isComposing: true }), false)
+  assert.equal(options()[0].props['aria-selected'], false)
+  key('Enter')
+  key('ArrowDown')
+  key('Enter')
+  assert.deepEqual(options().map(row => row.props['aria-selected']), [false, true, true])
+  button('全选成员')
+  assert.ok(options().every(row => row.props['aria-selected']))
+  button('清空选择')
+  assert.ok(render().find(row => row.children.includes('未点名，由主管回复')))
+  key('Escape')
+  assert.equal(dismissals, 1)
+  assert.deepEqual(writes, [])
+  hooks.length = 0
+  button('多选')
+  key('Enter')
+  button('更新草稿')
+  assert.deepEqual(writes, [{ hit: state.hit, ids: ['pro'] }])
+  assert.equal(dismissals, 2)
+})

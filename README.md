@@ -57,7 +57,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.11.1, enter `dsh-agent-conductor@0.11.1`. In the market's **Choose version** field, enter only `0.11.1`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.12.0, enter `dsh-agent-conductor@0.12.0`. In the market's **Choose version** field, enter only `0.12.0`.
+
+**0.12.0** · Recover one timed-out assignment, inspect a teammate’s result from the draft and return to the paragraph you were reading. [Walk through the changes](#track-a-round-and-review-a-delivery).
 
 In 0.11.1, [track the current round and review a delivery](#track-a-round-and-review-a-delivery) in the group chat. You can also see which Bot needs your approval or an answer.
 
@@ -129,7 +131,9 @@ Summarize the evidence and what we should test next in separate paragraphs.
 
 ### Who replies?
 
-Type `@` and choose **Select multiple**, or click the recipients in the composer. Select members and choose **Update draft**. **Clear selection** restores the supervisor. Updating the draft leaves sending up to you.
+Type `@` and choose **Select multiple**, or click the recipients in the composer. Search by name or role, check several Bots in the same list and choose **Update draft**. Press Esc to cancel. **Clear selection** restores the supervisor. You still decide when to send.
+
+Changing the supervisor shows a preview of both roles. Template roles can move with the supervisor. Custom roles stay with the member. Existing assignments retain the roles they started with.
 
 | Your message | Who receives it |
 | --- | --- |
@@ -155,17 +159,21 @@ The group header, member progress and assignments distinguish **Needs approval**
 
 When the supervisor returns a complete summary after delegating work, expand its card to check member results and outstanding items. The latest eight deliveries have full cards. Older reviewed drafts can be reopened from their original messages. Existing transcripts stay intact.
 
+**If one of four assignments times out.** Select **Check missing results** on the delivery or **View assignments** in the middle column. Review any partial output. Choose **Use available results** to flag the gap and keep the summary, or **Retry only this task** to run the entire assignment again. Check that any earlier process has stopped first. The three other results stay intact. A retry adds a result to the same round and leaves the summary, confirmed draft and automatic revision settings unchanged. Tool permissions are separate.
+
+The assignment view links the supervisor, each task and the summary. Select a member to read the result and previous attempts. In **Review**, expand the supporting results to open a receipt, then return to the same paragraph. Narrow windows show the tasks vertically.
+
 **Revise just the second paragraph of the CSV example.** You agree with the release decision, but “add a regression test” leaves out what to check. Select **Review draft**, choose paragraph 2 and click **Ask a Bot to revise**. Choose a model Bot and enter this request.
 
 > Start with 100 contacts. Explain how to check that all 100 contacts are unchanged after the import.
 
-Select **Add to group draft**, check the request and send it. When the Bot replies, choose **Review paragraph 2** on the summary card. In the desktop layout, the original draft and individual results appear on the left. Compare the proposed edit on the right.
+Select **Add to group draft**, check the request and send it. When the Bot replies, choose **Review suggestions** on the summary card. In the desktop layout, the original draft and individual results appear on the left. Compare the proposed edit on the right.
 
 ![Paragraph 1 stays intact. The proposed edit to paragraph 2 explains how to verify that the import fails and all 100 names and numbers stay the same.](docs/images/draft-review-en.webp)
 
 1. **Choose who edits.** Select **Edit myself** or ask one model Bot as shown above. Only the selected Bot receives the request. It does not trigger delegation.
-2. **Decide what to keep.** Choose **Apply suggestion** to change the draft. You can undo the most recent edit to each paragraph. Undo creates a new revision so stale suggestions cannot overwrite it.
-3. **Finish the draft.** Select **Confirm version → Copy text**. Pending suggestions stay out of the final text. A further edit needs a new confirmation. Confirming a draft leaves assignment decisions, CLI permissions and the original conversation untouched.
+2. **Decide what to keep.** Choose **Apply suggestion** to change the draft. **Keep original** closes one suggestion. **Decide later** keeps it pending. Applying a change invalidates other suggestions based on the previous paragraph. You can undo the most recent edit to each paragraph. Undo creates a new revision so stale suggestions cannot overwrite it.
+3. **Finish the draft.** Select **Confirm version → Copy text**. If there are open suggestions or unverified results, check the preview before confirming the current text. A further edit needs a new confirmation. Confirming a draft leaves assignment decisions, CLI permissions and the original conversation untouched.
 
 ## Supervisor review and rework
 
@@ -235,7 +243,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 ## Navigate Commander
 
 - **Resize the middle column** by dragging its right edge. Drag to the left to keep just the avatars. Double-click to reset. With the divider focused, use the arrow keys to adjust the width or Enter to collapse and expand. A narrow window makes room for chat without overwriting your saved width.
-- **Find a conversation.** The list shows the latest preview for the current project and its time. Search, the pending filter and scroll positions stay in this window. Select a pending badge to jump to an approval, question, failed delivery or preference suggestion. You decide when to retry.
+- **Find a conversation.** The list shows the latest preview for the current project and its time. Search, the pending filter and scroll positions stay in this window. Select a pending badge to jump to an approval, question, failed delivery, incomplete assignment, edit or preference suggestion. You decide when to retry.
 - **Close a side panel.** Group details, draft review and CLI connections keep the close button to the left of the title as you scroll. Press Esc to dismiss the active dialog.
 - **Read replies.** Long replies follow the width of the DSH conversation pane. Short replies stay compact. Wide tables and code blocks scroll inside the message.
 - **Bots** lets you edit profiles with the pencil icon or open a private chat. Reuse a Bot in multiple groups. Its display name includes the model, such as **Skipper-DeepSeek V4 Pro**.
@@ -251,6 +259,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 | A CLI Bot cannot receive an attachment or reference | CLI Bots accept text only. Paste the relevant text, or link the workspace and include the file path. |
 | Where do my messages go? | DSH stores the history. Tasks go to your configured model connection or CLI provider. [See how Commander handles data.](#data-and-verification) |
 | A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
+| The summary arrived but one assignment failed | Open **Check missing results**. One-off retry is available for the latest round when the execution settings can be verified. If they changed or the older task did not record them, reassign it after checking the workspace. |
 | Delivery stalls or times out | Select **Retry → Retry failed deliveries** in the group header. The badge and retry button apply only to failed deliveries in the latest round. Earlier errors and partial replies stay in the chat. |
 | A Bot cannot read an image | Open **Retry → Edit Bot → Model and connection**. Choose a model that accepts images, save the Bot and retry. This changes the model in every chat with this Bot. To keep the current model, send text only. |
 | The model list won't load | Select **Reload models**. The form preserves your edits and saved binding. |

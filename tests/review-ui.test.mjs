@@ -26,8 +26,14 @@ function fixture(draftSource = sourceDraft, lang = 'zh', parser = routing) {
   const data = { room: { reviews: [review, { id: 'other', title: 'Other', paragraphs: [
     { id: 'o', text: 'Unrelated', revision: 0, notes: [] },
   ] }] } }
-  const calls = [], drafts = [], copied = [], opened = [], state = []
-  const native = { data, run: async (action, fields) => { calls.push([action, fields]); return { reviewId: review.id } } }
+  const calls = [], drafts = [], copied = [], opened = [], state = [], locations = [], receipts = []
+  const native = { data, run: async (action, fields) => {
+    calls.push([action, fields])
+    if (action === 'review-preview') return { snapshot: 'checked', version: review.version, unverified: [],
+      pending: review.paragraphs.flatMap((p, paragraphIndex) => p.notes.filter(n => n.replacement)
+        .map(n => ({ paragraphIndex, noteId: n.id, text: n.text, replacement: n.replacement }))) }
+    return { reviewId: review.id }
+  } }
   const window = { lang, routing: parser, native, __ModuleLoader__: { load: spec => { window.module = spec } } }
   const navigator = { clipboard: { writeText: async body => copied.push(body) } }
   new Function('window', 'navigator', 'setTimeout', source)(window, navigator, () => {})
@@ -59,9 +65,10 @@ function fixture(draftSource = sourceDraft, lang = 'zh', parser = routing) {
     useRef: current => ({ current }),
   }
   window.module.factory(id => id === 'react' ? react : { MarkdownText: 'markdown' })
-  function render() {
+  function render(active = true) {
     cursor = 0
-    const root = window.review({ room, host, draftSource })
+    const root = window.review({ room, host, draftSource, active, onLocation: value => locations.push(value),
+      openReceipt: value => receipts.push(value) })
     const tree = nodes(root)
     const byType = type => tree.find(n => n.type === type)
     return {
@@ -72,7 +79,7 @@ function fixture(draftSource = sourceDraft, lang = 'zh', parser = routing) {
       submit: () => byType('form').props.onSubmit(event),
     }
   }
-  return { native, data, room, paragraph, review, calls, editor, snapshot, drafts, copied, opened, render, window }
+  return { native, data, room, paragraph, review, calls, editor, snapshot, drafts, copied, opened, render, window, locations, receipts }
 }
 
 test('an incoming supervisor delivery waits for the matching draft, never duplicates it or opens the last unrelated item', () => {
@@ -188,6 +195,8 @@ test('semantic drafts, stale project or roster and composer revisions cannot rec
     f => { f.editor.draftSnapshot = { references: [cli] } },
     f => { f.editor.draftSnapshot = { quotes: [{ text: 'quote' }] } },
     f => { f.editor.draftSnapshot = { command: 'run' } },
+    f => { f.editor.draftSnapshot = { attachmentIds: [42] } },
+    f => { f.snapshot.attachmentIds = [42] },
     f => { f.snapshot.occurrences = [cli] },
     f => { f.snapshot.command = 'run' },
     f => { f.snapshot.draftRev = 4 },
@@ -222,7 +231,12 @@ test('version confirmation and copy use the reviewed body, never unapplied sugge
   paragraph.notes.push({ id: 'old', text: 'Changing', replacement: 'Pending proposal', replies: [], revision: 0 })
   assert.doesNotMatch(render().text, /[\u4e00-\u9fff]/)
   await render().button('Confirm version').props.onClick()
-  assert.deepEqual(calls, [['review-confirm', { roomId: 'room', expectedEpoch: 'p', reviewId: 'post', version: 1 }]])
+  const source = { roomId: 'room', expectedEpoch: 'p', reviewId: 'post', version: 1 }
+  assert.deepEqual(calls, [['review-preview', source]])
+  assert.match(text(render().dialog), /Pending proposal/)
+  assert.doesNotMatch(text(render().dialog), /[\u4e00-\u9fff]/)
+  await render().button('Confirm current text').props.onClick()
+  assert.deepEqual(calls.at(-1), ['review-confirm', { ...source, snapshot: 'checked' }])
   review.confirmedVersion = 1
   await render().button('Copy text').props.onClick()
   assert.deepEqual(copied, ['First\n\nSecond'])
@@ -233,6 +247,89 @@ test('version confirmation and copy use the reviewed body, never unapplied sugge
   assert.ok(render().button('Copied'))
   review.version++
   assert.ok(render().button('Confirm version'))
+})
+
+test('queue navigation preserves the selected proposal, separate comment count and exact receipt return location', async () => {
+  const { review, paragraph, render, data, calls, locations, receipts } = fixture({ ...sourceDraft, noteId: 'C' })
+  const note = id => ({ id, text: 'Reason ' + id, replacement: 'Candidate ' + id, revision: 0, replies: [] })
+  review.deliveryId = 'message'
+  review.paragraphs[0].notes.push(note('A'), note('B'))
+  paragraph.notes.push(note('C'), { ...note('D'), replacement: '' })
+  data.room.evidence = { key: review.roundKey, deliveryId: 'message',
+    tasks: [{ id: 'receipt', name: 'Fox', goal: 'Read back', status: 'done' }] }
+  const root = render()
+  assert.match(root.text, /2 段有 3 条建议.*1 条批注.*Reason C.*Candidate.*保留原文.*本轮参考/)
+  assert.equal(root.tree.find(n => n.props.className === 'dshc-delivery-evidence').props.open, false)
+  assert.deepEqual(locations.at(-1), { reviewId: 'post', roundKey: 'sent', deliveryId: 'message',
+    paragraphId: 'two', paragraphIndex: 1, noteId: 'C' })
+  root.tree.find(n => n.props.title === '查看分工回执').props.onClick()
+  assert.deepEqual(receipts[0], { ...locations.at(-1), taskId: 'receipt' })
+  await render().button('稍后处理').props.onClick()
+  assert.deepEqual(calls.at(-1), ['review-defer', { roomId: 'room', expectedEpoch: 'p', paragraphId: 'two', revision: 0, noteId: 'C' }])
+  paragraph.notes[0].deferred = true
+  assert.match(render().text, /2 段有 3 条建议.*Reason A.*Reason B/)
+  await render().button('保留原文').props.onClick()
+  assert.equal(calls.at(-1)[0], 'review-keep')
+  assert.equal(calls.at(-1)[1].noteId, 'A')
+  review.paragraphs[0].notes[0].kept = true
+  assert.match(render().text, /2 段有 2 条建议.*已保留原文/)
+  render().button('第 2 段建议').props.onClick()
+  assert.match(render().text, /第 2 段批注.*稍后处理.*Reason C/)
+  assert.equal(locations.at(-1).noteId, 'C')
+})
+
+test('a changed proposal count or version requires a fresh preview before the user can confirm', async () => {
+  const { render, calls, paragraph, review } = fixture()
+  const add = id => paragraph.notes.push({ id, text: id, replacement: 'New ' + id, revision: 0, replies: [] })
+  add('A')
+  await render().button('确认此版').props.onClick()
+  assert.match(text(render().dialog), /New A/)
+  add('B')
+  assert.equal(render().button('按当前正文定稿'), undefined)
+  await render().button('重新核对').props.onClick()
+  assert.match(text(render().dialog), /New A.*New B/)
+  review.version++
+  assert.equal(render().button('按当前正文定稿'), undefined)
+  await render().button('重新核对').props.onClick()
+  await render().button('按当前正文定稿').props.onClick()
+  assert.deepEqual(calls.map(call => call[0]), ['review-preview', 'review-preview', 'review-preview', 'review-confirm'])
+  assert.equal(calls.at(-1)[1].version, 2)
+})
+
+test('applying one of multiple alternatives skips the now-stale sibling and selects the next paragraph', async () => {
+  const { review, paragraph, render, locations } = fixture({ ...sourceDraft, paragraphId: 'one' })
+  const proposal = id => ({ id, text: 'Reason ' + id, replacement: 'Candidate ' + id, revision: 0, replies: [] })
+  const first = review.paragraphs[0]
+  first.notes.push(proposal('A'), proposal('B'))
+  paragraph.notes.push(proposal('C'))
+  await render().button('采纳').props.onClick()
+  first.notes[0].accepted = true
+  first.undo = { noteId: 'A', text: first.text, revision: 1 }
+  first.revision = 1
+  first.text = first.notes[0].replacement
+  review.version++
+  assert.match(render().text, /1 段有 1 条建议.*第 2 段批注.*Reason C/)
+  assert.equal(locations.at(-1).noteId, 'C')
+  render().button('第 1 段改动').props.onClick()
+  assert.match(render().text, /撤回这次修改.*原文已变，请重新核对/)
+  assert.equal(render().button('采纳'), undefined)
+})
+
+test('a previously confirmed historical draft opens read-only and resumes with the accepted author', async () => {
+  const { room, render, review, paragraph } = fixture()
+  room.latestRound = { key: 'later' }
+  review.confirmedVersion = review.version
+  paragraph.revision = 1
+  paragraph.undo = { noteId: 'A', text: 'Before', revision: 1 }
+  paragraph.notes.push({ id: 'A', text: 'Edit', botId: 'fox', replacement: paragraph.text, revision: 0, replies: [], accepted: true },
+    { id: 'B', text: 'Older', replacement: 'Old text', revision: 0, replies: [] })
+  assert.ok(render().button('复制文案'))
+  assert.equal(render().button('自己改'), undefined)
+  assert.match(render().text, /本轮改动.*第 2 段改动.*原文已变，请重新核对/)
+  render().button('继续审阅').props.onClick()
+  assert.equal(render().button('采纳'), undefined)
+  render().button('请 Bot 修改').props.onClick()
+  assert.match(text(render().dialog), /草稿接收人.*Fox.*第 2 段.*其他段落保持不变/)
 })
 
 test('a matching confirmation shows the optional GitHub link once, without disturbing copy', async () => {
@@ -276,4 +373,20 @@ test('failure, replay, stale receipts and prior assignment invitations never con
     assert.equal(render().byType('aside'), undefined)
     assert.equal(writes, 0)
   }
+})
+
+test('leaving Review invalidates a delayed confirmation sheet without confirming or taking focus', async () => {
+  const { render, native, paragraph } = fixture()
+  paragraph.notes.push({id:'pending',text:'edit',revision:0,replacement:'change',replies:[]})
+  const slow = Promise.withResolvers()
+  native.run = action => {
+    assert.equal(action,'review-preview')
+    return slow.promise
+  }
+  const pending = render().button('确认此版').props.onClick()
+  render(false)
+  slow.resolve({snapshot:'old',pending:[],unverified:[],version:1})
+  await pending
+  assert.ok(!render(false).dialog)
+  assert.ok(!render().dialog)
 })

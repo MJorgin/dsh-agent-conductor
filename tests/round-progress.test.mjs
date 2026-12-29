@@ -237,3 +237,37 @@ test('paragraph requests bind a single Bot to a current revision with no delegat
   assert.equal((await f.view()).latestRound.key, 'en')
   assert.equal(calls, 2)
 })
+
+test('a receipt outside the recent window is read by round and delivery, never by the current lead or same text', async t => {
+  const f = fixture(t, { coordinate: async delegate => {
+    await delegate([{ memberId:'a', goal:'verify' }])
+    return 'same text'
+  } })
+  await f.send(['first','original'])
+  const { key:roundKey, deliveryId, tasks } = (await f.view()).latestRound
+  assert.ok(deliveryId)
+  for (let i=0; i<25; i++) await f.send(['later'+i,'later'])
+  const current = await f.view()
+  assert.ok(!current.work.some(item => item.id === tasks[0].id))
+  const fields = { expectedEpoch:'current', roundKey, deliveryId }
+  const { round, work } = await f.command('round-detail',fields)
+  assert.equal(round.key,'first')
+  assert.deepEqual(work.map(item => item.id),[tasks[0].id])
+  assert.equal(work[0].reply,'checked')
+  assert.equal(work[0].recoveryId,undefined)
+  await assert.rejects(f.command('round-detail',{...fields,deliveryId:current.latestRound.deliveryId}))
+  await assert.rejects(f.command('round-detail',{...fields,expectedEpoch:'previous'}))
+  await assert.rejects(f.command('round-detail',{...fields,roundKey:'missing'}))
+})
+
+
+test('a stale work card cannot accept the previous round after a newer mention', async t => {
+  const f = fixture(t, { rounds: [
+    { key:'first', projectEpoch:'current', targets:[{ id:'lead', reply:'summary', tasks:[
+      { id:'old', status:'done', memberId:'a', autoReview:true, reviewStatus:'escalated', reply:'archived' }
+    ] }] },
+    { key:'later', projectEpoch:'current', targets:[{ id:'b', reply:'new' }] }
+  ] })
+  await assert.rejects(f.command('accept-assignment',{ taskId:'old' }), /分工/)
+  assert.equal((await f.view()).work[0].acceptedByUser,undefined)
+})
