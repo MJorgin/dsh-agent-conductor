@@ -69,6 +69,52 @@ test('group header shows the linked project and its actual worker directory only
   assert.match(fixture({ workspaceId: '', workerCwd: '/group' }, 'en').header().button('Group folder').props.title, /\/group/)
 })
 
+test('waiting tasks keep their round counts, individual status and receipts until resumed or failed', () => {
+  const tasks = [
+    { id: 'a', memberId: 'first', status: 'done' },
+    { id: 'b', memberId: 'second', status: 'running', waiting: 'question' },
+    { id: 'c', memberId: 'third', status: 'running', waiting: 'approval' },
+  ]
+  const members = tasks.map(task => ({ id: task.memberId, name: task.memberId }))
+  const { header, details, mount } = fixture({ members, work: tasks, latestRound: { targets: [], tasks } })
+  const render = node => mount(node.type, node.props)()
+  const work = () => render(details('work')().find(node => node.type?.name === 'RoomWork'))
+  const progress = id => {
+    const avatar = render(header().find(node => node.type?.name === 'ReplyAvatar' && node.props.bot.id === id))
+    const task = tasks.find(item => item.memberId === id)
+    const dot = avatar.find(node => node.props['aria-haspopup'] === 'dialog')
+    assert.equal(dot.props['data-progress'], task.status === 'running' && task.waiting || task.status)
+    return render(avatar.find(node => node.type?.name === 'MemberProgress')).text
+  }
+  assert.match(header().text, /待审批 · 本轮交回 1\/3/)
+  assert.match(progress('second'), /待回答/)
+  assert.match(progress('third'), /待审批/)
+  for (const section of ['dshc-duty-board', 'dshc-duty-receipts']) {
+    const content = text(work().find(node => node.props.className === section))
+    assert.match(content, /待审批/)
+    assert.match(content, /待回答/)
+  }
+  delete tasks[2].waiting
+  assert.match(progress('third'), /执行中/)
+  assert.match(header().text, /待回答 · 本轮交回 1\/3/)
+  tasks[1].status = 'failed'
+  assert.match(progress('second'), /未完成/)
+  assert.doesNotMatch(header().text + work().text, /待审批|待回答/)
+  assert.match(header().text, /本轮交回 1\/3/)
+})
+
+test('a direct mention or a supervisor waiting after all results arrive stays visible in English', () => {
+  const target = { id: bot.id, status: 'running', waiting: 'question' }
+  const latestRound = { targets: [target], tasks: [] }
+  const { header } = fixture({ latestRound }, 'en')
+  assert.match(header().text, /Needs an answer/)
+  latestRound.targets.push({ id: 'other', status: 'done' })
+  assert.match(header().text, /Needs an answer · Replies 1\/2/)
+  latestRound.tasks.push({ id: 'task', memberId: 'other', status: 'done' })
+  target.waiting = 'approval'
+  assert.match(header().text, /Needs approval · Results 1\/1/)
+})
+
 test('project switch is explicit, cancellable and scoped to the displayed project', async () => {
   const { details, calls, mount } = fixture()
   const node = details('settings')().find(node => node.type?.name === 'ProjectLink')

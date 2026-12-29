@@ -24,6 +24,7 @@ import { createGroupStore } from './conductor-groups.js'
 import { createLeadDelivery } from './conductor-lead.js'
 import { createBotFactory, getBotCatalog } from './conductor-bots.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
+import { APPROVAL_WAIT_MS } from './conductor-approval.js'
 import { createNativeGroups } from './conductor-native.js'
 import { createGroupBridge } from './conductor-bridge.js'
 
@@ -48,6 +49,8 @@ const AGENTS = [
 
 const DISPATCH_TIMEOUT_MINUTES = [30, 60, 120]
 const MAX_DISPATCH_MS = Math.max(...DISPATCH_TIMEOUT_MINUTES) * 60_000
+// DSH's outer tool deadline runs even while a member is awaiting approval.
+const ASSIGNMENT_TIMEOUT_MS = MAX_DISPATCH_MS + APPROVAL_WAIT_MS + 8 * 60_000
 /** Cap the result text handed back to the model so a chatty CLI can't blow up the context. */
 const MAX_OUTPUT_CHARS = 20_000
 /** Streaming buffer shape: keep the first MAX chars plus a rolling tail window. */
@@ -1235,7 +1238,7 @@ export function apply(ctx) {
       },
     },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-    timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
+    timeoutMs: ASSIGNMENT_TIMEOUT_MS,
     execute: (args, exec) => native.delegate(exec.agent?.id, args.assignments, exec.signal),
   }, { when: ({ agent }) => native.canDelegate(agent.id) })
 
@@ -1254,7 +1257,7 @@ export function apply(ctx) {
       },
     },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-    timeoutMs: MAX_DISPATCH_MS + 8 * 60_000,
+    timeoutMs: ASSIGNMENT_TIMEOUT_MS,
     execute: (args, exec) => native.reviewAssignment(exec.agent?.id, args, exec.signal),
   }, { when: ({ agent }) => native.canReviewAssignment(agent.id) })
 
@@ -1295,7 +1298,9 @@ export function apply(ctx) {
         const unregister = webCtx.webServer.register({ kind: 'prefix', path: CONDUCTOR_PREFIX, auth: 'required', handler })
         const stopQuestions = ctx.on?.('user-questions/request',
           (request, next) => native.askGroupQuestion(request, next), { global: true, prepend: true })
-        return () => { stopQuestions?.(); unregister() }
+        const stopApprovals = ctx.on?.('approval/request',
+          (request, next) => native.observeApproval(request, next), { global: true, prepend: true })
+        return () => { stopApprovals?.(); stopQuestions?.(); unregister() }
       }, 'dsh-agent-conductor: /conductor routes')
     })
   }

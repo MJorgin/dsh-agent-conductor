@@ -93,6 +93,8 @@ window.__ModuleLoader__.load({
       "查看 {name} 的进度": "View progress for {name}",
       "个人进度": "Progress",
       "等待回复": "Waiting for reply",
+      "待审批": "Needs approval",
+      "待回答": "Needs an answer",
       "回复失败": "Reply failed",
       "查看本轮投递": "Check delivery",
       "新建普通会话": "New DSH chat",
@@ -103,11 +105,22 @@ window.__ModuleLoader__.load({
       "显示全部群聊": "Show all groups",
       "清除搜索": "Clear search",
       "查看提问": "Question",
+      "查看审批": "Review approval",
+      "{name} 正等你审批": "{name} is waiting for your approval",
+      "允许一次": "Allow once",
+      "拒绝": "Reject",
+      "在 DSH 中查看": "View in DSH",
+      "待审批和待回答的请求": "Pending approvals and questions",
+      "这条审批已失效，请查看最新请求。": "This approval is no longer active. Check for a new request.",
+      "请在收到请求的 DSH 窗口核对详情并审批。": "Review and answer in the DSH window that received the request.",
+      "等待审批超时：累计等待超过 {duration}": "Approval timed out after {duration} of total waiting time",
       "查看投递": "Delivery",
       "查看偏好": "Preference",
       "{name} 正等你回答": "{name} is waiting for your answer",
       "{name} 回复超时，已保留部分输出": "{name} timed out. Partial output saved.",
       "{name} 回复超时": "{name} timed out",
+      "{name} 等待审批超时": "{name} timed out waiting for approval",
+      "发起于 {time}": "Requested at {time}",
       "发给{name}的消息投递失败": "Delivery to {name} failed",
       "{name} 提出了偏好建议": "{name} suggested a preference",
       "如果指挥官帮到了你，欢迎给项目点个星。": "If Commander helped, a star would mean a lot.",
@@ -131,7 +144,7 @@ window.__ModuleLoader__.load({
       "待处理 {count}": "Pending {count}",
       "待重试": "Retry",
       "待确认偏好建议": "Preference",
-      "没有待处理的群聊": "No groups need attention",
+      "没有待处理的会话": "No chats need attention",
       "搜索 CLI": "Search CLIs",
       "未配置": "Not configured",
       "已配置 {count}/{total}": "{count}/{total} configured",
@@ -675,9 +688,11 @@ window.__ModuleLoader__.load({
       if (Object.hasOwn(GROUP_EN, message)) return t(message)
       const timeout = /^投递超时：超过 (.+)仍未结束$/u.exec(message)
       const interrupted = /^投递中断：(.+)没有新进展$/u.exec(message)
-      const match = timeout || interrupted
+      const approval = /^等待审批超时：累计等待超过 (.+)$/u.exec(message)
+      const match = timeout || interrupted || approval
       if (!match) return message
       const duration = match[1].replace(/(\d+) (分钟|秒)/gu, (_, n, unit) => t('{n} ' + unit, { n }))
+      if (approval) return t('等待审批超时：累计等待超过 {duration}', { duration })
       return t(timeout ? '投递超时：超过 {duration}仍未结束' : '投递中断：{duration}没有新进展', { duration })
     }
 
@@ -1502,11 +1517,11 @@ window.__ModuleLoader__.load({
         dialog.showModal()
         return () => { if (dialog.open) dialog.close() }
       }, [])
+      const dismiss = h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('关闭'), onClick: close }, '×')
       return h('dialog', { ref, className: 'dshc-dialog', 'data-side': side || undefined, 'aria-label': title,
         onCancel: e => { e.preventDefault(); e.stopPropagation(); close() } },
-        h('header', { className: 'dshc-dialog-head' }, h('h2', null, title),
-          h('button', { type: 'button', className: 'dshc-text-btn', 'aria-label': t('关闭'), onClick: close }, '×')),
-        children)
+        h('header', { className: 'dshc-dialog-head' }, side && dismiss, h('h2', null, title), !side && dismiss),
+        side ? h('div', { className: 'dshc-dialog-body' }, children) : children)
     }
 
     // Adapted from DS-Bot src/client/avatar-library.js, avatarImage, under Apache-2.0.
@@ -2550,7 +2565,7 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'dshc-directory-list', 'aria-label': t('群成员') },
               ...room.members.map(bot => h('li', { key: bot.id }, h('button', { type: 'button', className: 'dshc-directory-row', onClick: () => setSelected(bot.id) },
                 h(BotAvatar, { bot }), h('span', { className: 'dshc-row-copy' }, h('strong', null, botLabel(bot)),
-                  h('small', null, [bot.role, bot.working ? t('正在回复') : ''].filter(Boolean).join(' · '))),
+                  h('small', null, [bot.role, bot.working ? waitingLabel(bot.waiting) || t('正在回复') : ''].filter(Boolean).join(' · '))),
                 h('span', { className: 'dshc-tag' }, bot.kind === 'cli' ? 'CLI Bot' : 'Bot'),
                 room.leadId === bot.id && h('span', { className: 'dshc-lead-tag' }, t('主管')),
                 h('span', { className: 'dshc-row-tail', 'aria-hidden': true }, '›'))))),
@@ -2800,16 +2815,17 @@ window.__ModuleLoader__.load({
         [t('整理待核实项'), t('请列出本轮仍待核实的结论及需要补齐的依据。')],
         [t('起草收工总结'), t('请汇总本轮已完成事项、未解决问题和当前能交付的结果。')],
       ]
-      const status = (task, working = false) => {
-        const state = task?.status || (working ? 'running' : 'idle')
+      const status = (task, bot) => {
+        const state = task?.status || (bot?.working ? 'running' : 'idle')
+        const waiting = state === 'running' && (task ? task.waiting : bot?.waiting)
         const review = state === 'done' && reviewModeOf(task) !== 'summary' ? task.reviewStatus || 'pending' : null
         const caption = review === 'approved' && task.acceptedByUser ? t('你已接受')
           : task ? t(review ? reviewLabels[review] || '待审查' : workLabels[state] || '未完成')
-          : working ? t('正在回复') : t('待分工')
+          : bot?.working ? t('正在回复') : t('待分工')
         const end = task && (state === 'running' ? Math.max(now, task.startedAt) : task.endedAt)
         const elapsed = end - task?.startedAt
         return h('span', { className: 'dshc-duty-status' },
-          h('small', { className: 'dshc-duty-state', 'data-state': review || state }, caption),
+          h('small', { className: 'dshc-duty-state', 'data-state': waiting || review || state }, waitingLabel(waiting) || caption),
           Number.isFinite(elapsed) && h('small', null, formatDuration(elapsed)))
       }
       const submission = (task, current, previous, archived = false) => h(React.Fragment, null,
@@ -2839,15 +2855,15 @@ window.__ModuleLoader__.load({
             h('small', null, active.length ? active.length + t(' 项进行中') : t('暂无进行中的分工'))),
           h('ul', null, ...room.members.map(bot => {
             const current = memberResults(room.latestRound, bot.id)
-            const task = current.find(activeWork) || current[0]
+            const task = waitingWork(current) || current.find(activeWork) || current[0]
             return h('li', { key: bot.id },
               h('div', { className: 'dshc-duty-person' }, h(BotAvatar, { bot, size: 26 }),
                 h('span', { className: 'dshc-row-copy' }, h('strong', null, bot.nickname || botLabel(bot)),
                   h('small', null, [bot.id === room.leadId && t('主管'), bot.role].filter(Boolean).join(' · ') || bot.modelName))),
               task && h('small', { className: 'dshc-duty-goal', title: task.goal }, task.goal),
               task && !task.memberId
-                ? h('small', { className: 'dshc-duty-state', 'data-state': task.status }, progressLabel(task))
-                : status(task, bot.working))
+                ? h('small', { className: 'dshc-duty-state', 'data-state': progressState(task) }, progressLabel(task))
+                : status(task, bot))
           })),
           h('div', { className: 'dshc-fleet-filters', 'aria-label': t('准备群聊指令') }, ...shortcuts.map(([label, prompt]) =>
             h('button', { key: label, type: 'button', className: 'dshc-btn', onClick: () => draftPrompt(prompt) }, label)))),
@@ -2896,7 +2912,7 @@ window.__ModuleLoader__.load({
         pendingAttention = undefined
         return
       }
-      if (jump.kind === 'question') {
+      if (jump.kind === 'question' || jump.kind === 'approval') {
         const card = Array.from(questionLists.get(sessionId)?.children || []).find(item => item.dataset.questionId === jump.attentionId)
         if (!card) return
         focusAttentionCard(card)
@@ -3000,7 +3016,22 @@ window.__ModuleLoader__.load({
       return target ? [target, ...tasks] : tasks
     }
 
+    function waitingWork(entries) {
+      return entries.find(item => item.status === 'running' && item.waiting === 'approval')
+        || entries.find(item => item.status === 'running' && item.waiting === 'question')
+    }
+
+    function waitingLabel(reason) {
+      return reason === 'approval' ? t('待审批') : reason === 'question' ? t('待回答') : ''
+    }
+
+    function progressState(entry) {
+      return entry?.status === 'running' && entry.waiting || entry?.status
+    }
+
     function progressLabel(entry) {
+      const waiting = waitingLabel(progressState(entry))
+      if (waiting) return waiting
       if (entry.memberId) {
         const review = entry.status === 'done' && reviewModeOf(entry) !== 'summary' && entry.reviewStatus
         return t(review && reviewLabels[review] || workLabels[entry.status] || '未完成')
@@ -3012,10 +3043,12 @@ window.__ModuleLoader__.load({
       if (!round) return ''
       const work = round.tasks?.length > 0
       const entries = work ? round.tasks : round.targets
-      if (!work && entries.length < 2) return ''
-      return t(work ? '本轮交回 {count}/{total}' : '本轮已回 {count}/{total}', {
+      const waiting = waitingLabel(waitingWork(work ? [...round.targets, ...round.tasks] : entries)?.waiting)
+      if (!work && entries.length < 2) return waiting
+      const progress = t(work ? '本轮交回 {count}/{total}' : '本轮已回 {count}/{total}', {
         count: entries.filter(item => item.status === 'done').length, total: entries.length,
       })
+      return waiting ? waiting + ' · ' + progress : progress
     }
 
     function MemberProgress({ room, bot, round = room.latestRound }) {
@@ -3026,7 +3059,7 @@ window.__ModuleLoader__.load({
         ...entries.map(item => h('div', { key: item.id },
           h('div', null, h('strong', null, item.memberId ? t('本轮分工') :
             round.coordinatorId === item.id ? t(round.tasks.length ? '主管汇总' : '主管回复') : t('本次点名')),
-          h('span', { className: 'dshc-duty-state', 'data-state': item.status }, progressLabel(item))),
+          h('span', { className: 'dshc-duty-state', 'data-state': progressState(item) }, progressLabel(item))),
           item.goal && h('small', null, item.goal),
           item.summary && h('p', null, item.summary))))
     }
@@ -3498,7 +3531,7 @@ window.__ModuleLoader__.load({
     const DOCK_TABS = [['rooms', '群聊'], ['bots', 'nav.bots'], ['fleet', '舰队']]
     const fleetJumps = new Set()
 
-    const attentionLabels = { question: '待确认', delivery: '待重试', preference: '待确认偏好建议' }
+    const attentionLabels = { approval: '待审批', question: '待回答', delivery: '待重试', preference: '待确认偏好建议' }
 
     function dockTimestamp(value, now) {
       if (!Number.isFinite(value) || value <= 0) return ''
@@ -3553,10 +3586,12 @@ window.__ModuleLoader__.load({
       const connections = data?.connections || []
       const agents = data?.cliAgents || []
       const pending = rooms.filter(room => room.attention)
+      const pendingBots = new Set(directs.filter(room => room.hasApproval).map(room => room.bot.id))
       const roomRows = (pendingOnly ? pending : rooms)
         .filter(room => matches(room.title, ...room.members.map(botLabel)))
         .map(value => ({ type: 'room', value }))
-      const botRows = tab === 'rooms' && pendingOnly ? [] : bots
+      const botRows = bots
+        .filter(bot => tab !== 'rooms' || !pendingOnly || pendingBots.has(bot.id))
         .filter(bot => matches(botLabel(bot), bot.role, bot.model, bot.provider, bot.kind))
         .map(value => ({ type: 'bot', value }))
       const fleet = agents.map(value => ({ type: 'cli', value, links: connections.filter(c => c.agentId === value.id) }))
@@ -3650,12 +3685,14 @@ window.__ModuleLoader__.load({
         const label = isRoom ? value.title : isBot ? value.nickname || botLabel(value) : value.name
         const linked = isBot && value.kind === 'cli' && connections.find(item => item.id === value.connectionId)
         const time = isRoom && dockTimestamp(value.updatedAt, now)
-        const reason = isRoom && value.attention
-        const actionLabel = reason && t({ question: '查看提问', delivery: '查看投递', preference: '查看偏好' }[reason])
-        const delivery = value.timedOut ? value.hasPartial ? '{name} 回复超时，已保留部分输出' : '{name} 回复超时' : '发给{name}的消息投递失败'
-        const hint = reason && t({ question: '{name} 正等你回答', delivery,
-          preference: '{name} 提出了偏好建议' }[reason], { name: value.attentionName || t('群成员') })
-        const detail = isRoom ? (pendingOnly && hint) || value.preview || hint || t('{count} 位成员', { count: value.members.length })
+        const reason = isRoom ? value.attention : isBot && pendingBots.has(value.id) && 'approval'
+        const actionLabel = reason && t({ approval: '查看审批', question: '查看提问', delivery: '查看投递', preference: '查看偏好' }[reason])
+        const delivery = value.approvalTimedOut ? '{name} 等待审批超时' : value.timedOut
+          ? value.hasPartial ? '{name} 回复超时，已保留部分输出' : '{name} 回复超时'
+          : '发给{name}的消息投递失败'
+        const hint = reason && t({ approval: '{name} 正等你审批', question: '{name} 正等你回答', delivery,
+          preference: '{name} 提出了偏好建议' }[reason], { name: isBot ? label : value.attentionName || t('群成员') })
+        const detail = isRoom ? ((pendingOnly || reason === 'approval') && hint) || value.preview || hint || t('{count} 位成员', { count: value.members.length })
           : isBot ? [linked?.name || value.modelName || value.model, value.role].filter(Boolean).join(' · ')
             : !links.length ? t('未配置') : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
               : links[0].timeoutMinutes + t(' 分钟') + ' · ' + t('已绑定 {count} 个 Bot', {
@@ -3708,6 +3745,7 @@ window.__ModuleLoader__.load({
             ...bots.map(value => h('button', { key: 'dm-' + value.id, type: 'button', className: 'dshc-text-btn',
               'aria-label': t('私聊 ') + botLabel(value), title: t('私聊 ') + botLabel(value),
               'aria-current': value.id === directBot ? 'page' : undefined, disabled: opening,
+              'data-pending': pendingBots.has(value.id) ? 'approval' : undefined,
               onClick: () => activate({ type: 'bot', value }) }, h(BotAvatar, { bot: value, size: 27 }))))),
         h('aside', { ref: dock, hidden: folded, className: 'dshc-conductor-dock', 'aria-label': t('指挥官列') },
         h('header', { className: 'dshc-dock-head' },
@@ -3727,7 +3765,7 @@ window.__ModuleLoader__.load({
           className: 'dshc-dock-panel', hidden: tab !== id }, tab === id && h(React.Fragment, null,
           h('div', { className: 'dshc-dock-subhead' }, h('h3', null, tab === 'fleet' ? 'CLI' : t(label)),
             tab === 'rooms' && h('button', { type: 'button', className: 'dshc-text-btn', 'aria-pressed': pendingOnly,
-              onClick: () => { setPendingOnly(!pendingOnly); setCursor(-1) } }, t('待处理 {count}', { count: pending.length })),
+              onClick: () => { setPendingOnly(!pendingOnly); setCursor(-1) } }, t('待处理 {count}', { count: pending.length + pendingBots.size })),
             tab === 'bots' && h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data,
               onClick: () => editBot() }, t('创建 Bot')),
             tab === 'fleet' && h('button', { type: 'button', className: 'dshc-text-btn',
@@ -3737,7 +3775,7 @@ window.__ModuleLoader__.load({
           } },
             !data && h('p', { role: 'status' }, notice || t('正在载入…')),
             data && !rows.length && h('p', { role: 'status' }, t(tab === 'fleet' ? '没有匹配的 CLI'
-              : tab === 'bots' ? '没有匹配的 Bot' : pendingOnly ? '没有待处理的群聊'
+              : tab === 'bots' ? '没有匹配的 Bot' : pendingOnly ? '没有待处理的会话'
                 : needle ? '没有匹配的群聊或 Bot。按回车创建同名群聊。' : '创建群聊，或先在 Bot 页添加成员。')),
             data && !rows.length && tab === 'rooms' && !pendingOnly &&
               action('创建群聊', 'plus', () => setDialog({ kind: 'room', initialTitle: query.trim() })),
@@ -3860,7 +3898,66 @@ window.__ModuleLoader__.load({
       if (result === 'blocked') throw Error(t('发送栏暂时无法插入，请打开群聊后重试。'))
     }
 
-    function GroupQuestions({ sessionId }) {
+    // A live request belongs to DSH. The server supplies attribution, never
+    // a permission token. Only the window holding this exact call can answer.
+    function nativeApproval(source, entry) {
+      const item = source?.getSnapshot?.()?.get?.(entry.sessionId)
+      if (entry.callId && item?.kind === 'approval' && item.answerable === true &&
+          item.sessionId === entry.sessionId && item.callId === entry.callId &&
+          item.toolName === entry.toolName && typeof item.answer === 'function') return item
+    }
+
+    function ApprovalCard({ host, entry }) {
+      const source = host.get?.('uiSession')?.pendingInteractions
+      const pending = React.useSyncExternalStore(source?.subscribe ?? noRoundSubscription, () => nativeApproval(source, entry))
+      const [busy, setBusy] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const active = React.useRef(null)
+      React.useEffect(() => () => active.current?.abort(), [])
+      const reason = pending?.displayReason && host.locale?.resolveText?.(pending.displayReason) || pending?.reason
+      const inline = pending && entry.args
+      const act = async outcome => {
+        if (active.current) return
+        const controller = active.current = new AbortController()
+        const { signal } = controller
+        setBusy(true)
+        setError('')
+        try {
+          const result = await nativePost('questions', { roomId: entry.roomId, expectedEpoch: entry.projectEpoch }, signal)
+          if (signal.aborted) return
+          if (!result.approvals?.some(item => item.id === entry.id && item.sessionId === entry.sessionId &&
+              item.callId === entry.callId && item.toolName === entry.toolName && item.args === entry.args))
+            throw Error(t('这条审批已失效，请查看最新请求。'))
+          if (!outcome) return await openNativeRoom(host, entry.sessionId, signal)
+          if (!inline || nativeApproval(source, entry) !== pending)
+            throw Error(t('这条审批已失效，请查看最新请求。'))
+          await pending.answer(outcome)
+        } catch (failure) {
+          if (!signal.aborted) setError(failure.message)
+        } finally {
+          if (!signal.aborted) {
+            active.current = null
+            setBusy(false)
+            for (const refresh of roomChanges) refresh()
+          }
+        }
+      }
+      return h('article', { className: 'dshc-group-question dshc-approval', tabIndex: -1, 'data-question-id': entry.id },
+        h('header', null, h('strong', null, t('{name} 正等你审批', { name: entry.botName })),
+          entry.askedAt && h('small', null, t('发起于 {time}', { time: formatClock(entry.askedAt) }))),
+        h('div', null, h('code', null, entry.toolName)),
+        reason && h('p', { dir: 'auto' }, reason),
+        entry.args && h('pre', null, entry.args),
+        !inline && h('p', null, t('请在收到请求的 DSH 窗口核对详情并审批。')),
+        h('footer', null,
+          h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => act() }, t('在 DSH 中查看')),
+          inline && h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => act('rejected') }, t('拒绝')),
+          inline && h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
+            onClick: () => act('allowed-once') }, t('允许一次'))),
+        error && h('p', { role: 'alert', className: 'dshc-group-error' }, error))
+    }
+
+    function GroupQuestions({ host, sessionId }) {
       const { data, busy, notice, run } = useNativeData(sessionId, true, 'questions')
       const list = React.useRef(null)
       React.useEffect(() => {
@@ -3869,8 +3966,10 @@ window.__ModuleLoader__.load({
         revealAttention(sessionId)
         return () => { questionLists.delete(sessionId) }
       }, [sessionId, data])
-      if (!data?.questions.length) return null
-      return h('section', { ref: list, className: 'dshc-group-questions dshc-directory', 'aria-label': t('群内待回答的问题') },
+      if (!data?.questions.length && !data?.approvals?.length) return null
+      return h('section', { ref: list, className: 'dshc-group-questions dshc-directory',
+        'aria-label': t(data.approvals?.length ? '待审批和待回答的请求' : '群内待回答的问题') },
+        ...(data.approvals || []).map(entry => h(ApprovalCard, { key: entry.id, host, entry })),
         ...data.questions.map(entry => h('article', { className: 'dshc-group-question', key: entry.id, tabIndex: -1, 'data-question-id': entry.id },
           h('strong', null, entry.botName + t(' 有问题需要你确认')),
           h('form', { onSubmit: event => {
@@ -3893,9 +3992,10 @@ window.__ModuleLoader__.load({
         notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
     }
 
-    function GroupQuestionDock({ sessionId }) {
-      const { rooms } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      return rooms.some(room => room.id === sessionId) && h(GroupQuestions, { key: sessionId, sessionId })
+    function GroupQuestionDock({ host, sessionId }) {
+      const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const visible = rooms.some(room => room.id === sessionId) || directs.some(room => room.id === sessionId && room.hasApproval)
+      return visible && h(GroupQuestions, { key: sessionId, host, sessionId })
     }
 
     // DSH already draws the @ marker for references. Keep it only in the
@@ -3919,7 +4019,7 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState(false)
       const live = useRoundFeed(expanded && !compact ? room : null)
       const entries = memberResults(room?.latestRound || live?.round, bot.id)
-      const entry = entries.find(activeWork) || entries.find(item => item.status === 'failed') || entries[0]
+      const entry = waitingWork(entries) || entries.find(activeWork) || entries.find(item => item.status === 'failed') || entries[0]
       const label = t(compact ? '查看 {name} 的进度' : '查看 {name} 的名片', { name: botLabel(bot) })
         + (entry ? ' · ' + progressLabel(entry) : '')
       const anchor = React.useRef(null)
@@ -3940,7 +4040,7 @@ window.__ModuleLoader__.load({
       if (direct || !bot.id) return h(BotAvatar, { bot, size: 32 })
       return h(React.Fragment, null,
         h('button', { ref: anchor, type: 'button', className: 'dshc-reply-avatar',
-          'data-progress': compact ? entry?.status : undefined, title: label,
+          'data-progress': compact ? progressState(entry) : undefined, title: label,
           'aria-label': label, 'aria-haspopup': 'dialog', 'aria-expanded': expanded,
           onClick: () => { setError(''); setExpanded(true) } },
           h(BotAvatar, { bot, size: compact ? 24 : 32 })),
@@ -3988,7 +4088,7 @@ window.__ModuleLoader__.load({
             member && h(BotAvatar, { bot: member, size: 23 }),
             h('span', null, h('strong', null, member?.nickname || task.name), ' · ', task.goal,
               task.summary && h('small', null, task.summary)),
-            h('span', { className: 'dshc-duty-state', 'data-state': task.status }, progressLabel(task)))
+            h('span', { className: 'dshc-duty-state', 'data-state': progressState(task) }, progressLabel(task)))
           }))
     }
 
@@ -4830,7 +4930,7 @@ window.__ModuleLoader__.load({
         }, GroupHero))
         ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
           name: 'conversation.input.dock', id: 'conductor-questions', order: 0,
-          inject: sessionId => ({ sessionId }),
+          inject: sessionId => ({ host: ctx, sessionId }),
         }, GroupQuestionDock))
       }
       if (typeof document !== 'undefined') ctx.effect(installGroupNavigation, 'conductor: hide internal session rows')
