@@ -65,3 +65,15 @@ test('scrolling a drawer cannot move its title into the native window controls',
   assert.match(hitArea, /width:44px/)
   assert.match(hitArea, /height:44px/)
 })
+
+test('cancelling a native file panel keeps the enclosing dialog and its draft open', () => {
+  for (const title of ['OpenCode', '编辑 CLI 连接', '更换头像']) {
+    const form = render(title, false)
+    const input = { type: 'file' }
+    const event = { target: input, currentTarget: form.dialog, preventDefault() {}, stopPropagation() {} }
+    form.dialog.props.onCancel(event)
+    assert.equal(form.closes(), 0, title)
+    form.dialog.props.onCancel({ ...event, target: form.dialog })
+    assert.equal(form.closes(), 1, 'Escape on the dialog itself must still dismiss it')
+  }
+})

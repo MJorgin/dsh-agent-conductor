@@ -225,6 +225,27 @@ function buildArgv(agent, task, env = process.env) {
   return argv
 }
 
+function connectionArgv(agent, task, connection) {
+  const argv = buildArgv(agent, task, {
+    CONDUCTOR_CODEX_MODEL: connection.model,
+    CONDUCTOR_GEMINI_MODEL: connection.model,
+    CONDUCTOR_AGY_MODEL: connection.model,
+    CONDUCTOR_AGY_EFFORT: connection.effort,
+  })
+  if (connection.executable) argv[0] = connection.executable
+  // Enabling a Bot in chat does not grant Copilot unattended tool approval.
+  if (agent.id === 'copilot') argv.pop()
+  return argv
+}
+
+function trialArgv(connection, task) {
+  const agent = AGENTS.find(entry => entry.id === connection.agentId)
+  const argv = connectionArgv(agent, task, connection)
+  // Trials use an empty temporary directory, outside the user's project.
+  if (agent.id === 'codex') argv.splice(2, 0, '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only')
+  return argv
+}
+
 /**
  * Resolve argv[0] through the host subprocess service before spawning. Node's
  * spawn does not apply Windows PATHEXT, so npm-installed .CMD shims would
@@ -511,7 +532,7 @@ async function probeAgentAvailability(agent, subprocess, platform = process.plat
     result.status = platform === 'win32' && /\.(cmd|bat)$/i.test(executable) ? 'unsupported' : 'available'
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    if (/ENOENT|not found|cannot find|not installed|未找到|不存在|未安装/i.test(message)) result.status = 'missing'
+    if (/ENOENT|not found|cannot find|not installed|is not an executable file|未找到|不存在|未安装/i.test(message)) result.status = 'missing'
   } finally {
     clearTimeout(timer)
   }
@@ -600,6 +621,24 @@ async function readJsonBody(req) {
   }
 }
 
+// Only pending assistant setup and trials stop when the owner leaves the panel.
+async function runAssistantCommand(native, action, data, res, peer, admitted) {
+  const client = new AbortController()
+  const close = () => client.abort()
+  res.once?.('close', close)
+  if (res.destroyed) close()
+  try {
+    const signal = AbortSignal.any([client.signal, peer.signal, admitted.signal].filter(Boolean))
+    return await native.command(action, data, signal)
+  } catch (error) {
+    if (action === 'assistant-add') throw error
+    // Never put a host or CLI error into the route's normal JSON error message.
+    return { status: 'failed' }
+  } finally {
+    res.off?.('close', close)
+  }
+}
+
 /**
  * Same-origin JSON API for the panel:
  *   GET  /conductor/state            -> registry snapshot
@@ -662,7 +701,10 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         const action = route.slice('/native/'.length)
         if ((action === 'list' && req.method === 'GET') || (action !== 'list' && req.method === 'POST')) {
           const data = req.method === 'POST' ? await readJsonBody(req) : {}
-          sendJson(res, 200, { ok: true, ...(await native.command(action, data)) })
+          const result = ['assistant-add', 'assistant-trial', 'assistant-trial-preview'].includes(action)
+            ? await runAssistantCommand(native, action, data, res, peer, admission.peer)
+            : await native.command(action, data)
+          if (!res.destroyed) sendJson(res, 200, { ok: true, ...result })
           return
         }
       }
@@ -922,6 +964,8 @@ export function apply(ctx) {
         modelsDiscovery: Boolean(agent.modelsArgv),
       })),
       timeouts: DISPATCH_TIMEOUT_MINUTES,
+      getSubprocess: () => ctx.get('subprocess'),
+      trialArgv,
       async probeModels(options = {}) {
         const agent = AGENTS.find(entry => entry.id === options.agentId)
         if (!agent) return { ok: false, supported: false, error: '未知的 CLI 类型', models: [] }
@@ -1009,15 +1053,7 @@ export function apply(ctx) {
       if (!agent) {
         throw new Error(`未知 agent "${args.agent}"；可用：${AGENTS.map((e) => e.id).join(', ')}`)
       }
-      let argv = buildArgv(agent, args.task, connection ? {
-        CONDUCTOR_CODEX_MODEL: connection.model,
-        CONDUCTOR_GEMINI_MODEL: connection.model,
-        CONDUCTOR_AGY_MODEL: connection.model,
-        CONDUCTOR_AGY_EFFORT: connection.effort,
-      } : undefined)
-      if (connection?.executable) argv[0] = connection.executable
-      // Enabling a Bot in chat does not grant Copilot unattended tool approval.
-      if (connection && agent.id === 'copilot') argv = argv.slice(0, -1)
+      const argv = connection ? connectionArgv(agent, args.task, connection) : buildArgv(agent, args.task)
       const cwd = workingDirectory || resolveCwd(exec)
       if (args.dryRun === true) {
         const subprocess = ctx.get('subprocess')
