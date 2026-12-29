@@ -936,9 +936,9 @@ export function apply(ctx) {
         const agent = AGENTS.find(entry => entry.id === connection.agentId)
         return probeAgentAvailability({ ...agent, argv: [connection.executable || agent.argv[0]] }, ctx.get('subprocess'))
       },
-      run({ connection, cwd, task, signal }) {
+      run({ connection, cwd, task, signal, checkGrant }) {
         if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')
-        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd })
+        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant })
       },
     },
     workspaceRegistry: () => ctx.get('workspaceRegistry'),
@@ -997,7 +997,7 @@ export function apply(ctx) {
       kind: args?.dryRun === true ? 'read' : 'execute',
       rawInput: args,
     }),
-    async execute(args, exec, { connection, cwd: workingDirectory } = {}) {
+    async execute(args, exec, { connection, cwd: workingDirectory, checkGrant } = {}) {
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
       }
@@ -1042,6 +1042,8 @@ export function apply(ctx) {
       try {
         if (exec.signal?.aborted) throw new Error('已取消')
         spawnArgv = await resolveArgv0(subprocess, agent, argv)
+        // Path lookup may yield while an owner changes the worker binding or grant.
+        checkGrant?.()
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (exec.signal?.aborted || run.cancelRequested) {

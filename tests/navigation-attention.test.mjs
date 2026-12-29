@@ -217,3 +217,17 @@ test('a pending jump cannot reveal the wrong project or a superseding item', () 
   revealAttention('g')
   focusRoomAttention({ ...row, attentionId: 'expired' })
 })
+
+test('actionable assignments and review suggestions route to the exact task and paragraph', () => {
+  const row = { id: 'g', projectEpoch: 'p', attentionId: 'task', attention: 'assignment' }
+  const { focusRoomAttention, roomDrawers } = clientFixture(row)
+  const opened = []
+  roomDrawers.set('g', request => opened.push(request))
+  focusRoomAttention(row)
+  assert.equal(opened[0].panel, 'work')
+  assert.equal(opened[0].draftSource.taskId, 'task')
+  const source = { roundKey: 'old', deliveryId: 'd', reviewId: 'draft', paragraphId: 'two', noteId: 'n' }
+  Object.assign(row, source, { attention: 'review', attentionId: 'draft' })
+  focusRoomAttention(row)
+  assert.deepEqual(opened[1], { panel: 'review', attentionId: 'draft', sourceEpoch: 'p', draftSource: source })
+})

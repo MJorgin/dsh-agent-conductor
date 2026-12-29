@@ -25,7 +25,13 @@ export function recipients(text, bots, leadId, references = []) {
   return result.size ? [...result] : [leadId]
 }
 
-export function draftRecipients(draft, bots, leadId) {
+export function draftRecipients(draft, bots, leadId, hit, snapshot) {
+  if (hit) {
+    // Even an exact nickname is still a search query until picked.
+    const atoms = [...(snapshot?.references || []), ...(snapshot?.quotes || [])].sort((a, b) => a.offset - b.offset)
+    const pending = triggerRange(hit, atoms, draft)
+    draft = draft.slice(0, pending.start) + ' ' + draft.slice(pending.end)
+  }
   // The host normalizes session chips from Markdown to @label before routing.
   // Mirror that step and exclude the same references from matching Bot names.
   const references = new Map()
@@ -64,10 +70,9 @@ export function editDraftRecipients(snapshot, bots, selected, hit) {
     if (!byId.has(id)) throw Error('点名的 Bot 已变更，请重新选择。')
   }
   const missing = new Set(desired)
-  const edits = []
-  let covered = false
+  const edits = pending ? [pending] : []
   for (const span of mentionSpans(text, mentionNames(text, bots))) {
-    if (pending && span.start === pending.start) covered = true
+    if (pending && span.start === pending.start) continue
     if (span.all && desired.size === bots.length) missing.clear()
     else if (!span.all && desired.has(span.bot.id)) missing.delete(span.bot.id)
     else {
@@ -75,7 +80,6 @@ export function editDraftRecipients(snapshot, bots, selected, hit) {
       edits.push({ start: span.start, end: chip ? chip.offset + chip.length : span.end })
     }
   }
-  if (pending && !covered) edits.push(pending)
   if (missing.size) {
     // Prefer the active @ query, then an unselected mention. Keep leading
     // commands intact when using the recipient button outside the @ menu.

@@ -414,7 +414,8 @@ test('available CLI offers dispatch; missing CLI offers connect; opening a dialo
   assert.ok(ui.button([claude], '连接'))
   assert.equal(ui.button([claude], '派遣'), undefined)
   assert.match(ui.textOf(codex), /登录待确认/)
-  assert.match(ui.textOf(codex), /待命/)
+  assert.match(ui.textOf(codex), /已检测/)
+  assert.doesNotMatch(ui.textOf(codex), /随时可以出发|待命/)
   assert.match(ui.textOf(claude), /等待连接/)
   ui.button([claude], '连接').props.onClick()
   assert.deepEqual(ui.calls, [])
@@ -1395,4 +1396,22 @@ test('only the search shortcut passes its query as an initial group title', () =
   assert.equal(search().props.value, 'New project')
   dock().button('清除搜索').props.onClick()
   assert.equal(search().props.value, '')
+})
+
+test('a linked CLI Bot has separate chat and edit actions and probing never asserts login', async () => {
+  const { dock, render } = commanderFixture()
+  dock().button('CLI 连接').props.onClick()
+  const panel = dock().find(node => node.type?.name === 'CliConnections')
+  const calls = []
+  const drawer = render({ ...panel, props: { ...panel.props,
+    openChat: bot => calls.push(['chat', bot.id]), editBot: bot => calls.push(['edit', bot.id]),
+    run: async () => ({ availability: { status: 'available' } }),
+  } })
+  assert.ok(drawer().find(node => node.children.includes('未检测')))
+  await drawer().button('检测').props.onClick()
+  assert.ok(drawer().find(node => node.children.includes('可执行 · 登录待确认')))
+  const actions = drawer().find(node => node.props.className === 'dshc-cli-linked').children.filter(node => node.type === 'button')
+  assert.deepEqual(actions.map(node => node.children[0]), ['打开私聊', '编辑'])
+  actions.forEach(node => node.props.onClick())
+  assert.deepEqual(calls, [['chat', 'two'], ['edit', 'two']])
 })

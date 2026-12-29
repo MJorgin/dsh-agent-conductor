@@ -5,7 +5,10 @@ import { test } from 'node:test'
 // Exercise the same client bundle as DSH. Expose a few component roots only in
 // this test so we can change the active session without mounting a full host.
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  .replace('function apply(ctx) {', `window.roots = { RoomHeader, RoomDetails, RoomReplyCell }
+  .replace('function apply(ctx) {', `window.roots = { RoomHeader, RoomDetails, RoomReplyCell, resumeReview }
+    const readData = useNativeData
+    useNativeData = (...args) => args[2] === 'review-view' && window.archived
+      ? { data: { room: { reviews: [], archivedReviews: window.archived } } } : readData(...args)
     navigation = window.navigation
     t = (key, vars) => interpolate(COPY[window.lang][key] ?? key, vars)
     function apply(ctx) {`)
@@ -58,7 +61,7 @@ function fixture(overrides = {}, lang = 'zh') {
   const header = (sessionId = room.id) => mount(RoomHeader, { host, sessionId }, [{ room }])()
   const reply = (body, sessionId = room.id) => mount(RoomReplyCell, { sessionId, host, original: 'original',
     node: { data: { blocks: [{ kind: 'text', text: body }] } } })()
-  return { room, calls, header, details, reply, mount }
+  return { room, calls, header, details, reply, mount, window, bookmark: window.roots.resumeReview }
 }
 
 test('group header shows the linked project and its actual worker directory only in groups', () => {
@@ -242,13 +245,106 @@ test('project and expired retry errors are translated for English group replies'
 })
 
 test('draft history keeps comments and replies readable without editing archived paragraphs', () => {
-  const { details, mount } = fixture({ projectChangedAt: Date.now() }, 'en')
+  const { details, mount, window } = fixture({ projectChangedAt: Date.now() }, 'en')
   const panel = details('review')().find(node => node.type?.name === 'RoomReview')
   const draft = { id: 'd', title: 'Draft A', paragraphs: [{ id: 'p', text: 'Source', notes: [
     { id: 'n', text: 'Old note', replacement: 'New phrasing', replies: [{ id: 'r', text: 'Old reply' }] },
   ] }] }
-  const rendered = mount(panel.type, panel.props, [{ room: { reviews: [], archivedReviews: [draft] } }])()
+  window.archived = [draft]
+  const rendered = mount(panel.type, panel.props)()
   const history = rendered.find(node => node.type === 'details')
   assert.match(text(history), /Archived drafts.*Draft A.*Source.*Old note.*New phrasing.*Old reply/)
   assert.ok(!nodes(history).some(node => ['button', 'input', 'form'].includes(node.type)))
+})
+
+test('a settled summary distinguishes timeout, accepted gap, recovered work and blocked review', () => {
+  const tasks = ['a','b','c','d'].map(id => ({ id, name: id, memberId: id, status: 'done' }))
+  const round = { key: 'r', targets: [], deliveryId: 'v', tasks }
+  const { header } = fixture({ latestRound: round, members: tasks })
+  const last = tasks.at(-1)
+  Object.assign(last, { status: 'running' })
+  assert.match(header().text, /本轮交回 3\/4/)
+  Object.assign(last, { status: 'failed', timedOut: true })
+  assert.match(header().text, /1 项超时/)
+  last.skipped = true
+  assert.match(header().text, /1 项未核验/)
+  Object.assign(last, { status: 'done', skipped: false, supplemented: true })
+  assert.match(header().text, /已补回 1 项/)
+  Object.assign(last, { reviewMode: 'auto', reviewStatus: 'escalated' })
+  assert.match(header().text, /返工到限/)
+})
+
+test('recovery offers a scoped confirmation and never retries the whole message', async () => {
+  const task = { id:'d', memberId:'bee', name:'Bee', goal:'check upgrade', status:'failed', timedOut:true,
+    recoveryId:'once', reply:'partial text', hasPartial:true }
+  const { details, mount, calls } = fixture({ work:[task], latestRound:{ key:'r', tasks:[task], targets:[], deliveryId:'v' } })
+  const work = details('work')().find(node => node.type?.name === 'RoomWork')
+  const panel = mount(work.type, work.props)
+  panel().button('只重试这一项').props.onClick()
+  assert.equal(calls.length,0)
+  assert.match(panel().text,/check upgrade/)
+  assert.match(panel().text,/自动返工/)
+  await panel().button('重试一次').props.onClick()
+  assert.deepEqual(calls, [['retry-assignment',{roomId:'group', expectedEpoch:'first',roundKey:'r',taskId:'d',recoveryId:'once'}]])
+  task.retryBlocked='CLI 连接不存在'
+  assert.ok(!panel().button('只重试这一项'))
+  await panel().button('按已有结果继续').props.onClick()
+  assert.equal(calls.at(-1)[0],'skip-assignment')
+  assert.equal(calls.at(-1)[1].taskId,'d')
+})
+
+
+test('a later direct mention never offers acceptance or revisions on a past assignment', () => {
+  const old = { id: 'old', name: 'Bee', memberId: 'bee', goal: 'earlier', reply: 'first', status: 'done',
+    reviewMode: 'auto', reviewStatus: 'escalated' }
+  const { details, mount } = fixture({ work: [old], latestRound: { key: 'new', targets: [{ id:'bee', status:'done' }], tasks: [] } })
+  const node = details('work')().find(item => item.type?.name === 'RoomWork')
+  const view = mount(node.type,node.props)()
+  assert.match(view.text,/此前分工（1）/)
+  assert.ok(!view.button('接受当前稿') && !view.button('继续修改') && !view.button('带回群里追问'))
+})
+
+test('review selection survives a drawer close only for the same room, project and current round', () => {
+  const entry = { id:'draft', roundKey:'r', deliveryId:'d' }
+  const f = fixture({ linkedReviews:[entry], latestRound:{ key:'r', targets:[], tasks:[] } })
+  const node = f.details('review')().find(item => item.type?.name === 'RoomReview')
+  const origin = { reviewId:'draft', roundKey:'r', deliveryId:'d', paragraphId:'second', paragraphIndex:1 }
+  node.props.onLocation(origin)
+  assert.deepEqual(f.bookmark(f.room),origin)
+  for (const other of [{ id:'other' },{ projectEpoch:'changed' },{ latestRound:{ key:'next' } },{ linkedReviews:[] }]) {
+    assert.equal(f.bookmark({ ...f.room, ...other }),undefined)
+  }
+})
+
+test('opening review before the historical request finishes keeps the pinned delivery', async () => {
+  const source = { roundKey:'old', deliveryId:'original' }
+  const f = fixture({ latestRound:{ key:'new', targets:[], tasks:[], deliveryId:'other' },
+    linkedReviews:[{ ...source, id:'right' }, { id:'wrong', roundKey:'new', deliveryId:'other' }] })
+  const panel = f.mount(f.window.roots.RoomDetails, { room:f.room, initialPanel:'work', draftSource:{ ...source, taskId:'x' } })
+  assert.match(panel().text,/正在载入/)
+  await panel().button('审阅').props.onClick()
+  const review = panel().find(item => item.type?.name === 'RoomReview')
+  assert.equal(review.props.draftSource.reviewId,'right')
+  assert.equal(review.props.draftSource.deliveryId,'original')
+  panel().button('查看最新分工').props.onClick()
+  assert.equal(panel().find(item => item.type?.name === 'RoomWork').props.round.key,'new')
+})
+
+test('a receipt follow-up cannot inherit an existing group draft, recipient, or attachment', async () => {
+  const task = { id:'a', status:'done', memberId:'bee', name:'Bee', goal:'verify', reply:'done' }
+  const f = fixture({ work:[task] })
+  const edits = []
+  const snapshot = { phase:'plain' }
+  const host = { get: key => key === 'sessions' ? { scope:id=>id, binding:id=>id } : { input:{
+    for:()=>({ state:{ getSnapshot:()=>snapshot } }), requestDraftInitialization:(...args)=>edits.push(args),
+  } } }
+  const node = f.details('work')().find(item => item.type?.name === 'RoomWork')
+  const panel = f.mount(node.type,{ ...node.props, host })
+  for (const [key,value] of [['draft','in progress'],['occurrences',[{ type:'session' }]],['attachmentIds',[42]]]) {
+    snapshot[key]=value
+    await panel().button('带回群里追问').props.onClick()
+    assert.match(panel().text,/请先处理群聊发送栏里的内容/)
+    assert.deepEqual(edits,[])
+    delete snapshot[key]
+  }
 })
