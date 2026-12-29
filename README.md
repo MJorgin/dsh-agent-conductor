@@ -1,16 +1,20 @@
 ![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-[**简体中文**](docs/lang/README_ZH.md) · [**Install**](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
+[**简体中文**](docs/lang/README_ZH.md) · [**Install**](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Review a draft](#track-a-round-and-review-a-delivery) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
 [![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Put Codex, Claude Code, OpenCode and your DSH models in one conversation. A supervisor Bot can split the work, collect replies and summarize the result. You choose whether it should also review the work or request revisions.
+**Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Give the group a task. A supervisor Bot splits the work, teammates tackle it in parallel, and the supervisor combines their replies into one draft. Check each result, ask for a change to a single paragraph and compare it with the original before you approve it.
 
-> **Can we ship the CSV import?** Ask Patch to review the diff and Scout to check the tests. Summarize the risks. No edits.
+**One DSH model is enough.** Your supervisor and teammates can share it. You can also [add CLI Bots](#add-a-cli-bot-to-a-group) like Codex, Claude Code and OpenCode. For each group, you choose whether the supervisor should review submissions or ask for revisions.
 
-![Release review in Commander. Codex flags a risk of data loss, Claude Code spots a missing test and the DeepSeek supervisor recommends holding the release.](docs/images/group-chat-en.png)
+> **Can we ship the CSV import?** Even an empty file replaces all contacts. Ask Patch to assess the risk and Scout to design a test. Summarize the decision. No edits.
 
-*Example conversation rendered with Commander components and sample data. In DSH, your workspace list stays on the left.*
+![The group header shows 2/2 results. Patch flags data loss, Scout proposes a test and the supervisor recommends holding the release.](docs/images/group-chat-en.png)
+
+*Patch and Scout have both replied. Expand the summary to check their work. [See how to revise just the second paragraph.](#track-a-round-and-review-a-delivery)*
+
+*The group and draft screenshots show Commander 0.11.0 with sample data and simulated models. The DSH workspace list sits to the left, outside the frame.*
 
 ## Install in DSH
 
@@ -31,6 +35,9 @@ Open **Plugins** in the DSH sidebar and click **＋ Add plugin** at the top righ
 
 Select **Enable now** when prompted. Otherwise, turn on the plugin in the plugin list. Restart DSH if prompted. Open **Commander · Chats & Bots** in the sidebar. One configured DSH model is enough to start a group. External CLIs are optional.
 
+<details>
+<summary>Other ways to install (Plugin Market and GitHub)</summary>
+
 ### Option 2 · Use the plugin market
 
 If you have **Plugin Market**, open **Discover** and search for `dsh-agent-conductor`. Check that the author is **MJorgin**, then select **Install → Confirm install** and enable the plugin. If Plugin Market is missing, use option 1.
@@ -42,6 +49,8 @@ Open **Plugins → Add plugin**, paste the repository URL below, click **Install
 ```text
 https://github.com/MJorgin/dsh-agent-conductor
 ```
+
+</details>
 
 <details>
 <summary>DSH compatibility (including 0.4), specific versions and troubleshooting</summary>
@@ -75,7 +84,9 @@ dsh plugin --profile desktop add dsh-agent-conductor@latest
 
 ## Create Bots and start a group
 
-To try a sample task, open **Quick start** from the **?** button at the bottom of the middle column. The walkthrough shows delegation, replies and a supervisor summary. You can skip or replay it. The examples run locally without calling a model or CLI.
+**Watch the local demo.** Open **Commander · Chats & Bots**. Choose **? → Try the example** at the bottom of the middle column. The Quick start walkthrough shows delegation, replies and a supervisor summary. Skip or replay it anytime. It runs locally without calling a model, launching a CLI or reading project files.
+
+**Try a real task.** The steps below use your configured model or CLI.
 
 1. **Create a supervisor.** In **Bots → Create Bot**, select a DSH model and give it a nickname and role. Create two more Bots for review and testing. They can use the same model, different models or [CLI connections](#add-a-cli-bot-to-a-group).
 2. **Create a group.** Select **+ → Create group**. Start with a blank group or an Editing, Code review, Research or Release template. Add the Bots and choose a **model Bot** as supervisor. Edit the suggested roles for this group without changing Bot defaults. Link the project workspace for file-based tasks, then select **Create and open**.
@@ -84,8 +95,31 @@ To try a sample task, open **Quick start** from the **?** button at the bottom o
 ```text
 A CSV import replaces all contacts, even if the file is empty.
 Ask one teammate to find the main risk and another to design a test.
-Wait for both replies. In two sentences, tell me whether to ship.
+Wait for both replies. Write the release decision and test steps as two paragraphs separated by a blank line.
 ```
+
+Open [Review draft](#track-a-round-and-review-a-delivery) on the supervisor’s summary to revise the test steps on their own. Commander uses blank lines to separate paragraphs.
+
+<details>
+<summary>Two more tasks you can try without files (editing and research)</summary>
+
+**Editing** · Ask teammates to check the facts and the wording separately.
+
+```text
+The draft claims “We support all platforms.” The test report lists only macOS and Windows.
+Ask one teammate to check the evidence and another to rewrite the claim for users.
+Give me a sentence I can publish, then a blank line and a note on what we cannot promise yet.
+```
+
+**Research** · Ask teammates to look for both evidence and reasons to be cautious.
+
+```text
+On the old sign-up page, 20 of 40 visitors registered. On the new page, 7 of 10 registered.
+Ask one teammate to compare completion rates and another to assess sample size and how visitors were assigned.
+Summarize the evidence and what we should test next in separate paragraphs.
+```
+
+</details>
 
 **Working directory for group tasks**  ·  On DSH 0.4, Commander uses the main directory of the linked project's default environment. If it cannot determine that directory, it stops with an error before creating the group or changing an existing link. Check the project's default environment in DSH and try again. If the main directory changes later, dispatch pauses. Open group settings and select **Save link** to use the new directory.
 
@@ -117,9 +151,17 @@ In 0.11.0, the group header counts replies to a multi-member mention or results 
 
 When the supervisor returns a complete summary after delegating work, expand its card to check member results and outstanding items. The latest eight deliveries have full cards. Older reviewed drafts can be reopened from their original messages. Existing transcripts stay intact.
 
-1. Select **Review draft** and choose a paragraph. Edit it yourself or ask one model Bot to suggest a replacement. The request goes into the composer for you to send. It does not trigger delegation.
-2. Compare the suggestion with the original before applying it. You can undo the most recent edit to each paragraph. Undo creates a new revision so stale suggestions cannot overwrite it.
-3. Select **Confirm version**, then **Copy text** to copy the draft. A further edit needs a new confirmation. Confirming a draft leaves assignment decisions, CLI permissions and the original conversation untouched.
+**Revise just the second paragraph of the CSV example.** You agree with the release decision, but “add a regression test” leaves out what to check. Select **Review draft**, choose paragraph 2 and click **Ask a Bot to revise**. Choose a model Bot and enter this request.
+
+> Start with 100 contacts. Explain how to check that all 100 contacts are unchanged after the import.
+
+Select **Add to group draft**, check the request and send it. When the Bot replies, choose **Review paragraph 2** on the summary card. In the desktop layout, the original draft and individual results appear on the left. Compare the proposed edit on the right.
+
+![Paragraph 1 stays intact. The proposed edit to paragraph 2 explains how to verify that the import fails and all 100 names and numbers stay the same.](docs/images/draft-review-en.webp)
+
+1. **Choose who edits.** Select **Edit myself** or ask one model Bot as shown above. Only the selected Bot receives the request. It does not trigger delegation.
+2. **Decide what to keep.** Choose **Apply suggestion** to change the draft. You can undo the most recent edit to each paragraph. Undo creates a new revision so stale suggestions cannot overwrite it.
+3. **Finish the draft.** Select **Confirm version → Copy text**. Pending suggestions stay out of the final text. A further edit needs a new confirmation. Confirming a draft leaves assignment decisions, CLI permissions and the original conversation untouched.
 
 ## Supervisor review and rework
 
@@ -155,7 +197,7 @@ The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/
 
 Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
 
-**Copilot CLI permissions**  ·  Both the plugin and the standalone Skill pass [`--allow-all-tools`](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) to Copilot, allowing tool use without individual approvals from the first dispatch. Use it only in trusted workspaces.
+**[Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) permissions** · Commander omits [`--allow-all-tools`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) for Copilot Bots in group and direct chats. Standalone Copilot runs through `conductor_dispatch` or the Python Skill include this flag, which can allow tools to run without individual approval. Use these modes only in trusted workspaces. Local settings and organization policies still apply.
 
 ### Add a CLI Bot to a group
 
@@ -165,11 +207,16 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 
 A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`). Clear an override to inherit that setting from the connection.
 
+<details>
+<summary>Antigravity CLI reasoning effort, model refresh and caching</summary>
+
 If Antigravity reports that a Bot's model cannot use the connection's effort level, Commander omits `--effort` for that task and lets the model decide. An explicit Bot override is still sent. If you see an incompatibility warning, choose a supported level or clear the override. Opening or refreshing the editor preserves saved values.
 
 The editor runs `agy models` with a **30-second** timeout. It caches successful results for **30 minutes** and failures for **60 seconds**. **Refresh models** bypasses both caches. If a refresh fails, you can keep the last list for the same executable or enter a model manually.
 
 After editing the executable path, click **Refresh models** to load from the new location. Clearing the path uses `PATH`. Typing a path never launches it. Manual entries stay intact when you change the path. Switching to a different CLI while creating a connection clears the previous executable, model and effort.
+
+</details>
 
 <img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
 
@@ -194,6 +241,10 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 
 | When this happens | What to do |
 | --- | --- |
+| Can several Bots use one model? | Yes. A group can have up to eight Bots, including a model Bot as supervisor. CLI Bots can join as teammates. |
+| Who reviews what? | [Supervisor review](#supervisor-review-and-rework) governs whether members get revision requests. [Draft review](#track-a-round-and-review-a-delivery) lets you edit the summary paragraph by paragraph. The two are independent. |
+| A CLI Bot cannot receive an attachment or reference | CLI Bots accept text only. Paste the relevant text, or link the workspace and include the file path. |
+| Where do my messages go? | DSH stores the history. Tasks go to your configured model connection or CLI provider. [See how Commander handles data.](#data-and-verification) |
 | A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
 | Delivery stalls or times out | Select **Retry → Retry failed deliveries** in the group header. The badge and retry button apply only to failed deliveries in the latest round. Earlier errors and partial replies stay in the chat. |
 | A Bot cannot read an image | Open **Retry → Edit Bot → Model and connection**. Choose a model that accepts images, save the Bot and retry. This changes the model in every chat with this Bot. To keep the current model, send text only. |
