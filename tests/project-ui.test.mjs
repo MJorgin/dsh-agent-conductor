@@ -113,6 +113,31 @@ test('an old error stays readable without offering a retry after the latest roun
   }
 })
 
+test('new and legacy image failures explain the model choice in groups, direct chats and assignments', () => {
+  const legacy = '绑定的模型不支持图片输入'
+  const current = legacy + '。请在 Bot 资料的「模型与连接」中选择支持图片的模型，或改发纯文字。'
+  const prefix = '[conductor-bot:bee]: #\n\n**Bee**\n\n'
+  for (const reason of [legacy, current]) {
+    for (const lang of ['zh', 'en']) {
+      const { reply, details, mount } = fixture({ deliveries: [{ id: 'bee', name: 'Bee', error: reason }] }, lang)
+      const panel = details('deliveries')()
+      const edit = panel.find(node => node.type?.name === 'BotProfileButton')
+      assert.equal(edit.props.bot.id, 'bee')
+      assert.ok(mount(edit.type, edit.props)().button(lang === 'zh' ? '编辑 Bot' : 'Edit Bot'))
+      for (const node of [panel, reply(prefix + '投递失败：' + reason),
+        reply(prefix + '投递失败：' + reason, 'direct'), reply(prefix + '未完成：' + reason)]) {
+        assert.match(node.text, lang === 'zh' ? /模型与连接.*支持图片的模型.*纯文字/ : /Model and connection.*accepts images.*text only/)
+        if (lang === 'en') assert.doesNotMatch(node.text, /[\u4e00-\u9fff]/)
+      }
+    }
+  }
+  const { reply, details } = fixture({ deliveries: [{ id: 'bee', error: 'timeout' }] })
+  assert.ok(!details('deliveries')().find(node => node.type?.name === 'BotProfileButton'))
+  assert.ok(reply(prefix + '未完成：其他任务').find(node => node.type === 'markdown'))
+  const english = fixture({}, 'en').reply(prefix + '投递失败：' + current + '\n\nPartial reply')
+  assert.match(english.text, /accepts images.*text only\.\n\nPartial reply/)
+})
+
 test('history remains visible after a switch but has no review, retry or delegation actions', () => {
   const { reply, details } = fixture({ projectChangedAt: Date.now(), projectChangedFrom: 'b', projectChangedReason: 'switch', attention: 'delivery' })
   assert.match(details('work')().text, /旧记录/)

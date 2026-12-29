@@ -982,7 +982,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (modelInfo && content.some(block => block.type === 'image' && !block.offloaded) &&
         (await modelInfo(selection))?.inputModalities?.includes('image') === false) {
-      throw Error('绑定的模型不支持图片输入')
+      throw Error('绑定的模型不支持图片输入。请在 Bot 资料的「模型与连接」中选择支持图片的模型，或改发纯文字。')
     }
     if (epoch !== room.projectEpoch) throw Error(oldDelivery)
     signal?.throwIfAborted()

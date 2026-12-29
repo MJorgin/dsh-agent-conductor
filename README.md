@@ -48,7 +48,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.10.0, enter `dsh-agent-conductor@0.10.0`. In the market's **Choose version** field, enter only `0.10.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.10.1, enter `dsh-agent-conductor@0.10.1`. In the market's **Choose version** field, enter only `0.10.1`.
+
+In 0.10.1, only the latest round can trigger a retry badge. If a Bot cannot read an image, open **Edit Bot** in the delivery details to change its model.
 
 In 0.10.0, drag the divider to resize the middle column or collapse it to avatars. You can also pick several Bots in the @ menu and start a group from a template.
 
@@ -182,6 +184,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 | --- | --- |
 | A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
 | Delivery stalls or times out | Select **Retry → Retry failed deliveries** in the group header. The badge and retry button apply only to failed deliveries in the latest round. Earlier errors and partial replies stay in the chat. |
+| A Bot cannot read an image | Open **Retry → Edit Bot → Model and connection**. Choose a model that accepts images, save the Bot and retry. This changes the model in every chat with this Bot. To keep the current model, send text only. |
 | The model list won't load | Select **Reload models**. The form preserves your edits and saved binding. |
 | You have a legacy group | Use **Groups → Legacy groups to upgrade**. Find original messages and task cards in **Group details → Archived group history**. |
 
