@@ -181,7 +181,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 | When this happens | What to do |
 | --- | --- |
 | A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
-| Delivery stalls or times out | Open **View delivery and retry → Retry failed deliveries**. Only failed deliveries in the latest eligible round are retried. Available partial output is retained. |
+| Delivery stalls or times out | Select **Retry → Retry failed deliveries** in the group header. The badge and retry button apply only to failed deliveries in the latest round. Earlier errors and partial replies stay in the chat. |
 | The model list won't load | Select **Reload models**. The form preserves your edits and saved binding. |
 | You have a legacy group | Use **Groups → Legacy groups to upgrade**. Find original messages and task cards in **Group details → Archived group history**. |
 

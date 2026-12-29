@@ -10,7 +10,7 @@ const reply = (emit, text) => {
   emit('turn/end', { reason: { kind: 'completed' } })
 }
 
-async function harness(t, { delivery, behaviour }) {
+async function harness(t, { delivery, behaviour, modelInfo }) {
   const dir = mkdtempSync(join(tmpdir(), 'conductor-delivery-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const sessions = new Map()
@@ -46,6 +46,7 @@ async function harness(t, { delivery, behaviour }) {
   native = createNativeGroups({
     file,
     controller,
+    modelInfo,
     catalog: async () => ({ models: [{ id: 'm', provider: 'p', name: 'Model' }] }),
     delivery,
   })
@@ -64,6 +65,30 @@ async function harness(t, { delivery, behaviour }) {
   const state = () => JSON.parse(readFileSync(file, 'utf8'))
   return { native, room, send, message, state }
 }
+
+test('a successful text round clears an unsupported image retry without erasing its error (#32)', async t => {
+  const { native, room, send, message, state } = await harness(t, {
+    modelInfo: () => ({ inputModalities: ['text'] }),
+    behaviour: ({ emit }) => reply(emit, '文字已收到'),
+  })
+  const image = message('photo', '看一下图片')
+  image.content.push({ type: 'image' })
+  const data = { roomId: room.id }
+  const view = async () => (await native.command('view', data)).room
+  const row = async () => (await native.command('navigation')).rooms[0]
+
+  assert.match(await send([image]), /投递失败：绑定的模型不支持图片输入/)
+  assert.equal((await row()).attention, 'delivery')
+  assert.equal((await view()).failed, true)
+  const original = state().rooms[0].rounds[0]
+
+  assert.match(await send([image, message('text', '改用文字')]), /文字已收到/)
+  assert.equal((await row()).attention, undefined)
+  assert.equal((await view()).failed, false)
+  assert.equal((await view()).deliveries, undefined)
+  await assert.rejects(native.command('retry', data), /没有待重试的投递/)
+  assert.deepEqual(state().rooms[0].rounds[0], original)
+})
 
 test('a delivery that goes quiet is interrupted, and retrying runs instead of failing on an old turn', async t => {
   let attempts = 0

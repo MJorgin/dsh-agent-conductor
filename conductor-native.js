@@ -215,10 +215,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     room.activity = [...(room.activity || []), { id: randomUUID(), at: Date.now(), text, projectEpoch: room.projectEpoch }].slice(-30)
   }
 
-  // Keep the dock, the delivery drawer and the retry command on the same round.
-  function retryableRound(room) {
-    return room.rounds.findLast(round => sameProject(room, round) && round.targets.some(target =>
-      target.error && room.members.some(member => member.id === target.id)))
+  function retryTargets(room, round) {
+    return round.targets.filter(target => target.error && room.members.some(member => member.id === target.id))
+  }
+
+  // Select the latest round before checking for errors. A newer success or
+  // pending delivery should clear the previous round's retry prompt.
+  function latestRetry(room) {
+    const round = room.rounds.findLast(item => sameProject(room, item))
+    if (!round) return
+    const failed = retryTargets(room, round)
+    if (failed.length) return { round, failed }
   }
 
   // The order in which concurrent replies arrive is not the roster order.
@@ -256,7 +263,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     for (const item of groupQuestions.values()) if (item.roomId === room.id && sameProject(room, item)) {
       return { attention: 'question', attentionId: item.id, attentionName: botOf(item.botId)?.nickname || item.botName }
     }
-    const failed = retryableRound(room)?.targets.find(target => target.error && room.members.some(member => member.id === target.id))
+    const failed = latestRetry(room)?.failed[0]
     if (failed) return { attention: 'delivery', attentionId: deliveryId(failed), attentionName: botOf(failed.id)?.nickname || failed.name,
       timedOut: /超时|timed?\s*out/i.test(failed.error), hasPartial: Boolean(failed.partial) }
     const preference = room.suggestions?.find(item => sameProject(room, item))
@@ -324,7 +331,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         autoReview: task.autoReview === true, reviewMode: reviewModeOf(task), status, reviewStatus: taskReviewStatus(task),
         reviewNote, fixInstructions, acceptedByUser, reply, originalReplyChars, error, startedAt, endedAt }
     })
-    const failedRound = retryableRound(room)
+    const failedRound = latestRetry(room)?.round
     return { ...base, resolvedCwd, work: workFor(currentRows(room, room.rounds)),
       archivedWork: workFor(room.rounds.filter(round => !sameProject(room, round))),
       suggestions: currentRows(room, room.suggestions), activity: currentRows(room, room.activity),
@@ -720,11 +727,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'answer-question') return answerGroupQuestion(room, data)
     if (['review-create', 'review-note', 'review-reply', 'review-accept'].includes(action)) return reviewCommand(room, action, data)
     if (action === 'retry') {
-      const failed = retryableRound(room)
-      if (!failed) throw Error('这个群没有待重试的投递')
+      const retry = latestRetry(room)
+      if (!retry) throw Error('这个群没有待重试的投递')
+      // Between drawer refreshes even the same Bot can fail in a different round.
+      const ids = data.expectedDeliveryIds
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length !== retry.failed.length ||
+          retry.failed.some((target, index) => deliveryId(target) !== ids[index]))) {
+        throw Error('投递状态已变更，请重新确认')
+      }
       assertWorkspaceCurrent(room)
       await controller().prompt({ sessionId: room.id, requestId: randomUUID(), mode: 'queue',
-        content: [{ type: 'text', text: '重试失败投递 ' + failed.key }] }, new AbortController().signal)
+        content: [{ type: 'text', text: '重试失败投递 ' + retry.round.key }] }, new AbortController().signal)
       return { room: view(room) }
     }
     if (action === 'project-preview') return { workerCwd: workerDirectory(clean(data.workspaceId), room.id, true) }
@@ -1348,7 +1361,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const earlier = currentRows(room, room.rounds.slice(0, room.rounds.indexOf(round)))
     const previous = earlier.slice(-12)
       .flatMap(r => ['用户：' + r.text, ...r.targets.filter(t => t.reply).map(t => t.name + '：' + t.reply)]).join('\n').slice(-12000)
-    const targets = onlyFailed ? round.targets.filter(target => target.error && room.members.some(m => m.id === target.id)) : round.targets
+    const targets = onlyFailed ? retryTargets(room, round) : round.targets
     if (!targets.length) throw Error('这条消息没有可重试的成员')
     await Promise.all(targets.map(async target => {
       const speaker = botMarker(room, target.id) + '**' + target.name.replace(/[\\*`_<>{}\[\]]/g, '\\$&') + '**\n\n'

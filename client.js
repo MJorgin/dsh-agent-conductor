@@ -486,7 +486,7 @@ window.__ModuleLoader__.load({
       "查看分工": "View assignments",
       "主管分工": "Supervisor assignment",
       "已交回结果": "Result returned",
-      "查看投递与重试": "View delivery and retry",
+      "查看最新一轮投递": "View latest round deliveries",
       "审校此稿": "Review this draft",
       "文件": "Files",
       "群聊提及": "Group mentions",
@@ -566,6 +566,7 @@ window.__ModuleLoader__.load({
       "正在升级旧群": "Upgrading the legacy group.",
       "群不存在": "Group not found.",
       "这个群没有待重试的投递": "This group has no failed deliveries to retry.",
+      "投递状态已变更，请重新确认": "Delivery status changed. Check the latest results before retrying.",
       "群成员正在工作，请结束本轮后切换项目": "Group members are still working. Wait for this round to finish before switching projects.",
       "请输入群名": "Enter a group name.",
       "每群最多八只 Bot": "A group can hold up to eight Bots.",
@@ -3145,7 +3146,8 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
                 item.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(item.error)),
                 item.partial && h('details', null, h('summary', null, t('查看已有输出')), h(MarkdownResult, { text: item.partial })))),
               h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: async () => {
-                if (await update('retry', {})) setPanel('members')
+                const expectedDeliveryIds = room.deliveries.filter(item => item.error).map(item => item.attentionId)
+                if (await update('retry', { expectedDeliveryIds })) setPanel('members')
               } }, t('重试失败投递')))
               : h('p', null, t('当前没有待重试的投递。'))),
           editingRules && h(Dialog, { title: room.workspaceId ? t('工作区项目规则') : t('群规则'), close: () => setEditingRules(false) },
@@ -4395,7 +4397,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
           history || h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'work') }, t('查看分工')))
         const body = line.text
         const failure = room && body.startsWith('投递失败：') ? body.slice('投递失败：'.length) : null
-        const canRetry = !line.archived && failure !== '这条消息属于之前的项目，不能在当前项目重试'
+        const showDeliveries = room?.attention === 'delivery' && !line.archived && failure !== '这条消息属于之前的项目，不能在当前项目重试'
           && failure !== '这条消息的投递记录已过期，请重新发送'
         const avatar = line.bot || { modelName: line.identity || t('群聊会话') }
         return h('article', { key: index, className: 'dshc-group-reply', 'data-bot-message': line.identity || undefined },
@@ -4407,7 +4409,7 @@ button.dshc-group-recipients:hover,button.dshc-direct-binding:hover {background:
               line.label?.endsWith(' · 已交回结果') && h('span', { className: 'dshc-tag' }, t('已交回结果'))),
             body && h('div', { className: 'dshc-group-bubble' }, failure
               ? h('div', { className: 'dshc-delivery-failure' }, h('strong', null, t('投递失败')), h('p', null, translateDeliveryMessage(failure)),
-                canRetry && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看投递与重试')))
+                showDeliveries && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => openRoomDetails(host, sessionId, 'deliveries') }, t('查看最新一轮投递')))
               : h(React.Fragment, null,
                 h(MarkdownText, { text: body, labels: groupMarkdownLabels(), streaming: props.node.data.status === 'running' }),
                 room && !line.archived && line.bot && props.node.data.status !== 'running' && body.length <= 24000 && /\n[\t \r]*\n/.test(body)

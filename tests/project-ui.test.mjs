@@ -86,31 +86,47 @@ test('project switch is explicit, cancellable and scoped to the displayed projec
   assert.deepEqual(calls.at(-1), ['project', { roomId: 'group', workspaceId: 'b', expectedCwd: '/real/beta', expectedEpoch: 'first' }])
 })
 
-test('CLI authorization and delivery retries are bound to the project the user sees', async () => {
-  const { details, calls } = fixture({ deliveries: [{ id: 'one', error: 'failed' }] })
+test('CLI authorization and delivery retries are bound to the project and failures the user sees', async () => {
+  const { details, calls } = fixture({ deliveries: [
+    { id: 'one', error: 'failed', attentionId: 'x' }, { id: 'two', delivered: true },
+    { id: 'three', error: 'timeout', attentionId: 'y' },
+  ] })
   await details('settings')().field('allowCliRework').props.onClick()
   await details('deliveries')().button('重试失败投递').props.onClick()
   assert.deepEqual(calls, [
     ['max-attempts', { roomId: 'group', expectedEpoch: 'first', allowCliRework: true }],
-    ['retry', { roomId: 'group', expectedEpoch: 'first' }],
+    ['retry', { roomId: 'group', expectedEpoch: 'first', expectedDeliveryIds: ['x', 'y'] }],
   ])
 })
 
+test('an old error stays readable without offering a retry after the latest round succeeds', () => {
+  const body = '[conductor-bot:bee]: #\n\n**Bee**\n\n投递失败：timeout\n\npartial output'
+  const { room, header, reply } = fixture({ failed: true, attention: 'delivery' })
+  assert.ok(header().button('待重试'))
+  assert.ok(reply(body).button('查看最新一轮投递'))
+  room.failed = false
+  for (const attention of [undefined, 'preference']) {
+    room.attention = attention
+    assert.ok(!header().button('待重试'))
+    assert.match(reply(body).text, /timeout[\s\S]*partial output/)
+    assert.ok(!reply(body).button('查看最新一轮投递'))
+  }
+})
+
 test('history remains visible after a switch but has no review, retry or delegation actions', () => {
-  const { reply, details } = fixture({ projectChangedAt: Date.now(), projectChangedFrom: 'b', projectChangedReason: 'switch' })
+  const { reply, details } = fixture({ projectChangedAt: Date.now(), projectChangedFrom: 'b', projectChangedReason: 'switch', attention: 'delivery' })
   assert.match(details('work')().text, /旧记录/)
   const prefix = '[conductor-bot:bee]: #\n\n**Bee**\n\n'
   const failure = reply(prefix + '投递失败：timeout')
   assert.match(failure.text, /timeout/)
-  assert.ok(!failure.button('重试'))
+  assert.ok(!failure.button('查看最新一轮投递'))
   assert.ok(!reply(prefix + 'Part 1\n\nPart 2').button('审校此稿'))
   assert.ok(!reply('**分工 · Bee**\n\nTask').button('查看分工'))
   const current = prefix.replace('bee]', 'bee:first]')
-  assert.ok(reply(current + '投递失败：timeout').button('重试'))
+  assert.ok(reply(current + '投递失败：timeout').button('查看最新一轮投递'))
   assert.ok(reply(current + 'Draft 1\n\nDraft 2').button('审校此稿'))
-  assert.ok(!reply(current.replace('first', 'prior') + '投递失败：timeout').button('重试'))
+  assert.ok(!reply(current.replace('first', 'prior') + '投递失败：timeout').button('查看最新一轮投递'))
   assert.ok(reply(current.replace('**Bee**', '**分工 · Bee**') + 'Task').button('查看分工'))
-  assert.ok(fixture().reply(prefix + '投递失败：timeout').button('重试'))
   assert.equal(reply(prefix, 'ordinary').root.type, 'original')
 })
 
