@@ -5,6 +5,7 @@ import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait, MODEL_PORTRAITS } from './conductor-portraits.js'
 import { nameProblem } from './vendor/ds-bot/mentions.js'
 import { displayName, recipients, selectedLabel } from './conductor-recipients.js'
+import { APPROVAL_WAIT_MS, deliveryClock, trackApprovals } from './conductor-approval.js'
 import { contextTail } from './conductor-history.js'
 import { deliveryTarget, previewLine, roomFeed, settledTasks, workDetails } from './conductor-room-view.js'
 import { MAX_DELEGATE_CALLS, MAX_TASKS_PER_ROUND, TASK_REPLY_STORAGE_LIMIT, buildReworkPrompt, createTaskRecord, formatReviewCard, normalizeMaxAttempts, readTaskOutput, recentWork, reviewModeOf, reviewSettings, serializeTaskResult } from './conductor-review-loop.js'
@@ -154,6 +155,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const creating = new Set()
   const pending = new Map()
   const groupQuestions = new Map()
+  const approvals = trackApprovals(pending, invalidateViews)
+  const approvalMs = delivery.approvalMs ?? APPROVAL_WAIT_MS
   const active = new Map()
   // A retry retains the previous error until it settles. Neither that error
   // nor a Bot doing unrelated work tells us whether this target is running.
@@ -213,10 +216,18 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const [header, data] = image.split(',')
     return { mediaType: header.slice(5, -7), body: Buffer.from(data, 'base64') }
   }
+  function waitingFor(room, botId) {
+    if (!pending.size) return
+    if (approvals.forRoom(room).some(entry => entry.botId === botId)) return 'approval'
+    for (const item of groupQuestions.values()) {
+      if (item.roomId === room.id && item.botId === botId && sameProject(room, item)) return 'question'
+    }
+  }
   function roster(room) {
     return room.members.map(member => {
       const bot = botOf(member.id)
       return { ...visibleBot(bot), name: displayName(bot), mention: selectedLabel(bot), role: member.role ?? bot.role,
+        waiting: waitingFor(room, member.id),
         working: pending.has(member.sessionId) || runningCli.has(cliKey(room, member.id)) }
     })
   }
@@ -273,12 +284,15 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function attention(room) {
+    const approval = approvals.forRoom(room)[0]
+    if (approval) return { attention: 'approval', attentionId: approval.id,
+      attentionName: botOf(approval.botId)?.nickname || approval.botName }
     for (const item of groupQuestions.values()) if (item.roomId === room.id && sameProject(room, item)) {
       return { attention: 'question', attentionId: item.id, attentionName: botOf(item.botId)?.nickname || item.botName }
     }
     const failed = latestRetry(room)?.failed[0]
     if (failed) return { attention: 'delivery', attentionId: deliveryId(failed), attentionName: botOf(failed.id)?.nickname || failed.name,
-      timedOut: /超时|timed?\s*out/i.test(failed.error), hasPartial: Boolean(failed.partial) }
+      approvalTimedOut: /^等待审批超时/.test(failed.error), timedOut: /超时|timed?\s*out/i.test(failed.error), hasPartial: Boolean(failed.partial) }
     const preference = room.suggestions?.find(item => sameProject(room, item))
     if (preference) {
       const bot = botOf(preference.botId)
@@ -340,15 +354,29 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const failedRound = latestRetry(room)?.round
     const rounds = currentRows(room, room.rounds)
     const tasks = recentWork(rounds)
+    // Waiting is a transient annotation. Keep task status and all archived
+    // records unchanged for retries, review, progress counts and recovery.
+    const live = entry => {
+      if (entry.status !== 'running') return entry
+      const botId = entry.memberId || entry.id
+      const member = room.members.find(item => item.id === botId)
+      const wait = pending.get(member?.sessionId)
+      const waiting = wait?.target?.id === entry.id && waitingFor(room, botId)
+      return waiting ? { ...entry, waiting } : entry
+    }
     const feed = roomFeed(rounds, currentRows(room, room.reviews), delivering, taskReviewStatus)
+    if (feed.latestRound) {
+      feed.latestRound.tasks = feed.latestRound.tasks.map(live)
+      feed.latestRound.targets = feed.latestRound.targets.map(live)
+    }
     const failed = Boolean(failedRound)
     if (headerOnly) {
-      const members = roster(room).map(bot => ({ ...memberSummary(bot), working: bot.working }))
+      const members = roster(room).map(bot => ({ ...memberSummary(bot), working: bot.working, waiting: bot.waiting }))
       return { ...projectInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title,
         workspaceId: room.workspaceId, leadId: room.leadId, members, ...feed, failed,
         visibleTaskIds: tasks.map(task => task.id), hasSuggestions: room.suggestions?.some(item => sameProject(room, item)) }
     }
-    return { ...view(room), resolvedCwd, work: workDetails(tasks, taskReviewStatus), ...feed,
+    return { ...view(room), resolvedCwd, work: workDetails(tasks, taskReviewStatus).map(live), ...feed,
       archivedWork: workDetails(recentWork(room.rounds.filter(round => !sameProject(room, round))), taskReviewStatus),
       suggestions: currentRows(room, room.suggestions), activity: currentRows(room, room.activity), failed,
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
@@ -705,7 +733,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           ...projectInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...attention(room),
           updatedAt: Number.isFinite(room.updatedAt) ? room.updatedAt : undefined, preview: projectPreview(room),
           members: roster(room).map(memberSummary) })),
-        directs: directs.map(({ id, leadId }) => ({ id, bot: visibleBot(botOf(leadId)) })),
+        directs: directs.map(room => ({ id: room.id, bot: visibleBot(botOf(room.leadId)),
+          ...(approvals.forRoom(room).length && { hasApproval: true }) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
         hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
       }
@@ -714,12 +743,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'review-view') return { ...stamp, room: { id: room.id, projectEpoch: room.projectEpoch,
       reviews: currentRows(room, room.reviews).map(draft => ({ ...draft, version: draft.version || 1 })),
       archivedReviews: (room.reviews || []).filter(review => !sameProject(room, review)) } }
-    if (action === 'questions') return { ...stamp, questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id && sameProject(room, entry))
+    if (action === 'questions') return { ...stamp, approvals: approvals.forRoom(room), questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id && sameProject(room, entry))
       .map(({ id, botName, questions }) => ({ id, botName, questions })) }
   }
 
   async function command(action, data = {}) {
-    const room = data.roomId && groupOf(data.roomId)
+    const room = data.roomId && (action === 'questions' ? conversationOf(data.roomId) : groupOf(data.roomId))
     if (room && data.expectedEpoch !== undefined && data.expectedEpoch !== room.projectEpoch) {
       throw Error('项目关联已变更，请刷新后重试')
     }
@@ -991,7 +1020,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (!wait.finished && (!ev.time || ev.time >= wait.startedAt)) {
       const callId = ev.data?.callId || ev.data?.message?.toolCallId
       if (ev.type === 'tool/call') {
-        wait.tool?.(ev.data?.callId, true)
+        wait.tool?.(ev.data?.callId, ev.data)
         if (ev.data?.name === 'ask_user_question') {
           wait.questionCall = ev.data?.callId
           wait.pause?.()
@@ -1098,7 +1127,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function ask(room, target, content, references, signal, previous, coordination = null, assignment = null, paragraph = null) {
+  async function ask(room, target, content, references, signal, previous, coordination = null, assignment = null, paragraph = null, parent = null) {
     const botId = target.memberId || target.id
     const profile = botOf(botId)
     const member = room.members.find(m => m.id === botId)
@@ -1165,26 +1194,27 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const idleMs = Number(profile.idleMinutes) > 0 ? profile.idleMinutes * 60_000 : deliveryIdleMs
     const maxMs = (Number(profile.maxMinutes) > 0 ? profile.maxMinutes * 60_000 : deliveryMaxMs) + cliBudget
     const abortText = reason => reason === 'idle' ? `投递中断：${span(idleMs)}没有新进展`
+      : reason === 'approval' ? `等待审批超时：累计等待超过 ${span(approvalMs)}`
       : reason === 'max' ? `投递超时：超过 ${span(maxMs)}仍未结束`
         : reason === 'parent' ? '投递被上级取消' : '投递已中止'
     let stopWait = () => {}
-    const groupQuestionLifetime = room.direct ? null : new AbortController()
+    const lifetime = new AbortController()
+    const owner = { roomId: room.id, projectEpoch: epoch, botId, botName: target.name, signal: lifetime.signal }
     try {
       return await new Promise((resolve, reject) => {
         let settled = false
         let idleTimer = null
-        let hardTimer = null
+        let clock
         const clearTimers = () => {
           clearTimeout(idleTimer)
-          clearTimeout(hardTimer)
-          idleTimer = hardTimer = null
+          clock?.stop()
+          idleTimer = null
         }
-        // 一轮投递的预算是「空闲 + 硬上限」，不是墙钟：只要成员还在出事件（思考、读文件、
-        // 调工具、说话）就续期；只有连续 idleMs 没有任何事件，或超过 maxMs，才判失败。
+        // 新事件续期空闲计时，原生审批单独计时。审批结束后继续使用剩余的执行时间。
         const wait = {
           id, text: [], started: false, coordination, paragraph, finished: false,
-          group: groupQuestionLifetime && { roomId: room.id, projectEpoch: epoch, botId, botName: target.name, signal: groupQuestionLifetime.signal },
-          startedAt: Date.now(), openTools: new Set(), paused: false, live: false,
+          target, parent, owner, group: room.direct ? null : owner,
+          startedAt: Date.now(), openTools: new Map(), paused: false, live: false,
           settle(fn) {
             if (settled) return
             settled = true
@@ -1204,7 +1234,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         const arm = () => {
           clearTimeout(idleTimer)
           idleTimer = null
-          if (!wait.live || settled || wait.paused || wait.openTools.size) return
+          if (!wait.live || settled || wait.paused || wait.openTools.size || clock?.held) return
           idleTimer = setTimeout(() => abortWith('idle'), idleMs)
         }
         const abortWith = reason => {
@@ -1221,8 +1251,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         wait.touch = () => { if (!settled) arm() }
         wait.tool = (callId, open) => {
           if (settled || !callId) return
-          if (open) wait.openTools.add(callId)
-          else wait.openTools.delete(callId)
+          if (open) {
+            const args = typeof open.arguments === 'string' && open.arguments.length <= 12000 ? open.arguments : undefined
+            wait.openTools.set(callId, { name: open.name, args })
+          } else wait.openTools.delete(callId)
+          arm()
+        }
+        wait.holdApproval = hold => {
+          if (settled) return
+          if (hold) clock.hold()
+          else clock.release()
           arm()
         }
         wait.pause = () => {
@@ -1255,7 +1293,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         pending.set(member.sessionId, wait)
         invalidateViews()
         signal?.addEventListener('abort', onParentAbort, { once: true })
-        hardTimer = setTimeout(() => abortWith('max'), maxMs)
+        clock = deliveryClock(maxMs, approvalMs, abortWith)
+        if (coordination) coordination.wait = wait
         for (const ev of agent.session.snapshotEvents(0)) {
           event(member.sessionId, ev)
           if (wait.finished) return
@@ -1263,7 +1302,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         wait.change()
       })
     } finally {
-      groupQuestionLifetime?.abort()
+      lifetime.abort()
+      if (coordination) delete coordination.wait
       stopWait()
       pending.delete(member.sessionId)
       invalidateViews()
@@ -1376,7 +1416,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         const assignmentText = promptOverride || (task.acceptanceCriteria
           ? task.goal + '\n\n验收标准：\n' + task.acceptanceCriteria
           : task.goal)
-        const rawReply = await ask(room, task, message.content, references, combined, ctxHistory, null, assignmentText)
+        const rawReply = await ask(room, task, message.content, references, combined, ctxHistory, null, assignmentText, null, coordination.wait)
         task.originalReplyChars = rawReply.length
         task.reply = rawReply.slice(0, TASK_REPLY_STORAGE_LIMIT)
         task.status = 'done'
@@ -1644,5 +1684,5 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     })()
   }
   return { command, event, stream, suggest, avatar, delegate, reviewAssignment, readAssignment, canDelegate, canReviewAssignment, askGroupQuestion,
-    reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
+    observeApproval: approvals.observe, reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
 }

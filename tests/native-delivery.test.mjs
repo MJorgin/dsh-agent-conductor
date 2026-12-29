@@ -251,20 +251,190 @@ test('questions invalidate sidebar and question polls while the worker stays act
   const nav = await poll('navigation', previous.revision)
   assert.equal(nav.rooms[0].attention, 'question')
   assert.equal(open.questions.length, 1)
+  const waiting = await poll('view')
+  assert.equal(waiting.room.members[0].waiting, 'question')
+  assert.equal(waiting.room.latestRound.targets[0].waiting, 'question')
+  assert.equal(waiting.room.latestRound.targets[0].status, 'running')
   assert.deepEqual(await poll('questions', open.revision), { unchanged: true })
   await native.command('answer-question', { roomId: room.id, questionId: open.questions[0].id,
     answers: [{ id: 'question', custom: '继续' }] })
   await answer
   assert.deepEqual((await poll('questions', open.revision)).questions, [])
   assert.equal((await poll('navigation', nav.revision)).rooms[0].attention, undefined)
-  const live = await poll('view')
+  const live = await poll('view', waiting.revision)
   assert.equal(live.room.members[0].working, true)
+  assert.equal(live.room.members[0].waiting, undefined)
+  assert.equal(live.room.latestRound.targets[0].waiting, undefined)
   reply(emit, '完成')
   await response
   const done = await poll('view', live.revision)
   assert.equal(done.room.members[0].working, false)
   assert.equal(done.room.latestRound.targets[0].status, 'done')
 })
+
+test('only a live host approval is visible, scoped to its own room and cleared by the host decision', async t => {
+  const ready = Promise.withResolvers()
+  const { native, room, send, message, state } = await harness(t, { behaviour: ready.resolve })
+  const other = (await native.command('create', { title: '同一只 Bot', leadId: room.leadId })).room
+  const response = send([message('approval', '核对')])
+  const { agent, emit } = await ready.promise
+  const poll = (action, ifRevision = '') => native.command(action, { roomId: room.id, ifRevision, headerOnly: true })
+  const request = { agent, callId: 'one', toolName: 'read' }
+  native.event(agent.id, { type: 'approval/asked', time: 1, data: { callId: 'old', toolName: 'read' } })
+  emit('approval/asked', { callId: 'one', toolName: 'read' })
+  const before = await poll('questions')
+  const previous = await poll('navigation')
+  assert.deepEqual(before.approvals, [])
+  assert.equal(await native.observeApproval({ ...request, agent: { id: other.id } }, () => 'unrelated'), 'unrelated')
+  assert.deepEqual(await poll('questions', before.revision), { unchanged: true })
+
+  const args = '{"path":"private-file.txt"}'
+  emit('tool/call', { callId: request.callId, name: request.toolName, arguments: args })
+  const host = Promise.withResolvers()
+  const decision = native.observeApproval(request, () => host.promise)
+  const open = await poll('questions', before.revision)
+  const [entry] = open.approvals
+  assert.equal(entry.args, args)
+  assert.equal(entry.sessionId, agent.id)
+  assert.equal(entry.botId, room.leadId)
+  const nav = await poll('navigation', previous.revision)
+  const row = nav.rooms.find(item => item.id === room.id)
+  assert.equal(row.attention, 'approval')
+  assert.equal(row.attentionId, entry.id)
+  assert.equal(nav.rooms.find(item => item.id === other.id).attention, undefined)
+  assert.deepEqual((await native.command('questions', { roomId: other.id })).approvals, [])
+  await assert.rejects(native.command('questions', { roomId: room.id, expectedEpoch: 'old' }), /项目关联已变更/)
+  const waiting = await poll('view')
+  assert.equal(waiting.room.members[0].waiting, 'approval')
+  assert.equal(waiting.room.latestRound.targets[0].waiting, 'approval')
+  assert.equal(waiting.room.latestRound.targets[0].status, 'running')
+  assert.doesNotMatch(JSON.stringify([state(), nav]), /private-file/)
+  const denied = { behavior: 'deny' }
+  host.resolve(denied)
+  assert.equal(await decision, denied)
+  assert.deepEqual((await poll('questions', open.revision)).approvals, [])
+  assert.equal((await poll('navigation', nav.revision)).rooms.find(item => item.id === room.id).attention, undefined)
+  const resumed = await poll('view', waiting.revision)
+  assert.equal(resumed.room.latestRound.targets[0].waiting, undefined)
+  assert.equal(resumed.room.members[0].working, true)
+  emit('tool/call', { callId: 'large', name: 'read', arguments: 'x'.repeat(12001) })
+  for (const input of [{ ...request, toolName: 'write' }, { ...request, callId: 'large' }]) {
+    await assert.rejects(native.observeApproval(input, async () => {
+      const [item] = (await poll('questions')).approvals
+      assert.equal(item.args, undefined)
+      throw Error('host unavailable')
+    }), /host unavailable/)
+    assert.deepEqual((await poll('questions')).approvals, [])
+  }
+  emit('tool/result', { message: { toolCallId: 'large' } })
+  emit('tool/result', { message: { toolCallId: 'one' } })
+  reply(emit, '未执行')
+  assert.match(await response, /未执行/)
+  assert.equal(await native.observeApproval(request, () => 'late'), 'late')
+  assert.deepEqual((await poll('questions')).approvals, [])
+})
+
+function mockDeliveryTime(t) {
+  // Keep the monotonic budgets in sync with the simulated host timers.
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  t.mock.method(performance, 'now', () => Date.now())
+  return ms => t.mock.timers.tick(ms)
+}
+
+test('delegated questions and approvals annotate only the worker and suspend both clocks until the last approval', async t => {
+  const tick = mockDeliveryTime(t)
+  const lead = Promise.withResolvers(), child = Promise.withResolvers()
+  const queue = [lead, child]
+  const { native, room, send, message, state } = await harness(t, {
+    delivery: { idleMs: 50, maxMs: 100, approvalMs: 400 },
+    behaviour: session => queue.shift().resolve(session),
+  })
+  const { bot } = await native.command('bot', { provider: 'p', model: 'm', nickname: '核对员' })
+  const data = { roomId: room.id }
+  await native.command('member', { ...data, id: bot.id })
+  const response = send([message('delegate', '分工')])
+  const supervisor = await lead.promise
+  const work = native.delegate(supervisor.sessionId, [{ memberId: bot.id, goal: '核对' }])
+  const { agent, emit } = await child.promise
+  const check = async waiting => {
+    const view = (await native.command('view', data)).room
+    assert.equal((await native.command('navigation')).rooms[0].attention, waiting)
+    assert.equal(view.members.find(member => member.id === bot.id).waiting, waiting)
+    assert.equal(view.latestRound.targets[0].waiting, undefined)
+    for (const task of [view.work[0], view.latestRound.tasks[0]]) {
+      assert.equal(task.status, 'running')
+      assert.equal(task.waiting, waiting)
+    }
+  }
+  const answer = native.askGroupQuestion({ agent, questions: [{ id: 'q', question: '核对哪份？' }] })
+  await check('question')
+  const [question] = (await native.command('questions', data)).questions
+  await native.command('answer-question', { ...data, questionId: question.id, answers: [{ id: 'q', custom: '第一份' }] })
+  await answer
+  await check(undefined)
+
+  const decisions = ['a', 'b'].map(callId => {
+    const host = Promise.withResolvers()
+    const result = native.observeApproval({ agent, callId, toolName: 'read' }, () => host.promise)
+    return () => { host.resolve(); return result }
+  })
+  for (const decide of decisions) {
+    tick(150)
+    await check('approval')
+    assert.equal(agent.cancelled || supervisor.agent.cancelled, false)
+    assert.doesNotMatch(JSON.stringify(state()), /"waiting"/)
+    await decide()
+  }
+  await check(undefined)
+  reply(emit, '核对完成')
+  await work
+  reply(supervisor.emit, '汇总完成')
+  assert.match(await response, /汇总完成/)
+  assert.equal((await native.command('view', data)).room.latestRound.tasks[0].status, 'done')
+})
+
+for (const budget of ['approval', 'work']) {
+  test('cancel and reopen an approval without resetting the ' + budget + ' budget', async t => {
+    const tick = mockDeliveryTime(t)
+    const ready = Promise.withResolvers()
+    const { native, room, send, message } = await harness(t, {
+      behaviour: ready.resolve, delivery: { idleMs: 1000, maxMs: 100, approvalMs: 200 },
+    })
+    const response = send([message('expires', '核对')])
+    const { agent } = await ready.promise
+    const pending = async () => (await native.command('questions', { roomId: room.id })).approvals
+    const cancel = new AbortController()
+    const request = { agent, callId: 'first', toolName: 'read', signal: cancel.signal }
+    const first = Promise.withResolvers(), second = Promise.withResolvers()
+    tick(30)
+    const stale = native.observeApproval(request, () => first.promise)
+    tick(130)
+    assert.equal((await pending()).length, 1)
+    cancel.abort()
+    assert.deepEqual(await pending(), [])
+    tick(30)
+    const live = native.observeApproval({ agent, callId: 'second', toolName: 'read' }, () => second.promise)
+    first.resolve()
+    await stale
+    tick(69)
+    assert.equal((await pending()).length, 1)
+    if (budget === 'work') {
+      second.resolve()
+      await live
+      tick(39)
+    }
+    assert.equal(agent.cancelled, false)
+    tick(1)
+    assert.equal(agent.cancelled, true)
+    assert.match(await response, budget === 'work' ? /投递失败：投递超时/ : /投递失败：等待审批超时/)
+    assert.deepEqual(await pending(), [])
+    const row = (await native.command('navigation')).rooms[0]
+    assert.equal(row.attention, 'delivery')
+    assert.equal(row.approvalTimedOut, budget === 'approval')
+    second.resolve()
+    await live
+  })
+}
 
 test('the hard ceiling still ends a delivery that runs forever', async t => {
   const { send, message } = await harness(t, {

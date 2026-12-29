@@ -130,7 +130,7 @@ test('a pending delivery shows only the user-facing text and no host mention IDs
   assert.equal((await row()).preview, '@alice-Test 参考 @文稿 核查')
 })
 
-function clientFixture(room) {
+function clientFixture(room, directs = []) {
   const react = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useId: () => 'dock', useState: value => [value, () => {}], useRef: current => ({ current }),
@@ -140,11 +140,26 @@ function clientFixture(room) {
     .replace('function apply(ctx) {', `window.test = { ConductorDock, focusRoomAttention, revealAttention, roomDrawers, questionLists }
       t = key => key
       navigation.rooms = [window.room]
+      navigation.directs = window.directs
+      useNativeData = () => ({ data: { bots: window.directs.map(item => item.bot) } })
       function apply(ctx) {`)
-  const window = { room, __ModuleLoader__: { load: module => module.factory(() => react) } }
+  const window = { room, directs, __ModuleLoader__: { load: module => module.factory(() => react) } }
   new Function('window', source)(window)
   return window.test
 }
+
+test('the pending filter includes only private chats that have an active approval', () => {
+  const room = { id: 'g', title: 'Group', members: [], attention: 'approval' }
+  const bots = [{ id: 'a', nickname: 'Alice' }, { id: 'b', nickname: 'Bob' }]
+  const directs = bots.map(bot => ({ id: 'dm-' + bot.id, bot, hasApproval: bot.id === 'a' }))
+  const { ConductorDock } = clientFixture(room, directs)
+  const nodes = value => Array.isArray(value) ? value.flatMap(nodes) : value?.children ? [value, ...nodes(value.children)] : []
+  const labels = () => nodes(ConductorDock({ host: { get() {} }, browse: { pendingOnly: true } }))
+    .filter(node => node.props?.['data-reason'] === 'approval').map(node => node.props['aria-label'])
+  assert.deepEqual(labels(), ['Group · 查看审批', 'Alice · 查看审批'])
+  directs[0].hasApproval = false
+  assert.deepEqual(labels(), ['Group · 查看审批'])
+})
 
 test('a committed DSH openSession aborts its own navigation signal but still reveals the pending card', async () => {
   const row = { id: 'g', title: 'Group', members: [], projectEpoch: 'current', attentionId: 'item', attention: 'delivery' }
@@ -186,6 +201,10 @@ test('pending jumps wait for the requested session and only reveal a card once',
   revealAttention('g')
   revealAttention('g')
   assert.deepEqual(focused, ['item'])
+  row.attention = 'approval'
+  row.attentionId = 'other'
+  focusRoomAttention(row)
+  assert.deepEqual(focused, ['item', 'other'])
   assert.equal(opened.length, 2)
 })
 
