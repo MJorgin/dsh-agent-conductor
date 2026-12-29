@@ -234,6 +234,38 @@ test('a group answers its own Bot question and resumes that delivery', async t =
   assert.deepEqual((await native.command('questions', { roomId: room.id })).questions, [])
 })
 
+test('questions invalidate sidebar and question polls while the worker stays active', async t => {
+  const ready = Promise.withResolvers()
+  const { native, room, send, message } = await harness(t, {
+    delivery: { idleMs: 3000, maxMs: 6000 },
+    behaviour: session => ready.resolve(session),
+  })
+  const response = send([message('live', '先问我')], AbortSignal.timeout(6000))
+  const { agent, emit } = await ready.promise
+  const poll = (action, ifRevision = '') => native.command(action, { roomId: room.id, ifRevision })
+  const before = await poll('questions')
+  const previous = await poll('navigation')
+  assert.deepEqual(await poll('questions', before.revision), { unchanged: true })
+  const answer = native.askGroupQuestion({ agent, questions: [{ id: 'question', question: '说明？' }] })
+  const open = await poll('questions', before.revision)
+  const nav = await poll('navigation', previous.revision)
+  assert.equal(nav.rooms[0].attention, 'question')
+  assert.equal(open.questions.length, 1)
+  assert.deepEqual(await poll('questions', open.revision), { unchanged: true })
+  await native.command('answer-question', { roomId: room.id, questionId: open.questions[0].id,
+    answers: [{ id: 'question', custom: '继续' }] })
+  await answer
+  assert.deepEqual((await poll('questions', open.revision)).questions, [])
+  assert.equal((await poll('navigation', nav.revision)).rooms[0].attention, undefined)
+  const live = await poll('view')
+  assert.equal(live.room.members[0].working, true)
+  reply(emit, '完成')
+  await response
+  const done = await poll('view', live.revision)
+  assert.equal(done.room.members[0].working, false)
+  assert.equal(done.room.latestRound.targets[0].status, 'done')
+})
+
 test('the hard ceiling still ends a delivery that runs forever', async t => {
   const { send, message } = await harness(t, {
     delivery: { idleMs: 5000, maxMs: 120 },

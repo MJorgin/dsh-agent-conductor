@@ -48,7 +48,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.10.1, enter `dsh-agent-conductor@0.10.1`. In the market's **Choose version** field, enter only `0.10.1`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.11.0, enter `dsh-agent-conductor@0.11.0`. In the market's **Choose version** field, enter only `0.11.0`.
+
+In 0.11.0, [track the current round and review a delivery](#track-a-round-and-review-a-delivery) in the group chat.
 
 In 0.10.1, only the latest round can trigger a retry badge. If a Bot cannot read an image, open **Edit Bot** in the delivery details to change its model.
 
@@ -109,9 +111,19 @@ Type `@` and choose **Select multiple**, or click the recipients in the composer
 
 The native DSH composer supports attachments, file and session references, and Skills. The recipient control shows who will reply. Click a Bot's avatar to mention it or start a direct chat.
 
+## Track a round and review a delivery
+
+In 0.11.0, the group header counts replies to a multi-member mention or results returned for the current round of assignments. Revisions count once. Select a portrait to read that member’s status and result excerpt. Use the arrow beside the portraits for the full roster.
+
+When the supervisor returns a complete summary after delegating work, expand its card to check member results and outstanding items. The latest eight deliveries have full cards. Older reviewed drafts can be reopened from their original messages. Existing transcripts stay intact.
+
+1. Select **Review draft** and choose a paragraph. Edit it yourself or ask one model Bot to suggest a replacement. The request goes into the composer for you to send. It does not trigger delegation.
+2. Compare the suggestion with the original before applying it. You can undo the most recent edit to each paragraph. Undo creates a new revision so stale suggestions cannot overwrite it.
+3. Select **Confirm version**, then **Copy text** to copy the draft. A further edit needs a new confirmation. Confirming a draft leaves assignment decisions, CLI permissions and the original conversation untouched.
+
 ## Supervisor review and rework
 
-Click the group avatars and open **Group details → Settings → Supervisor review**. Choose a mode for this group. It applies to new messages starting with the next one. Direct chats and messages addressed to other members keep their usual routing.
+Click the arrow beside the group portraits and open **Group details → Settings → Supervisor review**. Choose a mode for this group. It applies to new messages starting with the next one. Direct chats and messages addressed to other members keep their usual routing.
 
 | Mode | What happens after a teammate replies |
 | --- | --- |
@@ -149,7 +161,7 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 
 1. Install and sign in to the CLI you want. In **CLI connections** at the bottom of Commander, choose **Add connection**. Use PATH detection or enter an absolute executable path.
 2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share one connection.
-3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the group's avatar stack. Mention it directly or ask the supervisor to delegate.
+3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the arrow beside the group's portraits. Mention it directly or ask the supervisor to delegate.
 
 A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`). Clear an override to inherit that setting from the connection.
 
@@ -175,7 +187,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 - **Find a conversation.** The list shows the latest preview for the current project and its time. Search, the pending filter and scroll positions stay in this window. Select a pending badge to jump to a question, failed delivery or preference suggestion. You decide when to retry.
 - **Read replies.** Long replies follow the width of the DSH conversation pane. Short replies stay compact. Wide tables and code blocks scroll inside the message.
 - **Bots** lets you edit profiles with the pencil icon or open a private chat. Reuse a Bot in multiple groups. Its display name includes the model, such as **Skipper-DeepSeek V4 Pro**.
-- **Review** lets you paste a draft or pick a long reply with **Review this draft**. Choose a model Bot to leave feedback on a specific paragraph.
+- **Review** lets you paste a draft or pick a long reply with **Review this draft**. Choose a model Bot to leave feedback on a specific paragraph. Each active group project can hold 12 standalone drafts. Supervisor deliveries are tracked separately.
 - Use **+ → New DSH chat** to choose a workspace. **Ordinary DSH sessions** hide the middle column and bring back the model picker. Direct chats show the Bot's bound model or CLI.
 
 ### Questions and delivery retries
@@ -227,7 +239,7 @@ The Skill returns results to the calling session. Include files and acceptance c
 
 ## Data and verification
 
-Commander saves your column width and collapsed state in local browser storage. Search text stays in memory. After you choose **Accept this version** for a real assignment, Commander can show a one-time invitation to visit GitHub. You decide whether to open the link or star the project.
+Commander saves your column width and collapsed state in local browser storage. Search text stays in memory. After you confirm a draft in chat or in Review, or accept a real assignment, Commander can show one optional invitation to star the project. All three actions share the same reminder in this browser. You can also open the repository from the star at the bottom of the Commander column. Only you can star it on GitHub.
 
 Each group and direct chat has its own history in DSH. Set rules for one group or share project rules across groups linked to a workspace. Both take precedence over general Bot preferences. Edit preferences in the Bot profile or approve a suggestion before reusing it across groups.
 

@@ -45,16 +45,24 @@ export function reviewSettings(room, changes = {}) {
 // Keep the history window bounded without cutting through earlier attempts
 // of any assignment whose latest submission is still visible.
 export function recentWork(rounds) {
-  const tasks = rounds.flatMap(round => round.targets.flatMap(target => target.tasks || []))
-  const visible = tasks.slice(-24)
-  const parents = new Set(visible.map(item => item.parentTaskId).filter(Boolean))
-  for (let i = tasks.length - visible.length - 1; i >= 0 && parents.size; i--) {
-    const item = tasks[i]
-    if (!parents.delete(item.id)) continue
-    visible.unshift(item)
-    if (item.parentTaskId) parents.add(item.parentTaskId)
+  const visible = []
+  const parents = new Set()
+  for (let i = rounds.length - 1; i >= 0; i--) {
+    const targets = rounds[i].targets
+    for (let j = targets.length - 1; j >= 0; j--) {
+      const tasks = targets[j].tasks
+      if (!tasks) continue
+      for (let k = tasks.length - 1; k >= 0; k--) {
+        const task = tasks[k]
+        const isParent = parents.delete(task.id)
+        if (visible.length >= 24 && !isParent) continue
+        visible.push(task)
+        if (task.parentTaskId) parents.add(task.parentTaskId)
+        if (visible.length >= 24 && !parents.size) return visible.reverse()
+      }
+    }
   }
-  return visible
+  return visible.reverse()
 }
 
 export function createTaskRecord({ id, member, goal, acceptanceCriteria = '', parentTask = null, maxAttempts, reviewMode = 'summary' }) {

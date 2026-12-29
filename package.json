@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-conductor",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Commander for DeepSeek Harness: native group chats, reusable Bots and private conversations, with in-session dispatch to 13 external agent CLIs.",
   "type": "module",
   "icon": "./assets/icon-180.png",
@@ -17,6 +17,8 @@
   "files": [
     "index.js",
     "conductor-native.js",
+    "conductor-history.js",
+    "conductor-room-view.js",
     "conductor-review-loop.js",
     "vendor/ds-bot",
     "conductor-store.js",
@@ -28,11 +30,13 @@
     "conductor-bridge.js",
     "conductor-dynamic.js",
     "client.js",
+    "client.css",
     "assets",
     "cordis.patch.yml",
     "skills",
     "README.md",
-    "docs",
+    "docs/lang",
+    "docs/images",
     "LICENSE"
   ],
   "license": "MIT",
