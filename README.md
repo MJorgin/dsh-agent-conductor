@@ -6,7 +6,7 @@
 
 **Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Give the group a task. A supervisor Bot splits the work, teammates tackle it in parallel, and the supervisor combines their replies into one draft. Check each result, ask for a change to a single paragraph and compare it with the original before you approve it.
 
-**One DSH model is enough.** Your supervisor and teammates can share it. You can also [add CLI Bots](#add-a-cli-bot-to-a-group) like Codex, Claude Code and OpenCode. For each group, you choose whether the supervisor should review submissions or ask for revisions.
+**One DSH model is enough.** Your supervisor and teammates can share it. Already have Codex, Claude Code or OpenCode on your computer? Choose [**+ → Add local assistant**](#add-a-cli-bot-to-a-group) to bring it into a group. For each group, you choose whether the supervisor should review submissions or ask for revisions.
 
 > **Can we ship the CSV import?** Even an empty file replaces all contacts. Ask Patch to assess the risk and Scout to design a test. Summarize the decision. No edits.
 
@@ -57,7 +57,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For version 0.12.0, enter `dsh-agent-conductor@0.12.0`. In the market's **Choose version** field, enter only `0.12.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.13.0 is available, enter `dsh-agent-conductor@0.13.0`. In the market's **Choose version** field, enter only `0.13.0`.
+
+**0.13.0** · [Add a local assistant](#add-a-cli-bot-to-a-group) without filling out a form. Send an optional test message to check for a reply. Saved CLI connections and advanced settings remain available.
 
 **0.12.0** · Recover one timed-out assignment, inspect a teammate’s result from the draft and return to the paragraph you were reading. [Walk through the changes](#track-a-round-and-review-a-delivery).
 
@@ -74,7 +76,7 @@ Version 0.9.0 introduced [supervisor review](#supervisor-review-and-rework) and 
 <details>
 <summary>Update an existing installation or use the terminal</summary>
 
-**Desktop**  ·  Commander keeps your existing groups, Bots, chat history and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
+**Desktop**  ·  Commander keeps your existing groups, Bots, chat history, CLI connections and saved working directories. If DSH asks you to uninstall a third-party plugin before updating, back up important data first. Follow the prompt and reinstall using option 1.
 
 **Terminal**  ·  If the `dsh` command is available, open Desktop once to initialize its profile and quit the app completely. Run the command below to install the latest version on npm, then reopen DSH and check the version.
 
@@ -90,7 +92,7 @@ dsh plugin --profile desktop add dsh-agent-conductor@latest
 
 **Try a real task.** The steps below use your configured model or CLI.
 
-1. **Create a supervisor.** In **Bots → Create Bot**, select a DSH model and give it a nickname and role. Create two more Bots for review and testing. They can use the same model, different models or [CLI connections](#add-a-cli-bot-to-a-group).
+1. **Create a supervisor.** In **Bots → Create Bot**, select a DSH model and give it a nickname and role. Create two more Bots for review and testing. They can use the same model, different models or [local assistants](#add-a-cli-bot-to-a-group).
 2. **Create a group.** Select **+ → Create group**. Start with a blank group or an Editing, Code review, Research or Release template. Add the Bots and choose a **model Bot** as supervisor. Edit the suggested roles for this group without changing Bot defaults. Link the project workspace for file-based tasks, then select **Create and open**.
 3. **Try a task with no setup files.** Paste the example below without an `@` mention. The supervisor receives it first. Open **Assignments** in the chat header to see who did what.
 
@@ -213,9 +215,29 @@ Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CL
 
 ### Add a CLI Bot to a group
 
-1. Install and sign in to the CLI you want. In **CLI connections** at the bottom of Commander, choose **Add connection**. Use PATH detection or enter an absolute executable path.
-2. Save and select **Check**. This checks the executable only. Each CLI handles its own sign-in, quota and tool permissions. Several Bots can share one connection.
-3. Choose **Create CLI Bot** on the saved connection. Add that Bot as a member via the arrow beside the group's portraits. Mention it directly or ask the supervisor to delegate.
+If you have OpenCode on your computer, add it once to chat with it directly or invite it to several groups.
+
+1. **Find the tool.** Choose **+ → Add local assistant** in Commander. You can also open the same list from **Create Bot**.
+2. **Select Add** next to OpenCode. The assistant uses the tool's name and portrait by default. New connections use the tool's default model and a 30-minute task limit. If you already have an OpenCode assistant, select it. If you saved several connections, choose one by name.
+3. **Invite it to a group.** Open **Group details → Members → + Add members**, select the assistant and choose **Add to group**. You can now mention `@OpenCode` directly or ask the supervisor to delegate.
+
+**Creating your first group?** Choose **Join a group → Create group** after adding an assistant. It’s already selected. Pick a model Bot as the supervisor.
+
+You can also choose **Add local assistant** directly from **Add members**. If you already selected other Bots, the new assistant joins your selection. Choose **Add to group** to invite them together. If you're creating a group, Commander preselects the new assistant. Choose a model Bot as supervisor, then create the group.
+
+**Want to check for a reply?** Adding an assistant only checks for the program. It won't install software, change your sign-in or send a task. In **CLI connections**, choose **Send a test message** next to the assistant to preview a short message. Confirming sends a real request that may use your quota. If the test fails, your assistant stays saved. Check your sign-in or quota and try again.
+
+Commander runs the test in a temporary folder without attaching chat history, project rules or files. The tool's own account, settings and permissions still apply.
+
+**Can't find the tool?** Open **Add another tool → Get help** for the official guide, then **Search again**. If the tool is already installed, use **Choose program file** on supported versions of DSH Desktop or enter its full path. You can also start with a DSH model Bot.
+
+**Want two roles for one tool?** Next to the existing assistant, choose **… → Create another** and give it a different nickname, such as Scout. The two assistants share a connection and have separate roles, preferences and direct chats. Edit names, portraits and roles in **Bots**.
+
+CLI Bots take **text tasks**. To work on a file, link the workspace and include its path in the prompt. A dispatch can include relevant text from the current conversation, project rules and the Bot's general preferences.
+
+#### Advanced settings
+
+Open **CLI connections → Advanced settings**, or select a tool in **Fleet** and choose **Advanced settings**. Here you can add or edit connections, change the executable path, set a task limit or choose a default model. Leave the path blank to search `PATH` or enter an absolute path. After saving, select **Check** to locate the program. Each CLI manages its own sign-in and quota.
 
 A connection supplies the default model for Codex, Gemini CLI and Antigravity CLI. Individual Bots can override the model. Antigravity Bots can also override reasoning effort (`low`, `medium`, `high`, `xhigh` or `max`). Clear an override to inherit that setting from the connection.
 
@@ -230,9 +252,9 @@ After editing the executable path, click **Refresh models** to load from the new
 
 </details>
 
-<img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
+*The screenshot shows the earlier CLI connections panel. In 0.13.0, you can skip this setup when adding your first assistant.*
 
-CLI Bots take **text tasks**. To work on a file, link the workspace and include its path in the prompt. A dispatch can include relevant text from the current conversation, project rules and the Bot's general preferences.
+<img src="docs/images/cli-connections-en.png" width="635" alt="Saved Codex and Claude Code connections, each with a linked Bot and a Create CLI Bot action">
 
 ### Dispatch a separate task
 

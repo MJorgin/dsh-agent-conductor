@@ -1,6 +1,7 @@
 // Tests for the same-origin /conductor JSON route that feeds the panel.
 
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -120,6 +121,41 @@ test('host admission fails closed and never exposes verifier errors', async () =
     assert.equal(response.json.ok, false)
     assert.doesNotMatch(response.json.message, /private verifier error/)
   }
+})
+
+for (const action of ['assistant-trial', 'assistant-trial-preview', 'assistant-add']) {
+  test(`${action} stops on admission expiry or panel disconnect and removes the close listener`, async () => {
+    for (const cause of ['expiry', 'disconnect', 'already closed', 'completion']) {
+      const session = new AbortController()
+      const res = Object.assign(new EventEmitter(), makeRes())
+      if (cause === 'already closed') res.destroyed = true
+      let receivedSignal
+      const handler = createConductorHandler({
+        connection: { admit: () => ({ peer: { ...owner, signal: session.signal } }) },
+        native: {
+          command(_action, _data, signal) {
+            receivedSignal = signal
+            if (cause === 'expiry') session.abort()
+            if (cause === 'disconnect') res.emit('close')
+            return { status: signal.aborted ? 'cancelled' : 'success' }
+          },
+        },
+      })
+      await handler(makeReq({ method: 'POST', url: '/conductor/native/' + action, headers: { host: HOST } }), res, owner)
+      assert.equal(receivedSignal?.aborted, cause !== 'completion', cause)
+      assert.equal(res.listenerCount('close'), 0, cause)
+    }
+  })
+}
+
+test('trial errors are sanitized while assistant setup still shows validation hints', async () => {
+  const handler = createConductorHandler({
+    connection,
+    native: { command() { throw Error('example error') } },
+  })
+  const post = action => hit(handler, { method: 'POST', url: '/conductor/native/' + action, headers: { host: HOST } })
+  assert.deepEqual((await post('assistant-trial')).json, { ok: true, status: 'failed' })
+  assert.deepEqual((await post('assistant-add')).json, { ok: false, message: 'example error' })
 })
 
 test('GET /conductor/state returns the registry snapshot', async () => {
@@ -810,4 +846,13 @@ test('the desktop catalog follows DSH modelController and still supports older s
   assert.deepEqual((await catalog()).json, modern.json)
   delete services.sessionController
   assert.equal((await catalog()).status, 500)
+})
+
+test('availability recognizes non-executable program locations reported by the desktop host', async () => {
+  const handler = createConductorHandler({ connection, store: createRunStore(),
+    probeAgents: [{ id: 'local', argv: ['program'] }],
+    getSubprocess: () => ({ resolveExecutable() { throw Error('program is not an executable file') } }),
+  })
+  const response = await hit(handler, { url: '/conductor/availability', headers: { host: HOST } })
+  assert.equal(response.json.agents[0].status, 'missing')
 })

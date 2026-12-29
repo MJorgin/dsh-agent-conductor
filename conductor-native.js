@@ -8,6 +8,7 @@ import { displayName, recipients, selectedLabel } from './conductor-recipients.j
 import { APPROVAL_WAIT_MS, deliveryClock, trackApprovals } from './conductor-approval.js'
 import { contextTail } from './conductor-history.js'
 import { assignmentAttention, assignmentRecovery, repeatPrompt } from './conductor-assignment.js'
+import { createAssistantTrial } from './conductor-trial.js'
 import { deliveryTarget, latestTasks, pendingSuggestion, previewLine, reviewAttention, reviewSummary, roomFeed, settledTasks, workDetails } from './conductor-room-view.js'
 import { MAX_DELEGATE_CALLS, MAX_TASKS_PER_ROUND, TASK_REPLY_STORAGE_LIMIT, buildReworkPrompt, createTaskRecord, formatReviewCard, normalizeMaxAttempts, readTaskOutput, recentWork, reviewModeOf, reviewSettings, serializeTaskResult } from './conductor-review-loop.js'
 
@@ -98,10 +99,10 @@ function validateAvatar(value) {
 
 function openDatabase(file) {
   const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { bots: [], rooms: [], projects: {} }
-  function save() {
+  function save(snapshot = state) {
     mkdirSync(dirname(file), { recursive: true })
     const tmp = file + '.' + randomUUID()
-    writeFileSync(tmp, JSON.stringify(state), { flag: 'wx', mode: 0o600 })
+    writeFileSync(tmp, JSON.stringify(snapshot), { flag: 'wx', mode: 0o600 })
     renameSync(tmp, file)
   }
   return { state, save }
@@ -199,6 +200,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const botOf = id => state.bots.find(bot => bot.id === id)
   const connectionOf = id => connections.find(connection => connection.id === id)
   const cliAgent = id => cli?.agents.find(agent => agent.id === id)
+  const trial = createAssistantTrial({ botOf, connectionOf, cliAgent, cli, resolveEffectiveCliConnection })
   const cliKey = (room, botId) => room.id + '/' + botId
   const recovery = assignmentRecovery({ botOf, connectionOf, cliAgent, delivering, assertWorkspaceCurrent,
     isBusy: (room, id) => runningCli.has(cliKey(room, id)) || pending.has(room.members.find(item => item.id === id)?.sessionId),
@@ -847,7 +849,164 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       .map(({ id, botName, questions }) => ({ id, botName, questions })) }
   }
 
-  async function command(action, data = {}) {
+  function connectionSettings(data, old) {
+    const agent = cliAgent(data.agentId)
+    if (!agent || (old && old.agentId !== agent.id)) throw Error('请选择有效的 CLI')
+    const executable = clean(data.executable, 4096)
+    if (executable && (!isAbsolute(executable) || executable.includes('\0'))) throw Error('可执行文件必须使用绝对路径')
+    const timeoutMinutes = data.timeoutMinutes ?? 30
+    if (!cli.timeouts.includes(timeoutMinutes)) throw Error('任务时限须为 30、60 或 120 分钟')
+    return {
+      id: old?.id || randomUUID(), agentId: agent.id, name: clean(data.name, 60) || agent.name,
+      executable, timeoutMinutes,
+      model: ['codex', 'gemini', 'antigravity'].includes(agent.id) ? clean(data.model, 160) : '',
+      effort: agent.id === 'antigravity' && CLI_EFFORT_LEVELS.includes(data.effort) ? data.effort : '',
+    }
+  }
+
+  function botProfile(data, { old, kind, connection, agent, model }) {
+    const nickname = clean(data.nickname, 40)
+    if (nickname && (nameProblem(nickname) || /[〔〕]/.test(nickname))) throw Error('昵称含有点名保留字符')
+    const bot = old || { id: randomUUID().slice(0, 8) }
+    if (!old && botOf(bot.id)) throw Error('创建冲突，请重试')
+    let image = bot.image
+    if (data.avatarImage !== undefined) {
+      image = data.avatarImage === null ? undefined : validateAvatar(data.avatarImage)
+    }
+    if (data.avatarFrom) {
+      image = botOf(data.avatarFrom)?.image
+      if (!image) throw Error('找不到这张头像')
+    }
+    if (image !== bot.image) bot.imageVersion = randomUUID().slice(0, 8)
+    const cliEffort = kind === 'cli' && agent?.id === 'antigravity' && CLI_EFFORT_LEVELS.includes(data.reasoningEffort)
+      ? data.reasoningEffort : undefined
+    const reasoningEffort = kind === 'cli' ? cliEffort
+      : model?.reasoning?.efforts?.some(e => e.id === data.reasoningEffort) ? data.reasoningEffort : undefined
+    const cliModel = kind === 'cli' && ['codex', 'gemini', 'antigravity'].includes(agent?.id) ? clean(data.cliModel, 160) : ''
+    Object.assign(bot, { kind, nickname, provider: model?.provider, model: model?.id, modelName: model?.name || agent.name,
+      connectionId: connection?.id, ...(cliModel ? { cliModel } : { cliModel: undefined }), reasoningEffort,
+      role: clean(data.role, 200), preference: clean(data.preference, 2000), image,
+      // Preserve numeric crew indices. New portraits use stable names independent of atlas layout.
+      avatar: (Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 13) ||
+        MODEL_PORTRAITS.includes(data.avatar) ? data.avatar : null })
+    return bot
+  }
+
+  function savedConnection(agentId, connectionId, executable) {
+    if (connectionId) {
+      const saved = connectionOf(connectionId)
+      if (!saved) throw Error('CLI 连接不存在')
+      if (saved.agentId !== agentId || (executable && saved.executable !== executable)) {
+        throw Error('连接已变更，请重新选择')
+      }
+      return saved
+    }
+    const matches = connections.filter(c => c.agentId === agentId && (!executable || c.executable === executable))
+    if (matches.length > 1) throw Error('有多个连接，请先选择一个')
+    return matches[0]
+  }
+
+  async function addAssistant(data, room, signal) {
+    signal?.throwIfAborted()
+    if (data.roomId != null && !room) throw Error('群不存在')
+    const { agentId, connectionId } = data
+    const agent = cliAgent(agentId)
+    if (!agent) throw Error('请选择有效的 CLI')
+    const executable = String(data.executable ?? '').trim()
+    if (executable.length > 4096 || (executable && (!isAbsolute(executable) || executable.includes('\0')))) {
+      throw Error('可执行文件必须使用绝对路径')
+    }
+    const epoch = room?.projectEpoch
+    const select = () => savedConnection(agentId, connectionId, executable)
+    const existing = connection => {
+      if (!connection || data.another === true) return
+      const linked = state.bots.filter(b => b.kind === 'cli' && b.connectionId === connection.id)
+      if (linked.length > 1) throw Error('这个连接已有多位助手，请选择一位')
+      return linked[0]
+    }
+    const needsSeat = bot => {
+      if (!room) return false
+      if (epoch !== room.projectEpoch) throw Error('项目关联已变更，请刷新后重试')
+      if (bot && room.members.some(member => member.id === bot.id)) return false
+      if (room.members.length >= 8) throw Error('每群最多八只 Bot')
+      return true
+    }
+
+    let saved = select()
+    let bot = existing(saved)
+    let connection = saved || connectionSettings({ agentId, executable })
+    if (!bot) {
+      needsSeat()
+      // Looking up the program doesn't run it, probe models or authorize a test.
+      // Never include the host's error or resolved path in a lookup failure.
+      const snapshot = { ...connection }
+      let status
+      try {
+        status = (await raceWithSignal(cli.check({ ...snapshot }), signal))?.status
+      } catch {
+        signal?.throwIfAborted()
+        throw Error('无法检查这个工具，请稍后重试')
+      }
+      signal?.throwIfAborted()
+      if (status === 'missing') throw Error('没有找到这个工具，请检查安装位置后重试')
+      if (status === 'unsupported') throw Error('当前不支持此执行入口')
+      if (status !== 'available') throw Error('无法检查这个工具，请稍后重试')
+
+      // A second click can already have completed. Reuse the winner only
+      // when its settings still match the program we just checked.
+      const current = select()
+      const settings = ['agentId', 'name', 'executable', 'timeoutMinutes', 'model', 'effort']
+      if ((saved && saved !== current) || (current && settings.some(key => snapshot[key] !== current[key]))) {
+        throw Error('连接已变更，请重新选择')
+      }
+      saved = current
+      connection = saved || connection
+      bot = existing(saved)
+    }
+
+    const joining = needsSeat(bot)
+    const fresh = !bot
+    if (fresh) {
+      bot = botProfile(data, { kind: 'cli', connection, agent })
+      if (!bot.nickname && !data.another) {
+        // A second saved profile can point at the same CLI. Keep the original
+        // @name working and only disambiguate the newly created assistant.
+        const names = new Set(state.bots.flatMap(b => [displayName(b), b.nickname || '']).map(s => s.toLowerCase()))
+        if (names.has(bot.modelName.toLowerCase())) {
+          const name = connection.name
+          const base = name && name.length <= 34 && !nameProblem(name) && !/[〔〕]/.test(name) ? name : agent.name
+          bot.nickname = base
+          for (let n = 2; names.has(bot.nickname.toLowerCase()) || names.has(displayName(bot).toLowerCase()); n++) {
+            bot.nickname = base + ' ' + n
+          }
+        }
+      }
+      const label = (bot.nickname || bot.modelName).toLowerCase()
+      if (state.bots.some(item => item.kind === 'cli' && item.connectionId === connection.id &&
+          (item.nickname || item.modelName).toLowerCase() === label)) throw Error('已有同名助手，请换个昵称')
+    }
+    if (fresh || joining) {
+      // Publish the additions together, only after the atomic rename succeeds.
+      // In-flight tasks keep references to the original rooms and profiles.
+      const next = { ...state }
+      if (!saved) next.cliConnections = [...connections, connection]
+      if (fresh) next.bots = [...state.bots, bot]
+      let updated
+      if (joining) {
+        updated = { ...room, members: [...room.members, { id: bot.id }] }
+        record(updated, displayName(bot) + ' 加入群聊')
+        next.rooms = state.rooms.map(r => r === room ? updated : r)
+      }
+      persist(next)
+      if (!saved) connections.push(connection)
+      if (fresh) state.bots.push(bot)
+      if (joining) Object.assign(room, updated)
+      invalidateViews()
+    }
+    return { bot: visibleBot(bot), connection, ...(room && { room: view(room) }) }
+  }
+
+  async function command(action, data = {}, signal) {
     const room = data.roomId && (action === 'questions' ? conversationOf(data.roomId) : groupOf(data.roomId))
     if (room && data.expectedEpoch !== undefined && data.expectedEpoch !== room.projectEpoch) {
       throw Error('项目关联已变更，请刷新后重试')
@@ -867,21 +1026,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       return { round: roomFeed([round], [], delivering, taskReviewStatus, actions).latestRound,
         work: workDetails(target.tasks, taskReviewStatus, actions) }
     }
+    if (action === 'assistant-add') return addAssistant(data, room, signal)
+    if (action === 'assistant-trial-preview') return trial.preview(data, signal)
+    if (action === 'assistant-trial') return trial.send(data, signal)
     if (action === 'cli-save') {
       const old = connectionOf(data.id)
       if (data.id && !old) throw Error('CLI 连接不存在')
-      const agent = cliAgent(data.agentId)
-      if (!agent || (old && old.agentId !== agent.id)) throw Error('请选择有效的 CLI')
-      const executable = clean(data.executable, 4096)
-      if (executable && (!isAbsolute(executable) || executable.includes('\0'))) throw Error('可执行文件必须使用绝对路径')
-      const timeoutMinutes = data.timeoutMinutes ?? 30
-      if (!cli.timeouts.includes(timeoutMinutes)) throw Error('任务时限须为 30、60 或 120 分钟')
-      const connection = {
-        id: old?.id || randomUUID(), agentId: agent.id, name: clean(data.name, 60) || agent.name,
-        executable, timeoutMinutes,
-        model: ['codex', 'gemini', 'antigravity'].includes(agent.id) ? clean(data.model, 160) : '',
-        effort: agent.id === 'antigravity' && CLI_EFFORT_LEVELS.includes(data.effort) ? data.effort : '',
-      }
+      const connection = connectionSettings(data, old)
       if (old) Object.assign(old, connection)
       else connections.push(connection)
       save()
@@ -945,30 +1096,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         : undefined
       if (kind === 'cli' && !agent) throw Error('请选择已配置的 CLI 连接')
       if (kind === 'model' && !model) throw Error('请选择当前可用的模型')
-      const nickname = clean(data.nickname, 40)
-      if (nickname && (nameProblem(nickname) || /[〔〕]/.test(nickname))) throw Error('昵称含有点名保留字符')
-      const bot = old || { id: randomUUID().slice(0, 8) }
-      if (!old && botOf(bot.id)) throw Error('创建冲突，请重试')
-      let image = bot.image
-      if (data.avatarImage !== undefined) {
-        image = data.avatarImage === null ? undefined : validateAvatar(data.avatarImage)
-      }
-      if (data.avatarFrom) {
-        image = botOf(data.avatarFrom)?.image
-        if (!image) throw Error('找不到这张头像')
-      }
-      if (image !== bot.image) bot.imageVersion = randomUUID().slice(0, 8)
-      const cliEffort = kind === 'cli' && agent?.id === 'antigravity' && CLI_EFFORT_LEVELS.includes(data.reasoningEffort)
-        ? data.reasoningEffort : undefined
-      const reasoningEffort = kind === 'cli' ? cliEffort
-        : model?.reasoning?.efforts?.some(e => e.id === data.reasoningEffort) ? data.reasoningEffort : undefined
-      const cliModel = kind === 'cli' && ['codex', 'gemini', 'antigravity'].includes(agent?.id) ? clean(data.cliModel, 160) : ''
-      Object.assign(bot, { kind, nickname, provider: model?.provider, model: model?.id, modelName: model?.name || agent.name,
-        connectionId: connection?.id, ...(cliModel ? { cliModel } : { cliModel: undefined }), reasoningEffort,
-        role: clean(data.role, 200), preference: clean(data.preference, 2000), image,
-        // Preserve numeric crew indices. New portraits use stable names independent of atlas layout.
-        avatar: (Number.isInteger(data.avatar) && data.avatar >= 0 && data.avatar < 13) ||
-          MODEL_PORTRAITS.includes(data.avatar) ? data.avatar : null })
+      const bot = botProfile(data, { old, kind, connection, agent, model })
       artwork.delete(bot)
       if (!old) state.bots.push(bot)
       save()

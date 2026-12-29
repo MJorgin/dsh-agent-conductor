@@ -537,8 +537,9 @@ function commanderFixture(options = {}) {
     },
     useState(initial) {
       const i = slot++
-      if (!(i in state)) state[i] = initial
-      return [state[i], change => { state[i] = typeof change === 'function' ? change(state[i]) : change }]
+      const owner = state
+      if (!(i in owner)) owner[i] = initial
+      return [owner[i], change => { owner[i] = typeof change === 'function' ? change(owner[i]) : change }]
     },
     useEffect(fn) { effects.push(fn) },
   }
@@ -923,7 +924,7 @@ test('CLI connection editor shows Antigravity model and effort defaults and hide
   dock().button('CLI 连接').props.onClick()
   const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
   assert.ok(!drawer().find(node => node.type?.name === 'Dialog'))
-  drawer().button('编辑').props.onClick()
+  drawer().button('编辑 CLI 连接').props.onClick()
   const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
   const select = name => drawer().find(node => node.type === 'select' && node.props.name === name)
   assert.equal(input('model').props.value, 'gemini-4-carbon')
@@ -1202,7 +1203,7 @@ test('CLI connection editor resolves saved connections by id, keeps a saved lega
   const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
   const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
   const select = name => drawer().find(node => node.type === 'select' && node.props.name === name)
-  drawer().button('编辑').props.onClick()
+  drawer().button('编辑 CLI 连接').props.onClick()
   await drawer().effects[0]()
   await tick(); await tick()
   assert.deepEqual(requests, [{ agentId: 'antigravity', refresh: false, connectionId: 'agy' }])
@@ -1242,7 +1243,7 @@ test('editing a saved executable hides old models and only probes the draft path
   const input = name => drawer().find(node => node.type === 'input' && node.props.name === name)
   const list = () => drawer().find(node => node.type === 'select' && node.props.name === 'model')
   const refresh = () => drawer().button('刷新模型').props.onClick()
-  drawer().button('编辑').props.onClick()
+  drawer().button('编辑 CLI 连接').props.onClick()
   let cleanup = drawer().effects[0]()
   const changePath = value => {
     input('executable').props.onChange({ target: { value } })
@@ -1359,7 +1360,7 @@ test('both editors keep saved effort when discovery loads and only warn on known
   form().button('取消').props.onClick()
   dock().button('CLI 连接').props.onClick()
   const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
-  drawer().button('编辑').props.onClick()
+  drawer().button('编辑 CLI 连接').props.onClick()
   await drawer().effects[0]()
   await tick()
   const connectionEffort = drawer().find(node => node.type === 'select' && node.props.name === 'effort')
@@ -1414,4 +1415,164 @@ test('a linked CLI Bot has separate chat and edit actions and probing never asse
   assert.deepEqual(actions.map(node => node.children[0]), ['打开私聊', '编辑'])
   actions.forEach(node => node.props.onClick())
   assert.deepEqual(calls, [['chat', 'two'], ['edit', 'two']])
+})
+
+function assistantFixture(t, props = {}, options) {
+  const { dock, render } = commanderFixture(options)
+  dock().button('新建群聊或 Bot').props.onClick()
+  const add = dock().button('添加本机助手')
+  assert.ok(add, 'local assistants are first class in the + menu')
+  add.props.onClick()
+  const picker = dock().find(node => node.type?.name === 'AssistantPicker')
+  const calls = []
+  const requests = []
+  const bot = { id: 'new', connectionId: 'saved2', kind: 'cli', modelName: 'Codex', agentId: 'cx' }
+  const run = async (action, data) => { calls.push([action, data]); return { bot } }
+  t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
+    requests.push([url, options.body && JSON.parse(options.body)])
+    return { ok: true, json: async () => url.endsWith('/availability')
+      ? { agents: [{ id: 'cx', status: 'available' }, { id: 'oc', status: 'available' }] }
+      : url.endsWith('-preview') ? { status: 'ready', prompt: 'fixed greeting', trialId: 'ticket' } : { status: 'success' } }
+  })
+  const view = render({ ...picker, props: { ...picker.props, run, ...props } })
+  const load = async () => {
+    view().effects.forEach(effect => effect())
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  return { view, calls, requests, bot, load, render }
+}
+
+test('assistant picker reuses existing Bots, offers other tools and adds without fields or a live call', async t => {
+  const { view, calls, requests, load } = assistantFixture(t)
+  await load()
+  assert.ok(view().button('打开私聊'))
+  assert.equal(view().all(node => node.type === 'input').length, 0)
+  const add = view().button('添加')
+  await Promise.all([add.props.onClick(), add.props.onClick()])
+  assert.deepEqual(calls, [['assistant-add', { agentId: 'cx' }]])
+  assert.ok(view().button('试聊一句'))
+  assert.deepEqual(requests, [['/conductor/availability', undefined]])
+})
+
+test('assistant trial requires explicit confirmation of the preview, never forwards a room or draft', async t => {
+  const { view, requests, load, render } = assistantFixture(t)
+  await load()
+  await view().button('添加').props.onClick()
+  view().button('试聊一句').props.onClick()
+  const trial = render(view().find(node => node.type?.name === 'AssistantTrial'))
+  trial().effects.forEach(effect => effect())
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.length, 2)
+  assert.ok(trial().find(node => node.children.includes('fixed greeting')))
+  const send = trial().button('确认发送')
+  await Promise.all([send.props.onClick(), send.props.onClick()])
+  assert.deepEqual(requests.slice(1), [
+    ['/conductor/native/assistant-trial-preview', { botId: 'new', connectionId: 'saved2', lang: 'zh' }],
+    ['/conductor/native/assistant-trial', { botId: 'new', connectionId: 'saved2', trialId: 'ticket', confirmed: true }],
+  ])
+  assert.ok(trial().find(node => node.children.includes('试聊成功')))
+})
+
+test('assistant picker distinguishes a group draft from an immediate membership change', async t => {
+  let selected
+  const draft = assistantFixture(t, { selectedIds: [], close: bot => { selected = bot } })
+  await draft.load()
+  await draft.view().button('选入').props.onClick()
+  assert.equal(selected.id, 'two')
+  assert.deepEqual(draft.calls, [])
+  const group = assistantFixture(t, { room: { id: 'abc', title: '群', members: [], projectEpoch: 3 }, selectedIds: [] })
+  await group.load()
+  await group.view().button('加入本群').props.onClick()
+  assert.deepEqual(group.calls, [['members', { roomId: 'abc', expectedEpoch: 3, ids: ['two'] }]])
+})
+
+test('assistant entry remains available with saved connections, closing preserves a model draft', () => {
+  const { dock, render } = commanderFixture()
+  dock().button('新建群聊或 Bot').props.onClick()
+  dock().button('创建 Bot').props.onClick()
+  const form = render(dock().find(node => node.type?.name === 'BotForm'))
+  const input = () => form().find(node => node.props.maxLength === 40)
+  input().props.onChange({ target: { value: '草稿' } })
+  form().button('添加本机助手').props.onClick()
+  form().find(node => node.type?.name === 'AssistantPicker').props.close()
+  assert.equal(input().props.value, '草稿')
+  assert.ok(form().find(node => node.type === 'details'))
+  assert.equal(form().find(node => node.children.includes('Bot 类型')), undefined)
+})
+
+test('assistant add aborts on close, including an ignored late server response', async t => {
+  let signal, finish
+  const closes = []
+  const { view, load } = assistantFixture(t, {
+    room: { id: 'group', members: [], title: 'Review', projectEpoch: 1 },
+    run: (_action, _data, requested) => {
+      signal = requested
+      return new Promise(resolve => { finish = resolve })
+    },
+    close: bot => closes.push(bot?.id),
+  })
+  await load()
+  const result = view().button('添加并加入').props.onClick()
+  view().find(node => node.type?.name === 'Dialog').props.close()
+  assert.equal(signal?.aborted, true)
+  finish({ bot: { id: 'late' } })
+  await result
+  assert.deepEqual(closes, [undefined])
+})
+
+test('assistant location uses only the desktop path bridge and never uploads a file or saves on selection', async t => {
+  const { view, load, calls, render } = assistantFixture(t, {
+    cliAgents: [{ id: 'opencode', name: 'OpenCode', bin: 'opencode' }], bots: [], connections: [],
+  })
+  await load()
+  view().button('查看安装方法').props.onClick()
+  view().button('查看方法').props.onClick()
+  const path = view().find(node => node.props.name === 'executable')
+  assert.ok(path)
+  assert.equal(view().button('选择程序文件'), undefined)
+  const file = { name: 'opencode' }
+  const original = globalThis.__DSH_HOST_PATHS__
+  t.after(() => {
+    if (original === undefined) delete globalThis.__DSH_HOST_PATHS__
+    else globalThis.__DSH_HOST_PATHS__ = original
+  })
+  globalThis.__DSH_HOST_PATHS__ = { pathFor: selected => selected === file ? '/Applications/Local Tool/opencode' : '' }
+  const picker = render(view().find(node => node.type?.name === 'ProgramChooser'))
+  assert.ok(picker().button('选择程序文件'))
+  const field = picker().find(node => node.props.type === 'file')
+  assert.equal(field.props.name, undefined)
+  const currentTarget = { files: [file], value: 'C:\\fakepath\\opencode' }
+  field.props.onChange({ currentTarget })
+  assert.equal(currentTarget.value, '')
+  assert.equal(view().find(node => node.props.name === 'executable').props.value, '/Applications/Local Tool/opencode')
+  assert.deepEqual(calls, [])
+  field.props.onChange({ currentTarget: { files: [{}], value: '' } })
+  assert.equal(view().find(node => node.props.name === 'executable').props.value, '/Applications/Local Tool/opencode')
+  assert.ok(picker().find(node => node.props.role === 'alert'))
+})
+
+test('assistant reuses the exact connection when creating another role and preserves other settings', async t => {
+  const { view, load, calls } = assistantFixture(t)
+  await load()
+  view().button('Writer-OpenCode 的更多操作').props.onClick()
+  view().button('再建一位').props.onClick()
+  const form = view().find(node => node.type === 'form')
+  await form.props.onSubmit({ preventDefault() {}, currentTarget: { elements: { nickname: { value: ' 小测 ' } } } })
+  assert.deepEqual(calls[0].slice(0, 2), ['assistant-add', { agentId: 'oc', connectionId: 'saved', nickname: '小测', another: true }])
+})
+
+test('assistant can start the first group with the new bot already selected and no automatic supervisor', async t => {
+  const { view, bot, load, calls, render } = assistantFixture(t, { rooms: [] })
+  await load()
+  await view().button('添加').props.onClick()
+  view().button('加入群聊').props.onClick()
+  view().button('创建群聊').props.onClick()
+  const draft = view().find(node => node.type?.name === 'CreateRoom')
+  assert.ok(draft)
+  const form = render({ ...draft, props: { ...draft.props, bots: [bot] } })
+  assert.deepEqual(form().find(node => node.type?.name === 'BotPicker').props.selected, [bot.id])
+  assert.equal(calls.length, 1)
+  draft.props.close()
+  assert.ok(view().button('打开私聊'))
+  assert.equal(calls.length, 1)
 })
