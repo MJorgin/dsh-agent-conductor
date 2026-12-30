@@ -26,26 +26,32 @@ import { createBotFactory, getBotCatalog } from './conductor-bots.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
 import { APPROVAL_WAIT_MS } from './conductor-approval.js'
 import { createNativeGroups } from './conductor-native.js'
+import { discoverCli, installPlan, resolveCliProgram } from './conductor-setup.js'
 import { createGroupBridge } from './conductor-bridge.js'
 
 export const name = 'dsh-agent-conductor'
 export const inject = ['tools', 'subprocess']
 
 const AGENTS = [
-  { id: 'codex', name: 'Codex', argv: ['codex', 'exec', '{task}'], install: 'npm i -g @openai/codex（或软链已有 codex-cli：ln -s ~/.codex/plugins/.plugin-appserver/codex ~/.local/bin/codex）' },
-  { id: 'claude-code', name: 'Claude Code', argv: ['claude', '-p', '{task}', '--output-format', 'text'], install: 'npm i -g @anthropic-ai/claude-code' },
-  { id: 'trae', name: 'TraeCode', argv: ['traecli', 'exec', '{task}'], install: 'TraeCode CLI：https://docs.trae.cn/cli_command-line-parameters' },
-  { id: 'opencode', name: 'OpenCode', argv: ['opencode', 'run', '{task}'], install: 'npm i -g opencode-ai' },
-  { id: 'gemini', name: 'Gemini CLI', argv: ['gemini', '-p', '{task}'], install: 'npm i -g @google/gemini-cli' },
-  { id: 'antigravity', name: 'Antigravity CLI', argv: ['agy', '-p', '{task}'], modelsArgv: ['agy', 'models'], install: '见 https://antigravity.google/docs/cli/reference/（安装后执行 agy login）' },
-  { id: 'cursor', name: 'Cursor CLI', argv: ['cursor-agent', '-p', '{task}'], install: 'cursor.com/install' },
-  { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'], install: 'npm i -g @moonshot-ai/kimi-code' },
-  { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'], install: 'npm i -g @qwen-code/qwen-code' },
-  { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
-  { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
-  { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
-  { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
-]
+  { id: 'codex', name: 'Codex', argv: ['codex', 'exec', '{task}'] },
+  { id: 'claude-code', name: 'Claude Code', argv: ['claude', '-p', '{task}', '--output-format', 'text'] },
+  { id: 'trae', name: 'TraeCode', argv: ['traecli', 'exec', '{task}'] },
+  { id: 'opencode', name: 'OpenCode', argv: ['opencode', 'run', '{task}'] },
+  { id: 'gemini', name: 'Gemini CLI', argv: ['gemini', '-p', '{task}'] },
+  { id: 'antigravity', name: 'Antigravity CLI', argv: ['agy', '-p', '{task}'], modelsArgv: ['agy', 'models'] },
+  { id: 'cursor', name: 'Cursor CLI', argv: ['cursor-agent', '-p', '{task}'] },
+  { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'] },
+  { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'] },
+  { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'] },
+  { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'] },
+  { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'] },
+  { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'] },
+].map(agent => {
+  // The legacy fleet and advanced editor should give the same advice as
+  // setup. Avoid obsolete package names, manual symlinks and shell pipes.
+  const plan = installPlan(agent, process.platform, 'zh')
+  return { ...agent, install: plan.command || plan.url }
+})
 
 const DISPATCH_TIMEOUT_MINUTES = [30, 60, 120]
 const MAX_DISPATCH_MS = Math.max(...DISPATCH_TIMEOUT_MINUTES) * 60_000
@@ -70,6 +76,7 @@ const SETTINGS_FILE = 'conductor-crew.json'
 const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
+  '/assets/crew-extra.webp': 'crew-extra.webp',
   '/assets/captain.webp': 'captain.webp',
   '/assets/models/chibi.webp': 'models/chibi.webp',
 })
@@ -257,11 +264,15 @@ async function resolveArgv0(subprocess, agent, argv, platform = process.platform
   if (typeof subprocess.resolveExecutable !== 'function') return argv
   let executable
   try {
-    executable = await subprocess.resolveExecutable(argv[0])
-  } catch {
+    executable = await resolveCliProgram(agent, subprocess, argv[0], platform)
+  } catch (error) {
+    if (error?.code === 'CLI_LOOKUP_UNAVAILABLE') throw new Error(`${agent.name} 暂时无法检查程序位置，请稍后重试。`)
+    if (argv[0] !== agent.argv?.[0]) {
+      throw Object.assign(Error(`未找到 ${agent.name} 可执行文件，请检查指定的程序位置。`), { code: 'CLI_PATH_MISSING' })
+    }
     throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)
   }
-  if (typeof executable !== 'string' || executable === '') return argv
+  if (typeof executable !== 'string' || !executable.trim()) throw new Error(`${agent.name} 暂时无法检查程序位置，请稍后重试。`)
   if (platform === 'win32' && /\.(cmd|bat)$/i.test(executable)) {
     throw new Error(`${agent.name} 只提供了 Windows npm shim（${executable}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
   }
@@ -372,6 +383,7 @@ function modelProbeFailure(agent, error) {
 
 function describeModelProbeException(agent, error) {
   const message = error instanceof Error ? error.message : String(error)
+  if (error?.code === 'CLI_PATH_MISSING') return `未找到 ${agent.name} 可执行文件，请检查指定的程序位置。`
   if (/Windows npm shim|\.cmd|\.bat/i.test(message) && /shim|PATHEXT|cannot|不能直接启动/i.test(message)) {
     return 'Windows 的 .cmd/.bat shim 无法用于模型探测，请使用原生可执行文件或配置绝对路径'
   }
@@ -517,24 +529,18 @@ export async function probeCliModels(agent, {
  * not that the provider is authenticated or that a dispatch will succeed.
  * Never execute the CLI or expose its absolute filesystem path to the panel.
  */
-async function probeAgentAvailability(agent, subprocess, platform = process.platform) {
+async function probeAgentAvailability(agent, subprocess, platform = process.platform, executable, all = true) {
   const result = {
     id: agent.id, name: agent.name, status: 'unknown', authentication: 'unknown',
     command: agent.argv[0], install: agent.install,
   }
-  if (!subprocess || typeof subprocess.resolveExecutable !== 'function') return result
-  let timer
-  try {
-    const resolution = Promise.resolve().then(() => subprocess.resolveExecutable(agent.argv[0]))
-    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 3000) })
-    const executable = await Promise.race([resolution, timeout])
-    if (typeof executable !== 'string' || executable.trim() === '') return result
-    result.status = platform === 'win32' && /\.(cmd|bat)$/i.test(executable) ? 'unsupported' : 'available'
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (/ENOENT|not found|cannot find|not installed|is not an executable file|未找到|不存在|未安装/i.test(message)) result.status = 'missing'
-  } finally {
-    clearTimeout(timer)
+  const target = executable ? { ...agent, argv: [executable] } : agent
+  const { status, candidates, incomplete } = await discoverCli(target, subprocess, { platform, all })
+  result.status = status
+  if (incomplete) result.incomplete = true
+  if (!executable && candidates.length && (candidates.length > 1 || candidates[0].source !== 'path')) {
+    result.source = candidates[0].source
+    result.count = candidates.length
   }
   return result
 }
@@ -622,16 +628,16 @@ async function readJsonBody(req) {
 }
 
 // Only pending assistant setup and trials stop when the owner leaves the panel.
-async function runAssistantCommand(native, action, data, res, peer, admitted) {
+async function runAssistantCommand(action, res, peer, admitted, command) {
   const client = new AbortController()
   const close = () => client.abort()
   res.once?.('close', close)
   if (res.destroyed) close()
   try {
     const signal = AbortSignal.any([client.signal, peer.signal, admitted.signal].filter(Boolean))
-    return await native.command(action, data, signal)
+    return await command(signal)
   } catch (error) {
-    if (action === 'assistant-add') throw error
+    if (action !== 'assistant-trial' && action !== 'assistant-trial-preview') throw error
     // Never put a host or CLI error into the route's normal JSON error message.
     return { status: 'failed' }
   } finally {
@@ -701,8 +707,34 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         const action = route.slice('/native/'.length)
         if ((action === 'list' && req.method === 'GET') || (action !== 'list' && req.method === 'POST')) {
           const data = req.method === 'POST' ? await readJsonBody(req) : {}
-          const result = ['assistant-add', 'assistant-trial', 'assistant-trial-preview'].includes(action)
-            ? await runAssistantCommand(native, action, data, res, peer, admission.peer)
+          if (action === 'assistant-setup') {
+            // Only the authenticated setup sheet needs paths. Do not accept
+            // arbitrary filenames or commands as input to this lookup.
+            const selected = data?.agentId === undefined ? AGENTS : AGENTS.filter(a => a.id === data.agentId)
+            if (!data || typeof data !== 'object' || Array.isArray(data) || !selected.length ||
+                Object.keys(data).some(key => !['agentId', 'lang'].includes(key))) {
+              sendJson(res, 400, { ok: false, message: 'Invalid setup request' })
+              return
+            }
+            const lang = data.lang === 'en' ? 'en' : 'zh'
+            let subprocess
+            try { subprocess = getSubprocess() } catch { /* service unavailable */ }
+            const setup = await runAssistantCommand(action, res, peer, admission.peer, async signal => {
+              const items = await Promise.all(selected.map(async agent => {
+                const { status, candidates, incomplete } = await discoverCli(agent, subprocess, { platform, lang, signal })
+                return { id: agent.id, name: agent.name, status, candidates, ...(incomplete && { incomplete }), plan: installPlan(agent, platform, lang) }
+              }))
+              return signal.aborted ? null : items
+            })
+            if (!setup) {
+              if (!res.destroyed) sendJson(res, 401, { ok: false, message: 'DSH session expired' })
+              return
+            }
+            if (!res.destroyed) sendJson(res, 200, { ok: true, agents: setup })
+            return
+          }
+          const result = ['assistant-add', 'assistant-trial', 'assistant-trial-preview', 'cli-relink'].includes(action)
+            ? await runAssistantCommand(action, res, peer, admission.peer, signal => native.command(action, data, signal))
             : await native.command(action, data)
           if (!res.destroyed) sendJson(res, 200, { ok: true, ...result })
           return
@@ -964,7 +996,16 @@ export function apply(ctx) {
         modelsDiscovery: Boolean(agent.modelsArgv),
       })),
       timeouts: DISPATCH_TIMEOUT_MINUTES,
-      getSubprocess: () => ctx.get('subprocess'),
+      getSubprocess() {
+        const host = ctx.get('subprocess')
+        if (!host?.resolveExecutable || !host.spawn) return host
+        // Keep the host receiver intact and use the same resolver for the
+        // fixed, user-confirmed trial as for regular dispatch.
+        return {
+          resolveExecutable: cmd => resolveCliProgram(AGENTS.find(item => item.argv[0] === cmd), host, cmd),
+          spawn: spec => host.spawn(spec),
+        }
+      },
       trialArgv,
       async probeModels(options = {}) {
         const agent = AGENTS.find(entry => entry.id === options.agentId)
@@ -978,11 +1019,12 @@ export function apply(ctx) {
       },
       check(connection) {
         const agent = AGENTS.find(entry => entry.id === connection.agentId)
-        return probeAgentAvailability({ ...agent, argv: [connection.executable || agent.argv[0]] }, ctx.get('subprocess'))
+        // Adding/checking one connection needs only its first usable program.
+        return probeAgentAvailability(agent, ctx.get('subprocess'), process.platform, connection.executable, false)
       },
-      run({ connection, cwd, task, signal, checkGrant }) {
+      run({ connection, cwd, task, signal, checkGrant, onProgress }) {
         if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')
-        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant })
+        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant, onProgress })
       },
     },
     workspaceRegistry: () => ctx.get('workspaceRegistry'),
@@ -1041,7 +1083,7 @@ export function apply(ctx) {
       kind: args?.dryRun === true ? 'read' : 'execute',
       rawInput: args,
     }),
-    async execute(args, exec, { connection, cwd: workingDirectory, checkGrant } = {}) {
+    async execute(args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress } = {}) {
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
       }
@@ -1119,11 +1161,20 @@ export function apply(ctx) {
       let errHead = ''
       let errTail = ''
       let errTotal = 0
+      // Observation is optional and cannot affect execution. Only stdout counts
+      // as output; account and tool diagnostics often arrive on stderr.
+      let outputBytes = 0
+      const progress = connection && typeof onProgress === 'function' && ((text) => {
+        outputBytes += Buffer.byteLength(text)
+        try { onProgress({ at: Date.now(), bytes: outputBytes }) } catch { /* detached view */ }
+      })
+      if (progress) progress('')
       child.stdout?.setEncoding?.('utf8')
       child.stdout?.on('data', (chunk) => {
         const text = typeof chunk === 'string' ? chunk : String(chunk)
         if (text === '') return
         total += text.length
+        if (progress) progress(text)
         if (out.length < MAX_OUTPUT_CHARS) {
           const room = MAX_OUTPUT_CHARS - out.length
           out += text.length <= room ? text : text.slice(0, room)

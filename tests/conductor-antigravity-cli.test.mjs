@@ -787,6 +787,61 @@ test('Antigravity resolution handles both-inherit, both-override, whitespace tri
   assert.equal(persisted.bots.find(b => b.id === 'both-inherit').reasoningEffort, '   ')
 })
 
+test('navigation reports transient CLI work per binding across concurrent conversations', async t => {
+  let started
+  const { native, dir } = createHarness(t, {
+    onCli() {
+      const work = Promise.withResolvers()
+      started.resolve(work)
+      return work.promise
+    },
+  })
+  const create = async nickname => {
+    const { connection } = await native.command('cli-save', { agentId: 'antigravity', name: nickname })
+    const { bot } = await native.command('bot', { kind: 'cli', connectionId: connection.id, nickname })
+    const { sessionId } = await native.command('direct', { id: bot.id })
+    return { botId: bot.id, connectionId: connection.id, sessionId }
+  }
+  const a = await create('甲鱼'), b = await create('乙鱼')
+  const { bot } = await native.command('bot', { provider: 'p', model: 'm', nickname: '主管' })
+  const { room } = await native.command('create', { title: '审核', leadId: bot.id, memberIds: [a.botId] })
+  const poll = (ifRevision = '') => native.command('navigation', { ifRevision })
+  const idle = await poll()
+  assert.equal('cliActivity' in idle, false)
+  const before = Date.now()
+  const send = async (sessionId, text) => {
+    started = Promise.withResolvers()
+    const result = sendGroupMessage(native, sessionId, text)
+    const work = await Promise.race([started.promise, result])
+    assert.ok(work.resolve, 'expected a pending CLI dispatch')
+    return { ...work, result }
+  }
+  const first = await send(a.sessionId, '私人任务甲')
+  const second = await send(b.sessionId, '私人任务乙')
+  const group = await send(room.id, '@甲鱼 群任务')
+  const busy = await poll(idle.revision)
+  assert.deepEqual(busy.cliActivity.map(({ startedAt, ...binding }) => {
+    assert.ok(Number.isSafeInteger(startedAt) && startedAt >= before && startedAt <= Date.now())
+    return binding
+  }), [a, b, a].map(({ botId, connectionId }) => ({ botId, connectionId })))
+  assert.deepEqual(await poll(busy.revision), { unchanged: true })
+  assert.doesNotMatch(readFileSync(join(dir, 'groups.json'), 'utf8'), /"cliActivity"/)
+
+  await native.command('bot', { id: a.botId, kind: 'cli', nickname: '甲鱼', connectionId: b.connectionId })
+  const rebound = await poll(busy.revision)
+  assert.deepEqual(rebound.cliActivity, busy.cliActivity)
+  first.reject(Error('CLI 超时'))
+  await first.result
+  const afterFailure = await poll(rebound.revision)
+  assert.deepEqual(afterFailure.cliActivity, busy.cliActivity.slice(1))
+  second.resolve('已完成')
+  group.resolve('已完成')
+  await Promise.all([second.result, group.result])
+  const done = await poll(afterFailure.revision)
+  assert.ok(done.revision)
+  assert.equal('cliActivity' in done, false)
+})
+
 test('Antigravity probe abort race returns promptly and releases runningCli lock', async t => {
   let probeCalls = 0
   let probeImpl = () => new Promise(() => {}) // never resolves
@@ -838,6 +893,7 @@ test('Antigravity probe abort race returns promptly and releases runningCli lock
   assert.equal(elapsed < 1500, true, `expected prompt abort, took ${elapsed}ms`)
   assert.equal(probeCalls, 1)
   assert.match(abortReply, /cancelled by user|中止|取消/)
+  assert.equal('cliActivity' in await native.command('navigation'), false)
 
   // runningCli lock must have been released so the next dispatch succeeds immediately.
   probeImpl = async () => ({

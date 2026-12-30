@@ -59,6 +59,8 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.13.0 is available, enter `dsh-agent-conductor@0.13.0`. In the market's **Choose version** field, enter only `0.13.0`.
 
+**0.14.0** · Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
+
 **0.13.0** · [Add a local assistant](#add-a-cli-bot-to-a-group) without filling out a form. Send an optional test message to check for a reply. Saved CLI connections and advanced settings remain available.
 
 **0.12.0** · Recover one timed-out assignment, inspect a teammate’s result from the draft and return to the paragraph you were reading. [Walk through the changes](#track-a-round-and-review-a-delivery).
@@ -153,7 +155,11 @@ The native DSH composer supports attachments, file and session references, and S
 
 ## Track a round and review a delivery
 
-In 0.11.0, the group header counts replies to a multi-member mention or results returned for the current round of assignments. Revisions count once. Select a portrait to read that member’s status and result excerpt. Use the arrow beside the portraits for the full roster.
+**Who's still working?** Mention several members or ask the supervisor to delegate. Select the progress indicator in the group header or open **Group details → Status**. Choose a model or CLI teammate to see their task, elapsed time and latest output time. In narrow windows, choose **All members** to return to the list.
+
+Tasks needing your input appear first. The supervisor’s summary and individual assignments count separately. Only the latest attempt at each assignment counts. Work from an earlier round remains visible until it finishes. Select a portrait to read a member’s reply excerpt.
+
+**No recent output?** Check whether the member needs an answer or approval. If updates stop, wait for automatic reconnection or choose **Reconnect**. Reconnecting refreshes the status without sending another task.
 
 **When a Bot needs your input.** In DSH 0.4, select **Needs approval** in the middle column. Check the Bot, tool, reason and arguments above the composer before choosing **Allow once** or **Reject**. You can also open **View in DSH**. If the window cannot verify the full request, review it in the original DSH session. Each decision applies to one request. External CLI prompts remain separate.
 
@@ -229,7 +235,9 @@ You can also choose **Add local assistant** directly from **Add members**. If yo
 
 Commander runs the test in a temporary folder without attaching chat history, project rules or files. The tool's own account, settings and permissions still apply.
 
-**Can't find the tool?** Open **Add another tool → Get help** for the official guide, then **Search again**. If the tool is already installed, use **Choose program file** on supported versions of DSH Desktop or enter its full path. You can also start with a DSH model Bot.
+**Can't find the tool?** Search for it in **Add local assistant** and select **Help me set up**. Review the source, destination, permissions and expected changes. Choose **Open draft in DSH** or **Copy request** and send it when ready. The draft asks DSH to check existing installations first and wait for your confirmation before installing. Previewing it runs no commands. Return to the list after installation and select **Search again** if needed.
+
+**Several versions, or a program that moved?** Commander checks system commands, common installation folders and selected bundled tools. Pick the location you want. If an existing connection breaks, confirm the location change for all assistants sharing it. They keep their models, roles and history. You can still open the official guide, use **Choose program file** on supported versions of DSH Desktop or enter the full path. You can also start with a DSH model Bot.
 
 **Want two roles for one tool?** Next to the existing assistant, choose **… → Create another** and give it a different nickname, such as Scout. The two assistants share a connection and have separate roles, preferences and direct chats. Edit names, portraits and roles in **Bots**.
 
@@ -282,7 +290,7 @@ The default timeout is **30 minutes**. Choose **60** or **120 minutes** for long
 | Where do my messages go? | DSH stores the history. Tasks go to your configured model connection or CLI provider. [See how Commander handles data.](#data-and-verification) |
 | A model Bot needs clarification | Answer the question card beside the composer to resume the task. |
 | The summary arrived but one assignment failed | Open **Check missing results**. One-off retry is available for the latest round when the execution settings can be verified. If they changed or the older task did not record them, reassign it after checking the workspace. |
-| Delivery stalls or times out | Select **Retry → Retry failed deliveries** in the group header. The badge and retry button apply only to failed deliveries in the latest round. Earlier errors and partial replies stay in the chat. |
+| Delivery fails or times out | Select the member in **Group details → Status** and choose **Review failed delivery**. If several deliveries failed, retry just one or choose **Retry failed deliveries** for all eligible failures in the latest round. Earlier errors and partial replies stay in the chat. |
 | A Bot cannot read an image | Open **Retry → Edit Bot → Model and connection**. Choose a model that accepts images, save the Bot and retry. This changes the model in every chat with this Bot. To keep the current model, send text only. |
 | The model list won't load | Select **Reload models**. The form preserves your edits and saved binding. |
 | You have a legacy group | Use **Groups → Legacy groups to upgrade**. Find original messages and task cards in **Group details → Archived group history**. |

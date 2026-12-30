@@ -177,15 +177,17 @@ test('only the fixed image assets are served, with a safe image MIME type', asyn
   const dir = mkdtempSync(join(tmpdir(), 'conductor-assets-'))
   try {
     const atlas = Buffer.from('atlas fixture')
+    const extra = Buffer.from('additional CLI portraits')
     const captain = Buffer.from('captain fixture')
     const models = Buffer.from('model portraits fixture')
     mkdirSync(join(dir, 'models'))
     writeFileSync(join(dir, 'models', 'chibi.webp'), models)
     writeFileSync(join(dir, 'crew-atlas.webp'), atlas)
+    writeFileSync(join(dir, 'crew-extra.webp'), extra)
     writeFileSync(join(dir, 'captain.webp'), captain)
     writeFileSync(join(dir, 'private.txt'), 'private')
     const handler = createConductorHandler({ connection, store: createRunStore(), assetDirectory: pathToFileURL(`${dir}/`) })
-    for (const [name, expected] of [['crew-atlas.webp', atlas], ['captain.webp', captain], ['models/chibi.webp', models]]) {
+    for (const [name, expected] of [['crew-atlas.webp', atlas], ['crew-extra.webp', extra], ['captain.webp', captain], ['models/chibi.webp', models]]) {
       const res = makeRes()
       await handler(makeReq({ url: `/conductor/assets/${name}`, headers: { host: HOST } }), res, { principal: { kind: 'owner' } })
       assert.equal(res.statusCode, 200)

@@ -37,11 +37,20 @@ function capture(stream, tail = false) {
   return () => value
 }
 
-function classify(outcome, out, err, lang) {
+function classify(outcome, out, err, lang, agentId) {
   const text = stripVTControlCharacters(out).trim()
   const ok = outcome?.exitCode === 0 && !outcome.signal
   const exact = (lang === 'en' ? /^received[.!]?$/i : /^收到[。.!！]?$/).test(text)
-  const status = classifyDiagnostics(text + '\n' + stripVTControlCharacters(err), ok && exact && out.length <= limit)
+  const acknowledged = ok && exact && out.length <= limit
+  let diagnostics = stripVTControlCharacters(err)
+  if (acknowledged && agentId === 'codex') {
+    // Optional MCP servers can request sign-in even after a successful reply.
+    // Keep separate CLI errors, including an actual provider 401.
+    diagnostics = diagnostics.split(/\r?\n/)
+      .filter(line => !/\bcodex_mcp.*\bMCP server\b|\brmcp::transport::/i.test(line))
+      .join('\n')
+  }
+  const status = classifyDiagnostics(text + '\n' + diagnostics, acknowledged)
   if (!ok || status !== 'failed') return status
   return text ? 'unexpected' : 'empty'
 }
@@ -107,7 +116,7 @@ export function createAssistantTrial({
       const executable = await host.resolveExecutable(argv[0])
       if (typeof executable !== 'string' || !executable.trim()) return 'missing'
       if (platform === 'win32' && /\.(cmd|bat)$/i.test(executable)) return 'unsupported'
-      return { host, argv: [executable, ...argv.slice(1)] }
+      return { host, agentId: connection.agentId, argv: [executable, ...argv.slice(1)] }
     }
 
     try {
@@ -127,7 +136,7 @@ export function createAssistantTrial({
       if (outcome === 'timeout' || outcome === 'cancelled') return { status: outcome }
       child = null
       if (binding(data) !== ticket.snapshot) return { status: 'stale' }
-      return { status: classify(outcome, stdout(), stderr(), ticket.lang) }
+      return { status: classify(outcome, stdout(), stderr(), ticket.lang, result.agentId) }
     } catch (error) {
       return { status: signal?.aborted ? 'cancelled' : classifyDiagnostics([error?.code, error?.message].join(' ')) }
     } finally {
