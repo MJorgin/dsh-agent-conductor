@@ -26,13 +26,13 @@ import { createBotFactory, getBotCatalog } from './conductor-bots.js'
 import { PROVIDER_LOGO_IDS, providerLogoSpec, providerSvgXml } from './vendor/ds-bot/provider-logo-data.js'
 import { APPROVAL_WAIT_MS } from './conductor-approval.js'
 import { createNativeGroups } from './conductor-native.js'
-import { discoverCli, installPlan, resolveCliProgram } from './conductor-setup.js'
+import { discoverCli, installPlan, resolveCliLaunch } from './conductor-setup.js'
 import { createGroupBridge } from './conductor-bridge.js'
 
 export const name = 'dsh-agent-conductor'
 export const inject = ['tools', 'subprocess']
 
-const AGENTS = [
+export const AGENTS = [
   { id: 'codex', name: 'Codex', argv: ['codex', 'exec', '{task}'] },
   { id: 'claude-code', name: 'Claude Code', argv: ['claude', '-p', '{task}', '--output-format', 'text'] },
   { id: 'trae', name: 'TraeCode', argv: ['traecli', 'exec', '{task}'] },
@@ -43,7 +43,7 @@ const AGENTS = [
   { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'] },
   { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'] },
   { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'] },
-  { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'] },
+  { id: 'workbuddy', name: 'WorkBuddy', argv: ['codebuddy', '-p', '{task}'] },
   { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'] },
   { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'] },
 ].map(agent => {
@@ -309,23 +309,25 @@ function trialArgv(connection, task) {
  * subprocess service never shell-interprets argv, so .CMD/.BAT shims cannot be
  * launched at all — report that instead of a confusing spawn failure.
  */
-async function resolveArgv0(subprocess, agent, argv, platform = process.platform) {
+export async function resolveArgv0(subprocess, agent, argv, platform = process.platform, env, checkScript) {
   if (typeof subprocess.resolveExecutable !== 'function') return argv
-  let executable
+  let prefix
   try {
-    executable = await resolveCliProgram(agent, subprocess, argv[0], platform)
+    prefix = await resolveCliLaunch(agent, subprocess, argv[0], platform, { env, checkScript })
   } catch (error) {
+    if (error?.code === 'CLI_UNSUPPORTED') throw error
     if (error?.code === 'CLI_LOOKUP_UNAVAILABLE') throw new Error(`${agent.name} 暂时无法检查程序位置，请稍后重试。`)
     if (argv[0] !== agent.argv?.[0]) {
       throw Object.assign(Error(`未找到 ${agent.name} 可执行文件，请检查指定的程序位置。`), { code: 'CLI_PATH_MISSING' })
     }
     throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)
   }
+  const [executable] = prefix
   if (typeof executable !== 'string' || !executable.trim()) throw new Error(`${agent.name} 暂时无法检查程序位置，请稍后重试。`)
   if (platform === 'win32' && /\.(cmd|bat)$/i.test(executable)) {
     throw new Error(`${agent.name} 只提供了 Windows npm shim（${executable}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
   }
-  return [executable, ...argv.slice(1)]
+  return [...prefix, ...argv.slice(1)]
 }
 
 /* ------------------------------------------------------------------ */
@@ -1051,7 +1053,8 @@ export function apply(ctx) {
         // Keep the host receiver intact and use the same resolver for the
         // fixed, user-confirmed trial as for regular dispatch.
         return {
-          resolveExecutable: cmd => resolveCliProgram(AGENTS.find(item => item.argv[0] === cmd), host, cmd),
+          resolveExecutable: cmd => host.resolveExecutable(cmd),
+          resolveLaunch: (id, cmd, signal) => resolveCliLaunch(AGENTS.find(item => item.id === id), host, cmd, process.platform, { signal }),
           spawn: spec => host.spawn(spec),
         }
       },

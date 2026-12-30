@@ -2400,7 +2400,7 @@ window.__ModuleLoader__.load({
       kimi: 'https://moonshotai.github.io/kimi-code/en/guides/getting-started.html',
       qwen: 'https://github.com/QwenLM/qwen-code',
       copilot: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
-      workbuddy: 'https://www.workbuddy.cn/',
+      workbuddy: 'https://www.codebuddy.cn/docs/cli/quickstart',
       grok: 'https://x.ai/cli',
       omp: 'https://github.com/can1357/oh-my-pi',
     }

@@ -217,6 +217,8 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 
 **支持 13 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy、[Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）和 Antigravity CLI（`agy`）。
 
+**WorkBuddy** 支持[官方 CodeBuddy CLI](https://www.codebuddy.cn/docs/cli/quickstart)。安装后运行 `codebuddy`，输入 `/login` 完成登录。Windows 可使用原生程序，也可用 Node.js 启动 npm 包入口。原有 WorkBuddy 连接和手动指定的路径继续保留。感谢 [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/43) 提供复现步骤，感谢 [@DBrotkatze](https://github.com/MJorgin/dsh-agent-conductor/pull/44) 贡献修复和测试。
+
 **[Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) 权限**　在群聊和私聊中调用 Copilot Bot 时，指挥官不会附加 [`--allow-all-tools`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)。通过 `conductor_dispatch` 单独派遣 Copilot，或用独立 Python Skill 调用它时，会附加这个参数，工具可能无需逐次确认就能运行。请只在可信工作区使用这两种方式。实际权限还受本机配置和组织策略限制。
 
 ### 让 CLI 加入群聊

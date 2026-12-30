@@ -306,5 +306,34 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(probes[0][1].get("errors"), "replace")
 
 
+class WorkBuddyTests(unittest.TestCase):
+    def test_workbuddy_uses_official_codebuddy_cli(self):
+        cfg = dispatch.AGENTS["workbuddy"]
+        self.assertEqual(cfg["bin"], "codebuddy")
+        self.assertEqual(cfg["argv"], ["codebuddy", "-p", "{task}"])
+        self.assertIn("@tencent-ai/codebuddy-code", cfg["install"])
+
+
+    def test_windows_script_is_passed_to_node_instead_of_cmd(self):
+        root = r"C:\Tools With Spaces"
+        entry = root + r"\node_modules\@tencent-ai\codebuddy-code\bin\codebuddy"
+        node = r"C:\Program Files\nodejs\node.exe"
+        files = {"codebuddy.cmd": root + r"\codebuddy.cmd", "node.exe": node}
+        with mock.patch.object(dispatch.sys, "platform", "win32"), \
+                mock.patch.object(dispatch.shutil, "which", side_effect=files.get), \
+                mock.patch.object(dispatch.os.path, "isfile", side_effect=lambda f: f == entry):
+            args = dispatch.resolved_argv(dispatch.AGENTS["workbuddy"], ["codebuddy", "-p", "literal & task"])
+            self.assertEqual(args, [node, entry, "-p", "literal & task"])
+            files.pop("node.exe")
+            self.assertEqual(dispatch.windows_codebuddy({}), [])
+
+    def test_windows_prefers_native_and_accepts_legacy_only_as_a_fallback(self):
+        files = {"codebuddy.exe": r"C:\new\codebuddy.exe", "workbuddy.exe": r"C:\old\workbuddy.exe"}
+        with mock.patch.object(dispatch.shutil, "which", side_effect=files.get):
+            self.assertEqual(dispatch.windows_codebuddy({}), [files["codebuddy.exe"]])
+            del files["codebuddy.exe"]
+            self.assertEqual(dispatch.windows_codebuddy({}), [files["workbuddy.exe"]])
+
+
 if __name__ == "__main__":
     unittest.main()

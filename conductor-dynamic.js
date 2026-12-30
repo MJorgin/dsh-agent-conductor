@@ -23,7 +23,7 @@ return {
       { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'], install: 'npm i -g @moonshot-ai/kimi-code' },
       { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'], install: 'npm i -g @qwen-code/qwen-code' },
       { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
-      { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
+      { id: 'workbuddy', name: 'WorkBuddy', argv: ['codebuddy', '-p', '{task}'], install: 'npm i -g @tencent-ai/codebuddy-code（安装后运行 codebuddy 并执行 /login 登录）' },
       { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
       { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
     ]
@@ -123,9 +123,64 @@ return {
      * (Node's spawn does not apply Windows PATHEXT; .CMD/.BAT shims can never be
      * launched because the provider never shell-interprets argv).
      */
+    const findWindowsCodeBuddyScript = async shim => {
+      // Dynamic plugins are a single function body without local module imports.
+      let fs, path
+      try {
+        fs = await import('node:fs/promises')
+        path = (await import('node:path')).win32
+      } catch { return null } // Some hosts do not expose filesystem access.
+      const env = process.env || {}
+      const dirs = new Set()
+      function add(dir, child = '') {
+        const root = dir?.trim().replace(/^"|"$/g, '')
+        if (root && path.isAbsolute(root) && dirs.size < 64) dirs.add(path.join(root, child))
+      }
+      if (shim && /^(codebuddy|codebuddy-code|cbc)(?:\.cmd|\.ps1)?$/i.test(path.basename(shim))) add(path.dirname(shim))
+      add(env.APPDATA, 'npm')
+      add(env.ProgramFiles, 'nodejs')
+      add(env.ProgramW6432, 'nodejs')
+      for (const dir of (env.PATH ?? env.Path ?? '').split(';')) add(dir)
+      for (const dir of dirs) {
+        const candidate = path.join(dir, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy')
+        try {
+          if ((await fs.stat(candidate)).isFile()) return candidate
+        } catch (error) {
+          if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw Error('无法检查 CodeBuddy 安装目录')
+        }
+      }
+      return null
+    }
     const resolveArgv0 = async (subprocess, agent, argv) => {
-      if (typeof subprocess.resolveExecutable !== 'function') return argv
       const platform = typeof process !== 'undefined' ? process.platform : undefined
+      if (agent.id === 'workbuddy' && typeof subprocess.resolveExecutable === 'function') {
+        const lookup = async bin => {
+          try {
+            const path = await subprocess.resolveExecutable(bin)
+            if (typeof path === 'string' && path.trim()) return path
+          } catch (error) {
+            if (error.code === 'ENOENT' || /not found|cannot find|not installed|不存在|未找到|未安装/i.test(error.message)) return null
+          }
+          throw Error('无法检查 WorkBuddy 安装位置')
+        }
+        const native = exe => exe && (platform !== 'win32' || (/\.exe$/i.test(exe) && !/(?:^|[\\/])node\.exe$/i.test(exe)))
+        const primary = await lookup('codebuddy')
+        if (native(primary)) return [primary, ...argv.slice(1)]
+        if (platform === 'win32') {
+          const exe = await lookup('codebuddy.exe')
+          if (native(exe)) return [exe, ...argv.slice(1)]
+          const script = await findWindowsCodeBuddyScript(primary)
+          if (script) {
+            const node = await lookup('node')
+            if (!node || !/^(?:[a-z]:[\\/]|\\\\).*[\\/]node\.exe$/i.test(node)) throw Error('未找到启动 CodeBuddy 所需的 Node.js')
+            return [node, script, ...argv.slice(1)]
+          }
+        }
+        const legacy = await lookup('workbuddy')
+        if (native(legacy)) return [legacy, ...argv.slice(1)]
+        throw Error('未找到可用的 WorkBuddy。安装：' + agent.install)
+      }
+      if (typeof subprocess.resolveExecutable !== 'function') return argv
       let executable
       try {
         executable = await subprocess.resolveExecutable(argv[0])

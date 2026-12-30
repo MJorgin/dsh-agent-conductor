@@ -1,7 +1,7 @@
 // Local setup is a read-only operation. Candidate locations are fixed by the
 // plugin, and DSH's subprocess service validates every executable. No provider
 // command (including --version), shell, login file or model is involved.
-import { realpath } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 
@@ -12,7 +12,7 @@ const pathFor = platform => platform === 'win32' ? win32 : posix
 
 // The directory list is intentionally bounded. Never enumerate a workspace
 // (including node_modules/.bin), a package cache or the user's home directory.
-function* locations(agent, platform, home) {
+function* binaryLocations(agent, platform, home) {
   const bin = agent.argv[0]
   yield ['path', bin]
   if (!Object.hasOwn(guides, agent.id) || !/^[a-z0-9-]+$/.test(bin)) return
@@ -48,19 +48,78 @@ function* locations(agent, platform, home) {
   for (const dir of ['/usr/local/bin', '/usr/bin']) yield ['system', path.join(dir, bin)]
 }
 
+// An npm shim is not a program. Persist the selected package script, never
+// node.exe itself, so changing PATH cannot silently rebind a saved assistant.
+const codeBuddyScript = ['node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy']
+const scriptSuffix = /[\\/]node_modules[\\/]@tencent-ai[\\/]codebuddy-code[\\/]bin[\\/]codebuddy$/i
+const isScript = async file => (await stat(file)).isFile()
+
+function* locations(agent, platform, home, env) {
+  const bin = agent.argv[0]
+  const windowsBuddy = platform === 'win32' && agent.id === 'workbuddy'
+  if (windowsBuddy && win32.isAbsolute(bin) && scriptSuffix.test(bin)) {
+    yield ['path', bin, true]
+    return
+  }
+  yield* binaryLocations(agent, platform, home)
+  if (agent.id !== 'workbuddy' || bin !== 'codebuddy') return
+  if (windowsBuddy) {
+    yield ['path', 'codebuddy.exe']
+    // npm's Windows prefix need not be on the desktop host's PATH.
+    const dirs = new Map()
+    function add(dir, source, child = '') {
+      const root = dir?.trim().replace(/^"|"$/g, '')
+      if (!root || !win32.isAbsolute(root) || dirs.size >= 64) return
+      const path = root.startsWith('/') && process.platform !== 'win32' ? posix : win32
+      const script = path.join(root, child, ...codeBuddyScript)
+      if (!dirs.has(script.toLowerCase())) dirs.set(script.toLowerCase(), [source, script, true])
+    }
+    add(env.APPDATA, 'user', 'npm')
+    add(env.ProgramFiles, 'system', 'nodejs')
+    add(env.ProgramW6432, 'system', 'nodejs')
+    for (const dir of (env.PATH ?? env.Path ?? '').split(';')) add(dir, 'path')
+    yield* dirs.values()
+  }
+  yield* binaryLocations({ ...agent, argv: ['workbuddy'] }, platform, home)
+}
+
+async function codeBuddyLaunch(file, subprocess, signal, checkScript) {
+  if (!win32.isAbsolute(file)) return
+  const script = scriptSuffix.test(file) ? file
+    : /^(codebuddy|codebuddy-code|cbc)(?:\.cmd|\.ps1)?$/i.test(win32.basename(file))
+      ? win32.join(win32.dirname(file), ...codeBuddyScript) : null
+  if (!script || !await checkScript(script)) return
+  signal.throwIfAborted()
+  const node = await subprocess.resolveExecutable('node', undefined, signal)
+  if (typeof node !== 'string' || !win32.isAbsolute(node) || !/^node\.exe$/i.test(win32.basename(node))) return
+  return { script, node }
+}
+
 const labels = {
   zh: { path: '系统默认', app: '应用自带', user: '当前用户', system: '系统目录' },
   en: { path: 'Default', app: 'Bundled with app', user: 'Current user', system: 'System directory' },
 }
 
-async function lookup(agent, subprocess, { platform, home, lang, all, signal, candidates }) {
+async function lookup(agent, subprocess, { platform, home, lang, all, signal, candidates, env, checkScript }) {
   const seen = new Set()
   let unsupported, unknown = false
-  for (const [source, command] of locations(agent, platform, home)) {
+  for (const [source, command, script] of locations(agent, platform, home, env)) {
     signal.throwIfAborted()
-    let executable
+    let executable, node
     try {
-      executable = await subprocess.resolveExecutable(command, undefined, signal)
+      executable = script ? command : await subprocess.resolveExecutable(command, undefined, signal)
+      if (platform === 'win32' && agent.id === 'workbuddy' && typeof executable === 'string' && executable) {
+        // npm also writes extensionless and PowerShell shims. Never mistake
+        // any shim, or Node on its own, for the selected native CLI.
+        const name = win32.basename(executable)
+        if (!/\.exe$/i.test(name) || /^node\.exe$/i.test(name)) {
+          if (!script) unsupported ||= executable
+          const launch = await codeBuddyLaunch(executable, subprocess, signal, checkScript)
+          if (!launch) continue
+          executable = launch.script
+          node = launch.node
+        }
+      }
     } catch (error) {
       if (isMissing(error)) continue
       // A failed provider is not permission to choose a different program.
@@ -75,7 +134,7 @@ async function lookup(agent, subprocess, { platform, home, lang, all, signal, ca
       unsupported ||= executable
       continue
     }
-    if (!all) return { executable, status: pathFor(platform).isAbsolute(executable) ? 'available' : 'unknown', candidates }
+    if (!all) return { executable, ...(node && { node }), status: pathFor(platform).isAbsolute(executable) ? 'available' : 'unknown', candidates }
     if (!pathFor(platform).isAbsolute(executable)) {
       unknown = true
       break
@@ -102,7 +161,7 @@ async function lookup(agent, subprocess, { platform, home, lang, all, signal, ca
 }
 
 export async function discoverCli(agent, subprocess, {
-  platform = process.platform, home = homedir(), lang = 'zh', all = true, timeoutMs = 3000, signal,
+  platform = process.platform, home = homedir(), env = process.env, checkScript = isScript, lang = 'zh', all = true, timeoutMs = 3000, signal,
 } = {}) {
   const unknown = { status: 'unknown', candidates: [] }
   if (!subprocess?.resolveExecutable || signal?.aborted) return unknown
@@ -119,12 +178,26 @@ export async function discoverCli(agent, subprocess, {
     timer = setTimeout(() => controller.abort(), timeoutMs)
   })
   try {
-    const result = await Promise.race([lookup(agent, subprocess, { platform, home, lang, all, signal: stop, candidates }), timeout])
+    const result = await Promise.race([lookup(agent, subprocess, { platform, home, lang, all, signal: stop, candidates, env, checkScript }), timeout])
     return signal?.aborted ? unknown : result
   } finally {
     clearTimeout(timer)
     controller.abort()
   }
+}
+
+// Trials, previews and dispatch use the same validated argv prefix. Shell
+// wrappers are never run, and an explicit path never searches other prefixes.
+export async function resolveCliLaunch(agent, subprocess, command, platform = process.platform, options = {}) {
+  if (platform !== 'win32' || agent?.id !== 'workbuddy') {
+    return [await resolveCliProgram(agent, subprocess, command, platform)]
+  }
+  const target = { ...agent, argv: [command] }
+  const { executable, node, status } = await discoverCli(target, subprocess, { ...options, platform, all: false })
+  if (status === 'available') return node ? [node, executable] : [executable]
+  if (status === 'unsupported') throw Object.assign(Error('未找到可用的 CodeBuddy 程序，请检查 Node.js 和官方 CLI。'), { code: 'CLI_UNSUPPORTED' })
+  if (status === 'missing') throw Error('program not found on PATH or in known locations')
+  throw Object.assign(Error('program lookup unavailable'), { code: 'CLI_LOOKUP_UNAVAILABLE' })
 }
 
 // The normal PATH success case costs exactly one host lookup. An explicit
@@ -154,7 +227,7 @@ const guides = {
   qwen: { url: 'https://github.com/QwenLM/qwen-code', npm: '@qwen-code/qwen-code' },
   copilot: { url: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
     npm: '@github/copilot', winget: 'GitHub.Copilot' },
-  workbuddy: { url: 'https://www.workbuddy.cn/' },
+  workbuddy: { url: 'https://www.codebuddy.cn/docs/cli/quickstart', npm: '@tencent-ai/codebuddy-code' },
   grok: { url: 'https://x.ai/cli' },
   omp: { url: 'https://github.com/can1357/oh-my-pi', brew: 'can1357/tap/omp', bun: '@oh-my-pi/pi-coding-agent' },
 }
@@ -168,7 +241,11 @@ export function installPlan(agent, platform, lang) {
   let source = new URL(url).hostname
   let command = ''
   let location = say('先在官方安装说明中确认位置', 'Confirm the destination in the official instructions first')
-  if (npm && (platform === 'darwin' || platform === 'linux')) {
+  if (agent.id === 'workbuddy' && platform === 'win32') {
+    source = 'npm · ' + npm
+    command = 'npm install --global ' + npm
+    location = say('当前用户的 npm 全局目录', 'Current user’s global npm directory')
+  } else if (npm && (platform === 'darwin' || platform === 'linux')) {
     source = 'npm · ' + npm
     command = 'npm install --global --prefix "$HOME/.local" ' + npm
     location = '~/.local/bin/' + bin
@@ -195,7 +272,12 @@ export function installPlan(agent, platform, lang) {
     steps = say('在官网选择 CLI 和 ' + os + '。先核对安装脚本和保存位置，安装后查找 agy。',
       'Choose CLI and ' + os + ' on the official site. Review the installer and destination, then look for agy.')
   }
-  if (platform === 'win32') {
+  if (agent.id === 'workbuddy') {
+    steps += say('安装后运行 codebuddy，输入 /login 登录。', ' Run codebuddy and enter /login after installation.')
+    if (platform === 'win32') {
+      steps += say('指挥官会查找原生程序，或用 Node.js 启动官方脚本。', ' Commander can use the native program or launch the official script with Node.js.')
+    }
+  } else if (platform === 'win32') {
     steps += say('请选择原生 .exe 程序，无法直接启动 .cmd 或 .bat。', ' Use a native .exe file. The host cannot launch .cmd or .bat files directly.')
   }
   const permission = say('使用当前用户权限。需要提权时先停止。', 'Use the current account and stop if elevation is required.')

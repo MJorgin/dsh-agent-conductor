@@ -217,6 +217,8 @@ The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/
 
 Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
 
+**WorkBuddy** uses the official [CodeBuddy CLI](https://www.codebuddy.ai/docs/cli/quickstart). After installation, run `codebuddy` and enter `/login`. On Windows, Commander can launch the native executable or use Node.js to open the npm package entry. Existing WorkBuddy connections and custom paths are preserved. Thanks to [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/43) for the report and [@DBrotkatze](https://github.com/MJorgin/dsh-agent-conductor/pull/44) for the fix and tests.
+
 **[Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) permissions** · Commander omits [`--allow-all-tools`](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) for Copilot Bots in group and direct chats. Standalone Copilot runs through `conductor_dispatch` or the Python Skill include this flag, which can allow tools to run without individual approval. Use these modes only in trusted workspaces. Local settings and organization policies still apply.
 
 ### Add a CLI Bot to a group
