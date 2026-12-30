@@ -448,3 +448,102 @@ test('the hard ceiling still ends a delivery that runs forever', async t => {
   assert.match(output, /投递失败：投递超时/)
   assert.match(output, /仍未结束/)
 })
+
+// Exercise the real inbox, individual DSH sessions and receipt projections.
+async function team(t, respond) {
+  const calls = []
+  const context = await harness(t, { behaviour: ({ emit, message, sessionId, native }) => {
+    const text = message.content.map(b => b.text).join('\n')
+    const stage = text.match(/\[Commander:(\w+)\]/)?.[1]
+    const id = text.match(/\[Receipt:\w+\]/)?.[0]
+    calls.push({ stage, text, sessionId, nested: native.inWorkflow(sessionId) })
+    if (respond?.({ stage, text, emit, id })) return
+    reply(emit, stage === 'review' ? 'PASS\n核对了两项出处\n' + id : stage || '普通回复')
+  } })
+  const { native, room } = context
+  const cmd = (action, data = {}) => native.command(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...data })
+  const add = async nickname => (await native.command('bot', { provider: 'p', model: 'm', nickname })).bot.id
+  const executorId = await add('撰稿')
+  const reviewerId = await add('校对')
+  await cmd('members', { ids: [executorId, reviewerId] })
+  const mode = { burger: true, potato: true, executorId, reviewerId }
+  await cmd('collaboration', { collaboration: mode })
+  const view = async () => (await cmd('view')).room
+  return { ...context, calls, cmd, mode, view }
+}
+
+test('one-off choices never rewrite room defaults and explicit recipients win', async t => {
+  const { cmd, send, message, calls, mode, view } = await team(t)
+  const { prefix } = await cmd('collaboration-prepare', { collaboration: { potato: true } })
+  assert.match(await send([message('a', prefix + '方案')]), /potato/)
+  assert.doesNotMatch(calls[0].text, /【本次/)
+  assert.match(await send([message('b', prefix + '再次发送')]), /标记已失效/)
+  await send([message('c', '@主管 单独说明')])
+  await send([message('d', '@撰稿 单独说明')])
+  assert.deepEqual(calls.map(e => e.stage), ['potato', undefined, undefined])
+  assert.equal((await view()).collaboration.executorId, mode.executorId)
+  await assert.rejects(cmd('remove', { id: mode.executorId }), /更换汉堡分工/)
+  await assert.rejects(cmd('lead', { id: mode.reviewerId }), /更换汉堡分工/)
+  await assert.rejects(cmd('collaboration', { expectedEpoch: 'old' }), /项目关联/)
+})
+
+test('admitted modes bind three sessions even if the default changes, and do not replay', async t => {
+  const { room, cmd, send, native, message, calls, view } = await team(t)
+  const m = message('first', '提交一页报告')
+  native.event(room.id, { type: 'agent/inbox/spliced', data: { inserted: [m] } })
+  await cmd('collaboration', { collaboration: {} })
+  await send([m])
+  assert.equal(new Set(calls.map(e => e.sessionId)).size, 3)
+  assert.ok(calls.every(e => e.nested))
+  const data = await view()
+  assert.equal(data.workflow.state, 'passed')
+  assert.equal(data.workflow.entries, undefined)
+  assert.equal(data.recentDeliveries[0].workflow.bites, 3)
+  const detail = await cmd('collaboration-view', { workflowId: data.workflow.id })
+  assert.equal(detail.workflow.entries.length, 6)
+  assert.doesNotMatch(JSON.stringify(detail), /assignmentKey|requestId|contextId|binding/)
+  await send([m])
+  assert.equal(calls.length, 6)
+  await send([message('ordinary', '这次呢')])
+  assert.equal(calls.at(-1).stage, undefined)
+})
+
+test('tool preambles, yielded turns and empty finals are never review evidence', async t => {
+  for (const kind of ['empty', 'tool', 'yielded']) {
+    const { send, message, view } = await team(t, ({ stage, emit, id }) => {
+      if (stage !== 'review') return
+      emit('assistant/message', { message: { content: [{ type: 'text', text: 'PASS\n核实\n' + id }] } })
+      if (kind === 'tool') {
+        emit('tool/call', { callId: 'test' })
+        emit('tool/result', { callId: 'test' })
+      }
+      if (kind === 'empty') emit('assistant/message', { message: { content: [] } })
+      emit('turn/end', { reason: { kind: kind === 'yielded' ? kind : 'completed' } })
+      return true
+    })
+    await send([message('check', '检查状态')])
+    const data = await view()
+    assert.equal(data.workflow.state, 'interrupted')
+    assert.equal(data.recentDeliveries.length, 0)
+  }
+})
+
+test('missing materials resume only on explicit send and retain task identity', async t => {
+  const { send, message, cmd, view, calls } = await team(t, ({ stage, emit, text }) => {
+    if (stage === 'plan' && !text.includes('已补齐')) {
+      reply(emit, 'NEED_INPUT\n请补充名额表')
+      return true
+    }
+  })
+  await send([message('first', '策划下周会议')])
+  const { workflow } = await view()
+  assert.equal(workflow.state, 'input')
+  const { prefix } = await cmd('collaboration-prepare', { continueId: workflow.id, revision: workflow.revision })
+  assert.equal(calls.length, 2)
+  await send([message('second', prefix + '已补齐，90席')])
+  assert.match(calls.at(-1).text, /策划下周会议[\s\S]+已补齐/)
+  const next = (await view()).workflow
+  assert.equal(next.taskId, workflow.taskId)
+  assert.equal(next.state, 'passed')
+  await assert.rejects(cmd('collaboration-prepare', { continueId: workflow.id, revision: 1 }), /进度已更新/)
+})

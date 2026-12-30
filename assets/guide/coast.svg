@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="coast" viewBox="0 0 410 380" preserveAspectRatio="none" fill="none" aria-hidden="true">
+<style>
+svg {--bird:#6bb4d3;--shoal:#92d6d6;--water:#a5dee7;--shore:#fffffc;--sand:#f4fbff}
+#gold:target ~ * {--bird:#d8a053;--shoal:#b2d6c4;--water:#a4dce5;--shore:#fffdf6;--sand:#fff6df}
+</style>
+<g id="gold"/><g id="blue"/>
+
+ <g fill="#fff" opacity=".88">
+  <path d="M-15 68q14-16 31-11c4-30 48-29 51 0q25-7 32 11Z"/>
+  <path d="M289 98q5-14 24-13c4-26 35-33 51-12q16-6 25 9 20-1 28 16Z"/>
+ </g>
+ <g stroke="var(--bird)" stroke-width="2.5" stroke-linecap="round"><path d="M271 47q7-4 14 3 2-8 12-10M304 56q5-3 9 2 2-6 8-7M83 96q7-3 13 4 3-8 12-8"/></g>
+ <path fill="var(--shoal)" d="M0 201Q28 177 50 199Q66 191 95 210H0M410 187Q383 168 365 197Q345 187 306 210H410"/>
+ <path fill="var(--water)" d="M0 208q68 3 172 0t238 0V328H0"/>
+ <g transform="translate(21,169)"><path d="M1 36h39l-9 10H7" fill="#4d98c6"/><path d="M24 0v33H5Z" fill="white"/><path d="M27 12v21h12Z" fill="#ff995a"/></g>
+ <g transform="translate(381,153)"><path d="M-11 55-6 12h12l6 43Z" fill="white"/><path d="M-9 30h17L7 20H-7M-10 41h20l1 9h-22M-11 8 0-1 11 8Z" fill="#f18d61"/><path d="M-7 9H7v5H-7Z" fill="#3f79a8"/></g>
+ <g stroke="white" stroke-width="3" stroke-linecap="round" opacity=".72"><path d="M9 221h32m4 0h5m-17 18h48m238-14h26m7 0h10m-16 21h50"/></g>
+ <path fill="var(--shore)" d="M0 240Q20 237 51 258Q93 271 138 256T244 259Q280 274 334 249Q366 236 410 253V380H0Z"/>
+ <path fill="var(--sand)" d="M0 257Q24 246 74 266T185 265Q252 282 323 263Q378 242 410 265V380H0Z"/>
+</svg>

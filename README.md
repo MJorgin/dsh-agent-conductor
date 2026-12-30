@@ -133,6 +133,20 @@ Summarize the evidence and what we should test next in separate paragraphs.
 
 **Upgrading from 0.9.2 or earlier**  ·  Previous versions didn't record the project for every turn. Existing group history stays visible, but workers start fresh on the first upgrade. Resend any unfinished work after checking the folder. Direct chats, Bot profiles and saved workspace rules are preserved.
 
+### Try collaboration modes locally · 0.15.0 preview
+
+This walkthrough is for the unreleased local build. Open **? → Quick start** and try the event example. Change the venue from 180 seats to 90 and see why the recommendation changes. The example sends no messages and uses no model or CLI. The original tutorial is under **How do I assign tasks in a group?**
+
+Groups start in **Standard** mode. Set a default when creating a group or in **Group details → Settings**. For a single request, open **Collaboration for this task** in the composer and choose **Use for this task**. An explicit `@` mention takes priority.
+
+- **Burger** · Three separate Bots plan, produce and review the work. They can all use the same model.
+- **Potato** · One model Bot can compare two samples when the choice matters, explain the trade-off and check the result.
+- **Burger + Potato** · The team compares options before drafting. The reviewer checks the current draft against the original request and waits for missing evidence before approving it.
+
+In Burger mode, a CLI can produce the draft. It skips the sample stage. Automatic rework requires **Allow automatic CLI revisions** in that group. The planner and reviewer must be model Bots.
+
+Potato mode is an independent Commander adaptation of [the Pstack skill `poteto-mode` by Lauren Tan (@poteto)](https://github.com/cursor/plugins/blob/af458a9b16b38f5777f6961c27cd628910380dfa/pstack/skills/poteto-mode/SKILL.md). It does not invoke MJ-Pstack.
+
 ### Who replies?
 
 Type `@` and choose **Select multiple**, or click the recipients in the composer. Search by name or role, check several Bots in the same list and choose **Update draft**. Press Esc to cancel. **Clear selection** restores the supervisor. You still decide when to send.

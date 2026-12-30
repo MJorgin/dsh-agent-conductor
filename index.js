@@ -79,6 +79,16 @@ const ASSETS = Object.freeze({
   '/assets/crew-extra.webp': 'crew-extra.webp',
   '/assets/captain.webp': 'captain.webp',
   '/assets/models/chibi.webp': 'models/chibi.webp',
+  '/assets/modes/bite-0.svg': 'modes/bite-0.svg',
+  '/assets/modes/bite-1.svg': 'modes/bite-1.svg',
+  '/assets/modes/bite-2.svg': 'modes/bite-2.svg',
+  '/assets/modes/bite-3.svg': 'modes/bite-3.svg',
+  '/assets/modes/burger.svg': 'modes/burger.svg',
+  '/assets/modes/potato.svg': 'modes/potato.svg',
+  '/assets/modes/both.svg': 'modes/both.svg',
+  '/assets/guide/captain.svg': 'guide/captain.svg',
+  '/assets/guide/potato.svg': 'guide/potato.svg',
+  '/assets/guide/coast.svg': 'guide/coast.svg',
 })
 const CLIENT_FILES = Object.freeze({
   '/client.css': new URL('./client.css', import.meta.url),
@@ -823,7 +833,7 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         res.writeHead(200, {
           ...headers,
           'content-type': route === '/client.css' ? 'text/css; charset=utf-8' :
-            clientPath ? 'text/javascript; charset=utf-8' : 'image/webp',
+            clientPath ? 'text/javascript; charset=utf-8' : route.endsWith('.svg') ? 'image/svg+xml' : 'image/webp',
           'content-length': body.length,
           'x-content-type-options': 'nosniff',
         })
@@ -1141,6 +1151,7 @@ export function apply(ctx) {
       rawInput: args,
     }),
     execute: withCodexApproval(ctx, async (args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress, confirmedCodexCwd } = {}) => {
+      if (native.inWorkflow(exec.agent?.id)) throw Error('协作期间不能额外派发 CLI 任务')
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
       }

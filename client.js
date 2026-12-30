@@ -58,6 +58,9 @@ window.__ModuleLoader__.load({
     }
 
     const GROUP_EN = {
+      '三位 Bot 都会收到任务。通常分 6 步，返工会增加调用。': 'All three Bots receive the task. Usually six steps, with additional calls for revisions.',
+      '三位 Bot 都会收到任务。通常分 4 步，返工会增加调用。': 'All three Bots receive the task. Usually four steps, with additional calls for revisions.',
+      '要求已变化，尚未执行的步骤已停止，请按最新补充继续。': 'Requirements changed. Pending steps stopped. Continue with the latest updates.',
       "状态": "Status",
       "正在启动": "Starting",
       "正在执行": "Working",
@@ -692,6 +695,77 @@ window.__ModuleLoader__.load({
       "群成员": "Group members",
       "正在回复": "Replying",
       "添加成员": "Add members",
+      "群默认协作方式": "Default collaboration",
+      "本次协作方式": "Collaboration for this task",
+      "本次": "This task",
+      "本次协作": "Task mode",
+      "点名优先": "Mentions first",
+      "仅本次使用": "Use for this task",
+      "沿用群默认": "Use group default",
+      "等你发送后才开始。删除草稿开头的标记即可恢复群默认。": "Starts when you send. Remove the marker at the start of the draft to restore the group default.",
+      "已点名成员，优先按点名发送。清除点名后才能应用协作方式。": "Mentions take priority. Clear them before applying a collaboration mode.",
+      "仅本次继续原任务": "Continue the previous task",
+      "正在准备…": "Preparing…",
+      "未能更新协作方式，请重试。": "Could not update the collaboration mode. Try again.",
+      "当前 DSH 版本不能安全更新这份草稿。": "This DSH version cannot safely update this draft.",
+      "请选择协作方式": "Choose a collaboration mode.",
+      "请先选择一位模型 Bot 担任主管": "Choose a model Bot as supervisor first.",
+      "汉堡需要三位不同的 Bot，策划和验收须由模型 Bot 担任": "Burger needs three different Bots. The planner and reviewer must be model Bots.",
+      "没有收到完整的文字结果": "No complete text response was received.",
+      "结果超过 2 万字，无法完整核对，请缩小范围或拆分任务": "The result exceeds 20,000 characters. Narrow the scope or split the task for a complete review.",
+      "上次协作中断，请先核对已交付的内容和外部执行情况。": "The previous run was interrupted. Check the delivered work and any external actions before continuing.",
+      "协作进度已更新，请查看最新消息": "Progress has changed. Check the latest message.",
+      "协作成员连接已变化，请检查 Bot 配置": "A member’s connection changed. Check the Bot settings.",
+      "原任务或成员已变化，请重新发送完整要求": "The original task or team changed. Send the full requirements again.",
+      "请刷新当前群聊": "Refresh this group chat.",
+      "未找到这次协作": "This collaboration could not be found.",
+      "进度已更新，请确认最新要求": "Progress has changed. Check the latest requirements.",
+      "最多补充 5 次，每次 1 至 2000 字": "You can add up to five notes of 1 to 2,000 characters each.",
+      "本次协作进行中，结束后再修改成员或协作方式": "Wait for this task to finish before changing members or the collaboration mode.",
+      "请先在群设置中更换汉堡分工或关闭汉堡模式": "Reassign the Burger roles or turn off Burger mode in group settings first.",
+      "项目、任务或成员已变化，请核对后重新发起": "The project, task or team changed. Check the details before starting again.",
+      "本次协作标记已失效，请重新选择协作方式": "The draft marker has expired. Choose a collaboration mode again.",
+      "原任务已变化，请刷新后重试": "The original task changed. Refresh and try again.",
+      "请写下本次任务要求": "Enter the instructions for this task.",
+      "请先查看原协作进度": "Check the original task’s progress first.",
+      "成员已变化，请核对协作分工": "The team changed. Check the assigned roles.",
+      "本机助手仅支持文字，请粘贴必要内容或改选模型 Bot 执行": "Local assistants accept text only. Paste the relevant text or select a model Bot to execute.",
+      "本次结果未包含最新补充。": "This result does not include your latest note.",
+      "交稿时收到了新要求，请按最新补充继续。": "A new request arrived during submission. Continue with the latest note.",
+      "返工后稿件没有变化，已停止自动重试。": "The draft did not change. Automatic retries have stopped.",
+      "要求或稿件已有变化，旧稿的验收不再适用。": "The requirements or draft changed. The previous review no longer applies.",
+      "请补充验收资料": "Provide the materials needed for review.",
+      "缺少明确结论或核验依据，请查看验收记录。": "The conclusion or evidence is missing. Check the review record.",
+      "普通": "Standard",
+      "汉堡": "Burger",
+      "土豆姐": "Potato",
+      "汉堡 + 土豆姐": "Burger + Potato",
+      "汉堡模式": "Burger mode",
+      "土豆姐模式": "Potato mode",
+      "三位 Bot 分别负责策划、执行和验收，可用同一模型。": "Three Bots plan, execute and review. They can share a model.",
+      "遇到分歧先比较小样，再验证成品。": "Compare samples when options differ, then check the result.",
+      "参考 Pstack · 指挥官独立适配": "Adapted independently by Commander from Pstack",
+      "策划": "Planner",
+      "执行": "Executor",
+      "验收": "Reviewer",
+      "验收时机": "Review timing",
+      "边做边审": "During the work",
+      "交稿后审": "After submission",
+      "先用土豆姐": "Use Potato for now",
+      "调整成员": "Change members",
+      "请先选择一位模型 Bot 担任主管。": "Choose a model Bot as supervisor first.",
+      "还差 2 位成员，至少一位须是模型 Bot。": "Add two more members, including at least one model Bot.",
+      "还差 1 位模型 Bot 负责验收。": "Add one model Bot to review the work.",
+      "还差 1 位成员负责执行，可用本机助手。": "Add one more member to execute. A local assistant can do this.",
+      "请选择不同的 Bot 负责执行和验收。": "Choose different Bots to execute and review.",
+      "CLI 跳过小样，交稿后验收。仅在本群已允许 CLI 自动返工时才能再交稿。": "A CLI skips samples and is reviewed after submission. Further drafts require automatic CLI revisions to be enabled in this group.",
+      "群头像跟随已保存的协作方式。本次任务单独切换时，头像不变。": "The group avatar follows the saved default. Changing one task leaves it unchanged.",
+      "保存协作方式": "Save collaboration",
+      "尚未保存": "Not saved",
+      "已保存群默认协作方式": "Default collaboration saved",
+      "请先在群设置中调整汉堡分工或关闭汉堡模式。": "Reassign the Burger roles or turn off Burger mode in group settings first.",
+      "选 3 位或更多成员，其中至少 2 位是模型 Bot。": "Choose at least three members, including two model Bots.",
+      "下一步可调整协作方式。": "You can change the mode in the next step.",
       "加入本群": "Add to group",
       "＋ 添加成员": "+ Add members",
       "群记录": "Group activity",
@@ -1791,6 +1865,94 @@ window.__ModuleLoader__.load({
         ...ordered.slice(0, 3).map(bot => h(BotAvatar, { key: bot.id, bot, size })))
     }
 
+    const collaborationIcon = value => value?.burger ? value.potato ? 'both' : 'burger' : value?.potato ? 'potato' : ''
+    const collaborationLabel = value => t(({ both: '汉堡 + 土豆姐', burger: '汉堡', potato: '土豆姐' })[collaborationIcon(value)] || '普通')
+    const collaborationTitle = room => collaborationIcon(room.collaboration) ? room.title + ' · ' + collaborationLabel(room.collaboration) : room.title
+
+    // Keep speaker, progress and recipient portraits independent of the group's default.
+    function CollaborationAvatar({ room, size = 28, iconSize = size }) {
+      const icon = collaborationIcon(room.collaboration)
+      return icon
+        ? h('img', { className: 'dshc-collaboration-avatar', width: iconSize, height: iconSize,
+          src: '/conductor/assets/modes/' + icon + '.svg', alt: collaborationLabel(room.collaboration), title: collaborationTitle(room) })
+        : h(AvatarStack, { members: room.members, leadId: room.leadId, size })
+    }
+
+    function collaborationRoster(members, leadId) {
+      const team = members.filter(item => item.id !== leadId)
+      const reviewers = team.filter(item => item.kind !== 'cli')
+      // If only one model remains, reserve it for review.
+      const executors = reviewers.length > 1 ? team : team.filter(item => item.kind === 'cli')
+      return { reviewers, executors }
+    }
+
+    function collaborationDefaults(value, members, leadId) {
+      const mode = { burger: Boolean(value?.burger), potato: Boolean(value?.potato) }
+      if (!mode.burger) return mode
+      const { reviewers, executors } = collaborationRoster(members, leadId)
+      const preferredReviewer = reviewers.find(item => item.id === value.reviewerId)
+      const executor = executors.find(item => item.id === value.executorId) ||
+        executors.find(item => item !== preferredReviewer && item.kind !== 'cli') ||
+        executors.find(item => item !== preferredReviewer)
+      const reviewer = preferredReviewer && preferredReviewer !== executor ? preferredReviewer : reviewers.find(item => item !== executor)
+      const timing = executor?.kind === 'cli' || value.timing === 'final' ? 'final' : 'live'
+      return { ...mode, executorId: executor?.id || '', reviewerId: reviewer?.id || '', timing }
+    }
+
+    function collaborationError(value, members, leadId) {
+      if (!value?.burger && !value?.potato) return ''
+      if (!members.some(item => item.id === leadId && item.kind !== 'cli')) return t('请先选择一位模型 Bot 担任主管。')
+      if (!value.burger) return ''
+      if (members.length === 1) return t('还差 2 位成员，至少一位须是模型 Bot。')
+      const { reviewers, executors } = collaborationRoster(members, leadId)
+      if (!reviewers.length) return t('还差 1 位模型 Bot 负责验收。')
+      if (!executors.length) return t('还差 1 位成员负责执行，可用本机助手。')
+      if (value.executorId === value.reviewerId || !reviewers.some(item => item.id === value.reviewerId) ||
+          !executors.some(item => item.id === value.executorId)) return t('请选择不同的 Bot 负责执行和验收。')
+      return ''
+    }
+
+    function collaborationSwitch(key, checked, hint, onClick, size = 36) {
+      const title = t(key === 'burger' ? '汉堡模式' : '土豆姐模式')
+      return h('button', { type: 'button', role: 'switch', className: 'dshc-collaboration-switch',
+        name: key, 'aria-checked': checked, 'aria-label': title, onClick },
+      h('img', { src: '/conductor/assets/modes/' + key + '.svg', alt: '', width: size, height: size }),
+      h('span', null, h('strong', null, title), h('small', null, hint)), h('i', { 'aria-hidden': true }))
+    }
+
+    function CollaborationPicker({ value, onChange, members, leadId, compact = false, onInvite }) {
+      const mode = collaborationDefaults(value, members, leadId)
+      const error = collaborationError(mode, members, leadId)
+      const lead = members.find(item => item.id === leadId && item.kind !== 'cli')
+      const { reviewers, executors } = collaborationRoster(members, leadId)
+      const change = patch => onChange(collaborationDefaults({ ...mode, ...patch }, members, leadId))
+      const cli = executors.some(bot => bot.id === mode.executorId && bot.kind === 'cli')
+      const toggle = (key, hint) => collaborationSwitch(key, mode[key], t(hint), () => change({ [key]: !mode[key] }), compact ? 30 : 36)
+      // Choosing the other role swaps the two models in a single action.
+      const role = (key, other, label, options) => h('label', null, t(label),
+        h('select', { name: key, value: mode[key], 'aria-label': t(label), onChange: event => {
+          const id = event.target.value
+          change({ [key]: id, ...(id === mode[other] && { [other]: mode[key] }) })
+        } }, ...options.map(bot => option(bot.id, botLabel(bot) + (bot.kind === 'cli' ? ' · CLI' : '')))))
+      return h('div', { className: 'dshc-collaboration-picker', 'data-compact': compact || undefined },
+        toggle('burger', '三位 Bot 分别负责策划、执行和验收，可用同一模型。'),
+        toggle('potato', '遇到分歧先比较小样，再验证成品。'),
+        mode.potato && h('small', null, t('参考 Pstack · 指挥官独立适配')),
+        error && h('div', { className: 'dshc-collaboration-help' },
+          h('p', { role: 'status' }, error),
+          onInvite && h('button', { type: 'button', className: 'dshc-text-btn', onClick: onInvite }, t(members.length < 8 ? '添加成员' : '调整成员')),
+          lead && h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => change({ burger: false, potato: true }) }, t('先用土豆姐'))),
+        mode.burger && !error && h('div', { className: 'dshc-collaboration-roles' },
+          h('div', null, t('策划'), h('strong', null, botLabel(lead), ' · ', t('主管'))),
+          role('executorId', 'reviewerId', '执行', executors),
+          role('reviewerId', 'executorId', '验收', reviewers),
+          cli ? h('small', null, t('CLI 跳过小样，交稿后验收。仅在本群已允许 CLI 自动返工时才能再交稿。'))
+            : h('label', null, t('验收时机'), h('select', { name: 'timing', value: mode.timing, 'aria-label': t('验收时机'),
+              onChange: event => change({ timing: event.target.value }) }, option('live', t('边做边审')), option('final', t('交稿后审')))),
+          h('small', null, t(cli || mode.timing === 'final' ? '三位 Bot 都会收到任务。通常分 4 步，返工会增加调用。'
+            : '三位 Bot 都会收到任务。通常分 6 步，返工会增加调用。'))))
+    }
+
     function BotPicker({ bots, selected, onPick, label, limit, searchable = false }) {
       const [query, setQuery] = React.useState('')
       const needle = query.trim().toLowerCase()
@@ -2131,7 +2293,7 @@ window.__ModuleLoader__.load({
         notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice))
     }
 
-    function CreateRoom({ spaces, bots, connections, cliAgents, legacy, initialTitle = '', initialMemberId, run, saveBot, close, notice }) {
+    function CreateRoom({ spaces, bots, connections, cliAgents, legacy, initialTitle = '', initialMemberId, initialCollaboration, run, saveBot, close, notice }) {
       const [step, setStep] = React.useState(legacy ? 'review' : 'members')
       const [leadId, setLead] = React.useState('')
       const [members, setMembers] = React.useState(initialMemberId ? [initialMemberId] : [])
@@ -2142,6 +2304,7 @@ window.__ModuleLoader__.load({
       const [workspaceId, setWorkspace] = React.useState('')
       const [addingBot, setAddingBot] = React.useState(null)
       const [changingLead, setChangingLead] = React.useState(false)
+      const [mode, setMode] = React.useState(initialCollaboration)
       const imported = legacy?.ids || []
       const roster = [...new Set([...imported, ...members, leadId].filter(Boolean))]
       const profiles = roster.map(id => bots.find(bot => bot.id === id)).filter(Boolean)
@@ -2149,6 +2312,9 @@ window.__ModuleLoader__.load({
       const leadOptions = (legacy || (step === 'review' && !pickedLeads.length)) && roster.length < 8
         ? bots.filter(bot => bot.kind !== 'cli') : pickedLeads
       const lead = bots.find(bot => bot.id === leadId)
+      const collaboration = collaborationDefaults(mode, profiles, leadId)
+      const modeError = collaborationError(collaboration, profiles, leadId)
+      const preview = { title: title.trim() || t('群聊会话'), collaboration, members: profiles, leadId }
       const teammates = profiles.filter(bot => bot.id !== leadId)
       const roleRows = lead ? [lead, ...teammates] : teammates
       const roles = {}
@@ -2178,9 +2344,10 @@ window.__ModuleLoader__.load({
           setStep('review')
           return
         }
-        if (!lead || lead.kind === 'cli') return
+        if (!lead || lead.kind === 'cli' || modeError) return
         const name = title.trim() || profiles.map(bot => bot.nickname || bot.modelName).join('、').slice(0, 60) || t('群聊会话')
         const payload = { title: name, workspaceId, leadId, memberIds: members, legacyId: legacy?.id }
+        if (collaboration.burger || collaboration.potato) payload.collaboration = collaboration
         if (Object.keys(roles).length) payload.roles = roles
         if (!legacy && template !== '空白') {
           payload.template = template
@@ -2202,6 +2369,11 @@ window.__ModuleLoader__.load({
           h('label', null, t('群名'), h('input', { value: title, onChange: e => setTitle(e.target.value), maxLength: 60, placeholder: t('留空则使用所选成员名称') })),
           step === 'members'
             ? h('section', { className: 'dshc-settings-block' }, h('h3', null, t('成员 · 已选 ') + roster.length + ' / 8'),
+              collaborationIcon(collaboration) && h('div', { className: 'dshc-collaboration-preview' },
+                h(CollaborationAvatar, { room: preview, size: 32 }),
+                h('div', null, h('strong', null, collaborationLabel(collaboration)), h('small', null,
+                  collaboration.burger && (roster.length < 3 || pickedLeads.length < 2)
+                    ? t('选 3 位或更多成员，其中至少 2 位是模型 Bot。') : t('下一步可调整协作方式。')))),
               bots.length ? h(BotPicker, { bots, selected: roster, label: t('选群成员'), searchable: true, limit: 8, onPick: setPicked })
                 : h('p', null, t('先创建一只 Bot，就可以开始建群。')),
               !!roster.length && !leadOptions.length && h('small', { role: 'status' },
@@ -2218,6 +2390,12 @@ window.__ModuleLoader__.load({
                   : leadOptions.length
                     ? h(BotPicker, { bots: leadOptions, selected: leadId ? [leadId] : [], label: t('选主管'), searchable: true, onPick: chooseLead })
                     : h('p', null, t('请先选入或创建一只模型 Bot 担任主管。'))),
+              h('section', { className: 'dshc-settings-block dshc-collaboration-settings', 'aria-label': t('群默认协作方式') },
+                h('div', { className: 'dshc-collaboration-preview' },
+                  h(CollaborationAvatar, { room: preview, size: 24, iconSize: 42 }),
+                  h('div', null, h('h3', null, t('群默认协作方式')), h('small', { role: 'status' }, collaborationLabel(collaboration)))),
+                h(CollaborationPicker, { value: collaboration, onChange: setMode, members: profiles, leadId,
+                  onInvite: legacy ? roster.length < 8 ? () => setAddingBot('model') : undefined : () => setStep('members') })),
               legacy ? h('section', { className: 'dshc-settings-block' }, h('h3', null, t('群成员 · ') + roster.length + ' / 8'),
                 ...teammates.map(bot => h('div', { className: 'dshc-profile-hero', key: bot.id },
                   h(BotAvatar, { bot, size: 26 }),
@@ -2237,7 +2415,7 @@ window.__ModuleLoader__.load({
             step === 'review' && !legacy && h('button', { type: 'button', className: 'dshc-btn', onClick: () => setStep('members') }, t('上一步')),
             h('button', { type: 'button', className: 'dshc-btn', onClick: close }, t('取消')),
             h('button', { className: 'dshc-btn dshc-btn-primary', disabled: step === 'members'
-              ? !roster.length || (roster.length === 8 && !leadOptions.length) : !lead || lead.kind === 'cli' },
+              ? !roster.length || (roster.length === 8 && !leadOptions.length) : !lead || lead.kind === 'cli' || !!modeError },
               step === 'members' ? t('下一步') : legacy ? t('升级并打开') : t('创建并打开')))),
         memberDialog(addingBot, setAddingBot, { bots, connections, cliAgents, run: saveBot, selectedIds: roster, notice }, bot => {
           if (roster.includes(bot.id) || roster.length >= 8) return
@@ -3888,7 +4066,7 @@ window.__ModuleLoader__.load({
       const [leadId, setLead] = React.useState(null)
       const plan = room.leadPlans?.[leadId]
       const update = (action, fields) => {
-        const guarded = ['project-preview', 'project', 'retry', 'retry-assignment', 'skip-assignment', 'review-create'].includes(action)
+        const guarded = ['project-preview', 'project', 'retry', 'retry-assignment', 'skip-assignment', 'review-create', 'collaboration'].includes(action)
           || (room.projectEpoch != null && ['rules', 'max-attempts', 'accept-assignment'].includes(action))
         return run(action, { roomId: room.id, ...fields, ...(guarded ? { expectedEpoch: room.projectEpoch || '' } : {}) })
       }
@@ -3918,6 +4096,20 @@ window.__ModuleLoader__.load({
       const tabs = [...(close ? [['chat', t('对话')]] : []), ['monitor', t('状态')], ['review', t('审阅')], ['work', t('分工')], ['members', t('成员')], ['settings', t('设置')],
         ...(room.failed || panel === 'deliveries' ? [['deliveries', t('投递')]] : []), ...(room.archive ? [['archive', t('旧群记录')]] : [])]
       const pages = useRoundPages({ room, panel, setPanel, draftSource, update, close })
+      const [draftMode, setDraftMode] = React.useState(null)
+      const [savedMode, setSavedMode] = React.useState(false)
+      const applied = collaborationDefaults(room.collaboration, room.members, room.leadId)
+      const pending = draftMode ? collaborationDefaults(draftMode, room.members, room.leadId) : applied
+      const modeChanged = JSON.stringify(pending) !== JSON.stringify(applied)
+      const canSave = modeChanged && !stale && !busy && !collaborationError(pending, room.members, room.leadId)
+      const assigned = id => applied.burger && [applied.executorId, applied.reviewerId].includes(id)
+      const reassign = t('请先在群设置中调整汉堡分工或关闭汉堡模式。')
+      const saveMode = async () => {
+        if (canSave && await update('collaboration', { collaboration: pending })) {
+          setDraftMode(null)
+          setSavedMode(true)
+        }
+      }
       const failedIds = room.deliveries?.filter(item => item.error).map(item => item.attentionId) || []
       const retryDelivery = async selection => {
         if (stale) return
@@ -3956,7 +4148,8 @@ window.__ModuleLoader__.load({
       }
       return h('section', { ref: pages.root, className: 'dshc-room-details', 'data-panel': panel },
         h('header', { className: 'dshc-room-details-head' },
-          h(AvatarStack, { members: room.members, leadId: room.leadId, size: ['review', 'work', 'monitor'].includes(panel) ? 26 : 42 }),
+          h(CollaborationAvatar, { room, size: ['review', 'work', 'monitor'].includes(panel) ? 26 : 42,
+            iconSize: ['review', 'work', 'monitor'].includes(panel) ? 30 : 64 }),
           h('h2', null, room.title), h('small', null, t('{count} 位成员', { count: room.members.length }))),
         h('div', { className: 'dshc-segmented', role: 'group', 'aria-label': t('群详情') },
           ...tabs.map(([id, label]) => h('button', { type: 'button', key: id, 'aria-pressed': panel === id, onClick: () => pages.go(id) }, label))),
@@ -3970,6 +4163,7 @@ window.__ModuleLoader__.load({
           pages.newer && h('div', { className: 'dshc-round-banner' },
             h('span', { role: 'status' }, pages.warning || t('正在查看较早的一轮。')),
             h('button', { className: 'dshc-text-btn', type: 'button', onClick: pages.jumpLatest }, t('查看最新分工'))),
+          adding && data && h(InviteMembers, { key: room.id + '/' + room.projectEpoch, room, data, run, busy, notice, close: () => setAdding(false) }),
           panel === 'members' && h(React.Fragment, null,
             h('ul', { className: 'dshc-directory-list', 'aria-label': t('群成员') },
               ...room.members.map(bot => h('li', { key: bot.id }, h('button', { type: 'button', className: 'dshc-directory-row', onClick: () => setSelected(bot.id) },
@@ -3981,7 +4175,6 @@ window.__ModuleLoader__.load({
             room.members.length < 8
               ? h('button', { type: 'button', className: 'dshc-btn', disabled: !data || busy, onClick: () => setAdding(true) }, t('＋ 添加成员'))
               : h('small', { role: 'status' }, t('群成员已满（8/8）')),
-            adding && data && h(InviteMembers, { key: room.id + '/' + room.projectEpoch, room, data, run, busy, notice, close: () => setAdding(false) }),
             room.activity?.length > 0 && h('section', { className: 'dshc-archive-list', 'aria-label': t('群记录') },
               h('h3', null, t('群记录')), ...room.activity.slice().reverse().map(item => h('article', { key: item.id },
                 h('span', null, item.text), h('small', null, formatClock(item.at)))))),
@@ -3990,8 +4183,19 @@ window.__ModuleLoader__.load({
           pages.review && h('div', { hidden: panel !== 'review', className: 'dshc-review-page' },
             h(RoomReview, { room, host, ...pages.review })),
           panel === 'settings' && h('div', { className: 'dshc-profile-form' },
-            h(ProjectLink, { room, spaces, update, notice }),
             notice && !editingRules && !confirming && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
+            h('section', { className: 'dshc-settings-block dshc-collaboration-settings', 'aria-label': t('群默认协作方式') },
+              h('h3', null, t('群默认协作方式'), ' · ', collaborationLabel(pending),
+                modeChanged && h('small', null, ' · ', t('尚未保存'))),
+              h(CollaborationPicker, { value: pending, members: room.members, leadId: room.leadId,
+                onChange: mode => { setDraftMode(mode); setSavedMode(false) },
+                onInvite: room.members.length >= 8 ? () => pages.go('members') : data ? () => setAdding(true) : undefined }),
+              h('small', null, t('群头像跟随已保存的协作方式。本次任务单独切换时，头像不变。')),
+              savedMode && !modeChanged && h('small', { role: 'status' }, t('已保存群默认协作方式')),
+              modeChanged && h('div', { className: 'dshc-dialog-actions' },
+                h('button', { type: 'button', className: 'dshc-btn', onClick: () => setDraftMode(null) }, t('取消')),
+                h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: !canSave, onClick: saveMode }, t('保存协作方式')))),
+            h(ProjectLink, { room, spaces, update, notice }),
             h('button', { type: 'button', className: 'dshc-btn', onClick: () => setEditingRules(true) },
               room.workspaceId ? t('打开工作区项目规则') : t('编辑群规则')),
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
@@ -4001,7 +4205,8 @@ window.__ModuleLoader__.load({
             h('section', { className: 'dshc-settings-block' }, h('h3', null, t('谁来回答')),
               h('small', null, t('没点名时由主管回答。')),
               h(BotPicker, { bots: room.members.filter(bot => bot.kind !== 'cli'), selected: [leadId || room.leadId], label: t('选择新主管'), onPick: setLead }),
-              plan && h('section', { className: 'dshc-lead-preview', 'aria-label': t('更换后的本群分工') },
+              assigned(leadId) && h('small', { role: 'status' }, reassign),
+              plan && !assigned(leadId) && h('section', { className: 'dshc-lead-preview', 'aria-label': t('更换后的本群分工') },
                 h('strong', null, t('更换后的本群分工')),
                 ...plan.map(change => {
                   const bot = room.members.find(bot => bot.id === change.id)
@@ -4102,8 +4307,9 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dshc-profile-hero' }, h(BotAvatar, { bot: member, size: 48 }), h('strong', null, botLabel(member))),
                 h(MemberProgress, { room, bot: member }),
                 h('label', null, t('本群分工'), h('input', { name: 'role', maxLength: 200, defaultValue: member.role })),
+                assigned(member.id) && h('small', null, reassign),
                 h('footer', { className: 'dshc-dialog-actions' },
-                  member.id !== room.leadId && h('button', { type: 'button', className: 'dshc-btn', onClick: async () => {
+                  member.id !== room.leadId && h('button', { type: 'button', className: 'dshc-btn', disabled: assigned(member.id), onClick: async () => {
                     if (await update('remove', { id: member.id })) setSelected(null)
                   } }, t('移出群聊')), h('button', { className: 'dshc-btn dshc-btn-primary' }, t('保存分工')))),
               data && h('details', { className: 'dshc-settings-block' }, h('summary', null, t('编辑 Bot 资料')),
@@ -4968,7 +5174,7 @@ window.__ModuleLoader__.load({
             h('h2', null, room.title),
             h('button', { type: 'button', className: 'dshc-guide-roster', 'aria-label': t('guide.details'),
               onClick: () => openRoomDetails(host, sessionId) },
-              h(AvatarStack, { members: room.members.slice(0, 4), leadId: room.leadId, size: 18 }),
+              h(CollaborationAvatar, { room, size: 18, iconSize: 24 }),
               lead && h('strong', null, t('guide.lead', { name: lead.nickname || botLabel(lead) })),
               h('small', null, t('guide.members', { n: room.members.length })),
               h('span', { 'aria-hidden': 'true' }, '›'))),
@@ -5071,29 +5277,194 @@ window.__ModuleLoader__.load({
     function rememberGuide() {
       try { window.localStorage.setItem(guideKey, 'seen') } catch { /* storage may be disabled */ }
     }
-    function CommanderGuide({ close, create }) {
+    // The sample only holds facts and switches. A real room form can receive
+    // the two booleans after an explicit click, never the sample or its roster.
+    function modeGuide({ guide, setGuide, saved, setSaved, quiet, setQuiet, start, leave, teach, sample, root, inline }) {
+      const { page, full, burger, potato, review } = guide
+      const zh = t('快速上手') === '快速上手'
+      const say = (cn, en) => zh ? cn : en
+      const choose = changes => setGuide(previous => ({ ...previous, ...changes }))
+      const jump = page => choose({ page })
+      const button = (label, onClick, className = '', props = {}) =>
+        h('button', { type: 'button', className, onClick, ...props }, label)
+      const back = () => button(t('上一步'), () => jump(page - 1))
+      const next = (label, onClick) => button(label, onClick, 'dshc-tour-primary')
+      const preview = page === 4
+      const returned = review === 'returned'
+      const complete = review === 'fixed' || review === 'passed'
+      const modes = page < 3 ? { burger: page === 1, potato: page === 2 } : { burger, potato }
+      const kind = collaborationIcon(modes) || 'plain'
+      const team = {
+        title: say('活动策划群 · 示例', 'Event team · Example'), collaboration: modes,
+        members: [{ id: 'planner', portrait: 'deepseek' }, { id: 'editor', portrait: 'claude' }], leadId: 'planner',
+      }
+      const modeTip = {
+        both: say('三位助手先比方案，交稿前由验收助手复核。', 'Three assistants compare options and one independently reviews the draft.'),
+        burger: say('三位助手分头策划、写稿和复核。', 'Three assistants plan, write and review separately.'),
+        potato: say('一位助手比较两种方案，再自己核对。', 'One assistant compares two options and checks the result.'),
+        plain: say('按普通方式，由一位助手直接完成。', 'One assistant handles the task directly.'),
+      }[kind]
+      const scene = !modes.burger ? 'plain' : !preview ? page === 1 ? 'idle' : 'plan'
+        : complete ? 'done' : returned ? 'returned' : 'draft'
+      const motion = quiet ? 'still' : 'move'
+      const picture = (name, state) => h('img', { className: 'dshc-tour-' + name, alt: '',
+        src: '/conductor/assets/guide/' + name + '.svg#' + state })
+      const clue = page === 1 ? say('120 人报名，90 人到场。', '120 signed up. 90 attended.')
+        : full ? say('90 个座位坐满了，另有 30 人候补。', 'All 90 seats were taken. 30 people were on the waitlist.')
+          : say('120 人都有名额。180 个座位，坐了 90 人。', 'All 120 got places. Only 90 of 180 seats were filled.')
+      const art = h('div', { className: 'dshc-tour-scene' },
+        h('div', { className: 'dshc-tour-sky' },
+          picture('coast', kind === 'potato' ? 'gold' : 'blue'),
+          kind !== 'potato' && picture('captain', motion + '-' + scene),
+          modes.potato && picture('potato', motion)),
+        h('div', { className: 'dshc-tour-problem' },
+          h('details', { key: kind, className: 'dshc-tour-avatar' },
+            h('summary', null, h(CollaborationAvatar, { room: team, size: 22, iconSize: 28 }), team.title, h(DockIcon, { name: 'right', size: 14 })),
+            h('div', null, h(CollaborationAvatar, { room: team, size: 28, iconSize: 42 }),
+              h('strong', null, collaborationLabel(modes)), h('p', null, modeTip),
+              h('small', null, say('这里只预览群头像，不会建群。', 'Avatar preview only. No group is created.')))),
+          h('h3', null, say('下次活动要换大场地吗？', 'Do we need a bigger venue?')), h('p', null, clue)))
+      const clues = () => h('div', { className: 'dshc-tour-clues', role: 'group', 'aria-label': say('选择一份名额表', 'Pick a seating list') },
+        ...[false, true].map(filled => button(filled ? say('90 席，有候补', '90 seats, waitlist') : say('180 席，有空位', '180 seats, spare'),
+          () => choose({ page: 2, full: filled }), '', { key: String(filled), 'aria-pressed': page === 2 ? full === filled : undefined })))
+      const planA = say('先查缺席原因，暂不换场。', 'Ask why people stayed away. Keep the venue for now.')
+      const planB = say('先问候补者，再考虑扩场。', 'Check waitlist interest before expanding.')
+      const heading = (title, note) => h('header', null, h('h3', { tabIndex: -1 }, title), h('p', null, note))
+      const actions = (...children) => h('div', { className: 'dshc-tour-actions' }, ...children)
+      function lesson() {
+        if (page === 1) {
+          const job = (icon, role, task) => h('div', null, h(DockIcon, { name: icon, size: 21 }),
+            h('div', null, h('strong', null, role), h('p', null, task)))
+          return h(React.Fragment, null,
+            heading(say('让三位助手分工', 'Share work across three assistants'),
+              say('写报告、做计划时，三位助手可以用同一个模型。', 'Plan or write with three distinct assistants. All three can use the same model.')),
+            h('div', { className: 'dshc-tour-roles' },
+              job('tasks', say('策划', 'Plan'), say('先弄清楚，场地到底够不够用。', 'Find out whether capacity was the limit.')),
+              job('edit', say('执行', 'Write'), say('核对名单，发现有 30 人没到场。', 'Check the list. 30 people did not attend.')),
+              job('shield', say('验收', 'Review'), say('这 30 人都拿到名额了吗？', 'Were all 30 offered a seat?'))),
+            h('div', { className: 'dshc-tour-choose' },
+              h('strong', null, say('选一条线索，试试土豆姐模式', 'Pick a clue to try Potato mode')), clues()))
+        }
+        if (page === 2) {
+          const plan = (letter, text, best) => h('div', { 'data-best': best || undefined },
+            h('b', null, letter), h('p', null, text), best && h('strong', null, say('推荐', 'Best fit')))
+          return h(React.Fragment, null,
+            heading(say('先比一比，再选方案', 'Compare before you decide'),
+              say('一个助手也能比较方案。切换座位数，看看推荐怎么变。', 'Even one assistant can compare options. Change the seat count to see why the recommendation changes.')),
+            clues(),
+            h('div', { className: 'dshc-tour-plans', role: 'status', 'aria-atomic': true },
+              plan('A', planA, !full), plan('B', planB, full),
+              h('p', null, full
+                ? say('满座说明场地可能不够用，但候补的 30 人未必都会来。先问意向，才能估算需要多少座位。', 'A full room suggests demand, but not everyone on the waitlist will come. Ask before booking more seats.')
+                : say('拿到名额的人里，四分之一没来。还有 90 个空位，换大场地解决不了缺席问题。', 'One in four people with a seat stayed away. With 90 seats free, a bigger venue would not fix attendance.'))),
+            actions(back(), next(say('试试搭配', 'Try a combination'), () => jump(3))))
+        }
+        if (page === 3) {
+          const toggle = (key, hint) => collaborationSwitch(key, modes[key], hint, () => choose({ [key]: !modes[key] }), 38)
+          return h(React.Fragment, null,
+            heading(say('这次想怎么做？', 'How would you like to work?'),
+              say('两个模式可以一起用。动动开关，看看分工怎么变。', 'Use either mode, both or neither. Try the switches to see who does what.')),
+            h('div', { className: 'dshc-tour-mix' },
+              toggle('burger', say('三位助手分工，独立复核', 'Three assistants with independent review')),
+              toggle('potato', say('比较两种做法，说明推荐理由', 'Compare two options and explain the choice'))),
+            h('p', { role: 'status' }, modeTip, ' ', say('只用于本次练习。', 'For this example only.')),
+            actions(back(), next(say('查看示例初稿', 'See the sample draft'), () => {
+              rememberGuide()
+              choose({ page: 4, review: 'draft' })
+            })))
+        }
+        const status = complete ? say('复核完成！', 'Review complete') : returned
+          ? say('补一个数据来源', 'Add a missing source') : say('有初稿了，等复核', 'Draft ready for review')
+        const check = complete ? say('模拟复核通过。一页 Word，签到表和名额表出处已列明。', 'Review passed. The one-page Word report cites the check-in and seating lists.')
+          : returned ? say('页脚漏了签到表出处。保留核对过的数字，只补来源。', 'The check-in list citation is missing. Keep the verified figures and add the source.')
+            : say('请核对人数和出处，Word 限一页。', 'Check the figures, citations and one-page Word requirement.')
+        return h(React.Fragment, null,
+          heading(status, modeTip),
+          h('div', { className: 'dshc-tour-review', role: 'status', 'data-returned': returned || undefined },
+            h('strong', null, potato ? full ? 'B' : 'A' : say('建议', 'Proposal'), ' · ', full ? planB : planA),
+            h('p', null, review === 'fixed' ? say('第二稿', 'Revised draft') : say('第一稿', 'First draft'), ' · ', full
+              ? say('90 席已满，还有 30 人候补。建议先确认候补意向，再比较加场和换场的成本。', 'All 90 seats were taken. Ask the 30 people on the waitlist, then compare an extra session with moving venues.')
+              : say('180 个座位只坐了 90 人。建议先联系拿到名额却没来的 30 人，了解原因。', 'Only 90 of 180 seats were filled. Ask the 30 ticket holders who missed the event why they stayed away.')),
+            h('p', null, h('strong', null, burger ? say('独立验收', 'Independent review') : say('自检', 'Self-check')), ' · ', check)),
+          h('small', null, say('模拟结果，不生成文件。', 'Simulated only. No file is created.')),
+          complete ? actions(button(say('再演一次', 'Try again'), () => navigate(1)),
+            next(say('用这套搭配建群', 'Set up a group with these modes'), () => start(modes)))
+            : actions(!returned && button(say('试试退回', 'Try returning it'), () => choose({ review: 'returned' })),
+              next(returned ? say('模拟补齐并复核', 'Add source and review') : say('模拟复核通过', 'Simulate approval'),
+                () => choose({ review: returned ? 'fixed' : 'passed' }))))
+      }
+      const navigate = n => {
+        if (preview && !saved) setSaved(guide)
+        jump(n)
+      }
+      return h('section', { className: 'dshc-mode-guide', 'aria-label': t('快速上手'), ref: root,
+        'data-kind': kind, 'data-quiet': quiet || undefined, onKeyDown: event => {
+          if (event.key !== 'Escape' || event.isComposing) return
+          event.preventDefault()
+          event.stopPropagation()
+          leave()
+        } },
+        h('div', { className: 'dshc-tour-top' },
+          inline && h('strong', null, t('快速上手')),
+          saved && button(say('回到原练习', 'Resume previous example'), () => { setGuide(saved); setSaved(null) }),
+          button(t('直接建群'), () => start()), button(t(preview ? '退出练习' : '跳过引导'), leave)),
+        h('div', { className: 'dshc-tour-book' }, art,
+          h('div', { className: 'dshc-tour-lesson' },
+            h('nav', { 'aria-label': say('引导步骤', 'Guide steps') },
+              ...[say('汉堡模式', 'Burger'), say('土豆姐模式', 'Potato'), say('自由搭配', 'Combine')].map((label, i) =>
+                h('button', { type: 'button', key: i, 'aria-label': (i + 1) + ' · ' + label,
+                  'aria-current': Math.min(page, 3) === i + 1 ? 'step' : undefined, onClick: () => navigate(i + 1) },
+                  h('span', { 'aria-hidden': true }, i + 1), label))),
+            lesson())),
+        h('div', { className: 'dshc-tour-guard' },
+          h('span', null, h(DockIcon, { name: 'shield', size: 16 }), say('本地练习，不发消息，不消耗模型额度。', 'Local practice. No messages or model usage.')),
+          button(quiet ? say('开启动效', 'Enable motion') : say('关闭动效', 'Reduce motion'), () => setQuiet(!quiet))),
+        h('details', { className: 'dshc-tour-about' },
+          h('summary', null, say('群里怎么派工', 'How do I assign tasks in a group?')),
+          h('p', null, t('说出目标，主管可以分派任务。只想问某位成员时，输入 @ 点名。')),
+          h('p', null, h('strong', null, t('发布练习群')), ' · ', sample), next(t('试试示例任务'), teach)),
+        h('details', { className: 'dshc-tour-about' },
+          h('summary', null, say('方法来源与署名', 'Sources and credits')),
+          h('p', null, say('汉堡模式由 MJ 构想。小鲸每完成一个阶段就吃一口，退回时保留进度。', 'Burger mode was conceived by MJ. The whale takes a bite after each stage and keeps its progress during revisions.')),
+          h('p', null, say('土豆姐模式参考 Lauren Tan（@poteto）的 Pstack / poteto-mode，由指挥官独立适配。无需安装 Skill，也不会调用本机 MJ-Pstack。',
+            'Potato mode is an independent Commander adaptation of Pstack / poteto-mode by Lauren Tan (@poteto). It requires no Skill and does not invoke local MJ-Pstack.'))))
+    }
+
+    function CommanderGuide({ close, create, inline = false }) {
       const [step, setStep] = React.useState(0)
+      const [guide, setGuide] = React.useState({ page: 1, full: true, burger: true, potato: true })
+      const [saved, setSaved] = React.useState(null)
+      const [quiet, setQuiet] = React.useState(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
+      const root = React.useRef?.(null)
+      React.useEffect?.(() => {
+        const node = root?.current
+        if (!node) return
+        node.querySelector('header h3, h3[tabindex]')?.focus({ preventScroll: true })
+        node.closest('dialog, .dshc-first-use')?.scrollTo(0, 0)
+      }, [step, guide.page, guide.review])
       const labels = ['预览任务', '成员回复', '主管汇总']
       const reply = (name, badge, bot, body) => h('article', null,
         h(BotAvatar, { bot, size: 32 }),
         h('div', null, h('strong', null, t(name)), h('span', { className: 'dshc-tag' }, t(badge)), h('p', null, t(body))))
       const task = t('检查发布说明里的平台支持情况，给我一句能直接用的文案。')
-      const start = () => { rememberGuide(); create() }
+      const start = modes => { rememberGuide(); create(modes) }
       const leave = () => { rememberGuide(); close() }
       const next = () => {
         if (step === 2) rememberGuide()
         setStep(step + 1)
       }
-      return h('section', { className: 'dshc-walkthrough', 'aria-label': t('快速上手') },
+      if (!step) return modeGuide({ guide, setGuide, saved, setSaved, quiet, setQuiet, start, leave, teach: next, sample: task, root, inline })
+      return h('section', { className: 'dshc-walkthrough', 'aria-label': t('快速上手'), ref: root,
+        onKeyDown: event => { if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); leave() } } },
         h('ol', null, ...labels.map((label, index) => h('li', { key: label, 'data-reached': index <= step || undefined,
           'aria-current': index === step ? 'step' : undefined }, (index < step ? '✓' : index + 1) + ' ' + t(label)))),
         h('div', { 'aria-live': 'polite', 'aria-atomic': true },
-          step === 0 || step === 3
+          step === 3
             ? h('header', null, h(CommanderMascot, { size: 68 }), h('div', null,
-              h('h3', null, t(step === 0 ? '把第一件事交给小队' : '练习完成')),
-              h('p', null, t(step === 0 ? '说出目标，主管可以分派任务。只想问某位成员时，输入 @ 点名。' : '下次在中栏打开「快速上手」，就能再试一次。'))))
-            : h('h3', null, t(labels[step]))),
-        step === 0 && h('div', { className: 'dshc-example' }, h('strong', null, t('发布练习群')), h('p', null, task)),
+              h('h3', { tabIndex: -1 }, t('练习完成')),
+              h('p', null, t('下次在中栏打开「快速上手」，就能再试一次。'))))
+            : h('h3', { tabIndex: -1 }, t(labels[step]))),
+        step === 1 && h('div', { className: 'dshc-example' }, h('strong', null, t('发布练习群')), h('p', null, task)),
         step === 1 && h(React.Fragment, null,
           reply('小 A', '主管', { portrait: 'deepseek' }, '@Pro 鱼 核对发布说明，@验收鱼 查看测试报告。我来汇总。'),
           reply('Pro 鱼', '模型 Bot', { portrait: 'claude' }, '原稿写了「全平台支持」，没有列出具体平台。'),
@@ -5102,25 +5473,26 @@ window.__ModuleLoader__.load({
         step < 3 && h('small', null, t('本地示例，不调用模型或 CLI，不读取项目文件。')),
         h('footer', null,
           h('button', { type: 'button', className: 'dshc-text-btn', onClick: leave }, t(['跳过引导', '退出练习', '退出练习', '关闭'][step])),
-          step === 0 && h('button', { type: 'button', className: 'dshc-btn', onClick: start }, t('直接建群')),
-          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: step === 3 ? start : next },
+          h('button', { type: 'button', className: 'dshc-btn', onClick: () => setStep(0) }, t('快速上手')),
+          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: step === 3 ? () => start() : next },
             t(['试试示例任务', '查看主管汇总', '确认示例结果', '创建群聊'][step]))))
     }
 
     function EmptyGroups() {
       const [showGuide, setShowGuide] = React.useState(() => {
-        if (readNavigation().directs?.length) return false
+        const current = readNavigation()
+        if (current.rooms?.length || current.directs?.length) return false
         try { return window.localStorage.getItem(guideKey) !== 'seen' } catch { return true }
       })
-      const create = () => {
+      const create = modes => {
         setShowGuide(false)
-        for (const open of createRoomListeners) open()
+        for (const open of createRoomListeners) open(modes)
       }
       return h('div', { className: 'dshc-first-use' },
-        showGuide ? h(CommanderGuide, { close: () => setShowGuide(false), create })
+        showGuide ? h(CommanderGuide, { close: () => setShowGuide(false), create, inline: true })
           : h('section', { className: 'dshc-directory-empty' },
             h('strong', null, t('还没有群聊')),
-            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: create }, t('创建群聊')),
+            h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => create() }, t('创建群聊')),
             h('button', { type: 'button', className: 'dshc-text-btn', onClick: () => setShowGuide(true) }, t('重看引导'))))
     }
 
@@ -5372,7 +5744,7 @@ window.__ModuleLoader__.load({
         return () => clearInterval(tick)
       }, [])
       React.useEffect(() => {
-        const open = () => setDialog({ kind: 'room' })
+        const open = initialCollaboration => setDialog({ kind: 'room', initialCollaboration })
         createRoomListeners.add(open)
         return () => { createRoomListeners.delete(open) }
       }, [])
@@ -5511,11 +5883,11 @@ window.__ModuleLoader__.load({
               : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
               : links[0].timeoutMinutes + t(' 分钟') + ' · ' + t('已绑定 {count} 个 Bot', {
                 count: bots.filter(bot => bot.connectionId === links[0].id).length })
-        const title = isBot ? t('私聊 ') + botLabel(value) : label
+        const title = isBot ? t('私聊 ') + botLabel(value) : isRoom ? collaborationTitle(value) : label
         const button = h('button', { 'data-dshc-result': index, type: 'button', className: 'dshc-directory-row',
           'aria-current': selected ? 'page' : undefined, 'data-highlight': cursor === index || undefined,
           title, disabled: opening, onClick: () => activate(row, pendingOnly && isRoom) },
-          isRoom ? h(AvatarStack, { members: value.members, leadId: value.leadId, size: 24 })
+          isRoom ? h(CollaborationAvatar, { room: value, size: 24, iconSize: 38 })
             : h(BotAvatar, { bot: isBot ? value : { kind: 'cli', agentId: value.id, modelName: label }, size: 34 }),
           h('span', { className: 'dshc-row-copy' },
             h('span', { className: 'dshc-row-title' }, h('strong', null, label),
@@ -5553,9 +5925,9 @@ window.__ModuleLoader__.load({
             'aria-label': t('展开指挥官'), onClick: toggle }, h(DockIcon, { name: 'fold' })),
           h('div', { className: 'dshc-rail-items' },
             ...rooms.map(value => h('button', { key: value.id, type: 'button', className: 'dshc-text-btn',
-              'aria-label': value.title, title: value.title, 'aria-current': value.id === roomId ? 'page' : undefined,
+              'aria-label': collaborationTitle(value), title: collaborationTitle(value), 'aria-current': value.id === roomId ? 'page' : undefined,
               'data-pending': value.attention || undefined, disabled: opening, onClick: () => activate({ type: 'room', value }) },
-              h(AvatarStack, { members: value.members, leadId: value.leadId, size: 18 }))),
+              h(CollaborationAvatar, { room: value, size: 18, iconSize: 29 }))),
             ...bots.map(value => h('button', { key: 'dm-' + value.id, type: 'button', className: 'dshc-text-btn',
               'aria-label': t('私聊 ') + botLabel(value), title: t('私聊 ') + botLabel(value),
               'aria-current': value.id === directBot ? 'page' : undefined, disabled: opening,
@@ -5609,8 +5981,9 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'dshc-text-btn', disabled: !data, title: t('快速上手'), 'aria-label': t('快速上手'),
             onClick: () => setDialog({ kind: 'guide' }) }, h(DockIcon, { name: 'help' })))),
         dialog?.kind === 'assistant' && data && h(AssistantPicker, { ...shared, onModel: () => editBot() }),
-        dialog && data && dialog.kind !== 'assistant' && h(Dialog, { key: dialog.kind, title, side: dialog.kind === 'cli', close: dismiss },
-          dialog.kind === 'guide' && h(CommanderGuide, { close: dismiss, create: () => setDialog({ kind: 'room' }) }),
+        dialog && data && dialog.kind !== 'assistant' && h(Dialog, { key: dialog.kind, title, side: dialog.kind === 'cli',
+          close: dialog.kind === 'guide' ? () => { rememberGuide(); dismiss() } : dismiss },
+          dialog.kind === 'guide' && h(CommanderGuide, { close: dismiss, create: initialCollaboration => setDialog({ kind: 'room', initialCollaboration }) }),
           dialog.kind === 'new' && h('div', { className: 'dshc-new-actions' },
             action('创建群聊', 'chat', () => setDialog({ kind: 'room' })),
             action('创建 Bot', 'plus', () => editBot()),
@@ -5630,7 +6003,7 @@ window.__ModuleLoader__.load({
             createBot: initialConnection => setDialog({ kind: 'bot', initialConnection }) })
             : h('fieldset', { disabled: busy },
               dialog.kind === 'room' && h(CreateRoom, { ...shared, spaces,
-                initialTitle: dialog.initialTitle, saveBot: run, notice,
+                initialTitle: dialog.initialTitle, initialCollaboration: dialog.initialCollaboration, saveBot: run, notice,
                 run: async (action, payload) => {
                   const created = await run(action, payload)
                   if (created?.room) {
@@ -5810,6 +6183,105 @@ window.__ModuleLoader__.load({
             onClick: () => decide('allow-once') }, t('仅允许本次重试'))))
     }
 
+    function workflowText(flow, stage) {
+      const zh = t('快速上手') === '快速上手'
+      const labels = {
+        plan: stage ? ['策划任务卡', 'Plan'] : ['策划与验收人核对目标', 'Checking goals and constraints'], criteria: ['独立验收标准', 'Independent criteria'],
+        sample: ['执行者准备小样', 'Preparing a sample'], feedback: ['验收人试读小样', 'Checking the sample'],
+        draft: ['执行者交稿', 'Preparing the draft'], review: ['验收人核对成品', 'Reviewing the draft'],
+        potato: ['比较方案并验证', 'Comparing and verifying'], input: ['等你补充', 'Needs input'],
+        passed: ['验收通过', 'Review passed'], done: ['已交付', 'Delivered'], verify: ['待核实', 'Needs verification'],
+        revise: ['需修改', 'Changes requested'], interrupted: ['已中断', 'Interrupted']
+      }
+      const key = stage || (flow.state === 'running' ? flow.phase : flow.state)
+      const version = flow.attempt && (stage ? ['draft', 'review'].includes(stage) : flow.bites >= 2 || flow.phase === 'draft')
+      return (version ? (zh ? '第 ' + flow.attempt + ' 稿' : 'Draft ' + flow.attempt) + ' · ' : '') +
+        (labels[key]?.[zh ? 0 : 1] || '')
+    }
+
+    function WorkflowProgress({ room, host, editor }) {
+      const flow = room.workflow
+      const zh = t('快速上手') === '快速上手'
+      const say = (cn, en) => zh ? cn : en
+      const [open, setOpen] = React.useState(false)
+      const [busy, setBusy] = React.useState(false)
+      const [notice, setNotice] = React.useState('')
+      const [detail, setDetail] = React.useState(null)
+      const [note, setNote] = React.useState('')
+      const live = flow.state === 'running'
+      const label = collaborationLabel(flow.mode)
+      const title = workflowText(flow)
+      const burger = flow.mode.burger
+      const request = { roomId: room.id, expectedEpoch: room.projectEpoch, workflowId: flow.id }
+      React.useEffect(() => {
+        if (!open) return
+        const controller = new AbortController()
+        nativePost('collaboration-view', request, controller.signal).then(result => {
+          if (!controller.signal.aborted) setDetail(result)
+        }).catch(error => { if (!controller.signal.aborted) setNotice(error.message) })
+        return () => controller.abort()
+      }, [open, flow.id, flow.state, flow.phase, flow.attempt, flow.revision, flow.bites, room.projectEpoch])
+      const full = detail?.workflow?.id === flow.id ? detail.workflow : null
+      const update = async resume => {
+        setBusy(true)
+        setNotice('')
+        try {
+          if (resume) {
+            const saved = captureCollaborationDraft(host, room, editor)
+            const result = await nativePost('collaboration-prepare', { ...request, continueId: flow.id, revision: flow.revision })
+            setCollaborationPrefix(editor, result.prefix, saved)
+            setOpen(false)
+          } else {
+            const result = await nativePost('collaboration-note', { ...request, note, revision: flow.revision })
+            setDetail(prev => ({ ...prev, workflow: result.workflow }))
+            setNote('')
+            setNotice(say('已记下，从下一步开始采用。', 'Saved for the next step.'))
+            refreshNavigation().catch(() => {})
+          }
+        } catch (error) { setNotice(error.message) }
+        finally { setBusy(false) }
+      }
+      const art = size => h('img', { src: '/conductor/assets/modes/' + (burger ? 'bite-' + flow.bites : 'potato') + '.svg',
+        alt: '', width: size, height: Math.round(size * .8) })
+      const meter = burger && h('span', { className: 'dshc-bites', 'aria-label': say('已完成 ' + flow.bites + ' 步，共 3 步', flow.bites + ' of 3 stages complete') },
+        ...[1, 2, 3].map(n => h('i', { key: n, 'data-eaten': n <= flow.bites })))
+      return h('div', { className: 'dshc-workflow dshc-directory', 'data-state': flow.state },
+        h('button', { className: 'dshc-workflow-pill', type: 'button', onClick: () => { setNotice(''); setOpen(true) },
+          'aria-haspopup': 'dialog', title: say('查看协作过程', 'View collaboration') },
+          art(40), h('strong', null, label), meter, h('span', { role: 'status' }, title),
+          h('span', { 'aria-hidden': true }, '›')),
+        open && h(Dialog, { title: say('协作过程', 'Collaboration'), close: () => setOpen(false) },
+          h('div', { className: 'dshc-workflow-body' },
+            h('div', { className: 'dshc-workflow-top' }, art(88),
+              h('div', null, h('small', null, label, ' ', meter), h('strong', null, title),
+                burger && h('small', null, say('核对目标　交稿　验收通过', 'Goal · Draft · Verified')))),
+            full?.reason && h('div', { className: 'dshc-workflow-reason' }, translateDeliveryMessage(full.reason)),
+            full && h('details', null, h('summary', null, say('原始要求', 'Original request')), h('p', null, detail.goal)),
+            ...(full?.notes || []).map((text, key) => h('p', { key }, say('你的补充 · ', 'Your update · ') + text)),
+            full?.entries.map((entry, key) =>
+              h('details', { key: flow.id + '/' + key, className: 'dshc-workflow-entry' },
+                h('summary', null, h('b', null, workflowText(entry, entry.stage)), ' · ', entry.name,
+                  entry.stale && say(' · 已有新要求', ' · Superseded'),
+                  entry.error && say(' · 中断', ' · Interrupted'),
+                  !entry.reply && !entry.error && say(' · 进行中', ' · In progress')),
+                h('p', null, (entry.error && translateDeliveryMessage(entry.error)) || entry.reply || say('等待回复…', 'Waiting for a response…')))),
+            full?.receipt && h('small', null, say('验收记录 · 第 ', 'Review · Draft ') + full.receipt.attempt +
+              say(' 稿 · 内容指纹 ', ' · SHA-256 ') + full.receipt.digest.slice(0, 12)),
+            live && full && h('form', { onSubmit: event => { event.preventDefault(); event.stopPropagation(); update(false) } },
+              h('label', null, say('补充要求', 'Add a requirement'),
+                h('textarea', { value: note, maxLength: 2000, rows: 2, disabled: busy, onChange: event => setNote(event.target.value),
+                  placeholder: say('例如，读者没参加讨论，请写清下一步。', 'For example, make the next step explicit.') })),
+              h('small', null, say('下一步生效。已交的稿件需重新核对。', 'Applies to the next step. Existing drafts need a new review.')),
+              h('button', { type: 'submit', className: 'dshc-btn dshc-btn-primary', disabled: busy || !note.trim() }, say('补充', 'Add'))),
+            !live && full && detail.canContinue && h(React.Fragment, null,
+              h('small', null, say('带上原要求和已有补充，发送后重新协作。', 'Restarts with the original request and your updates when you send.')),
+              h('button', { type: 'button', disabled: busy, className: 'dshc-btn dshc-btn-primary', onClick: () => update(true) },
+                say('补充后继续', 'Continue with an update'))),
+            !live && full && !detail.canContinue && !['passed', 'done'].includes(flow.state) &&
+              h('small', null, say('请核对附件或本机执行结果，再发送完整要求。', 'Check attachments or local results before resending the full request.')),
+            notice && h('p', { role: 'status' }, notice))))
+    }
+
     function GroupQuestions({ host, sessionId }) {
       const { data, busy, stale, notice, run } = useNativeData(sessionId, true, 'questions')
       const list = React.useRef(null)
@@ -5849,8 +6321,12 @@ window.__ModuleLoader__.load({
 
     function GroupQuestionDock({ host, sessionId }) {
       const { rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
-      const visible = rooms.some(room => room.id === sessionId) || directs.some(room => room.id === sessionId && room.hasApproval)
-      return visible && h(GroupQuestions, { key: sessionId, host, sessionId })
+      const room = rooms.find(item => item.id === sessionId)
+      if (!room && !directs.some(item => item.id === sessionId && item.hasApproval)) return null
+      return h(React.Fragment, null,
+        h(GroupQuestions, { key: sessionId, host, sessionId }),
+        room?.workflow && !['passed', 'done'].includes(room.workflow.state) &&
+          h(WorkflowProgress, { key: room.id + '/' + room.workflow.id, room, host, editor: groupEditor(host, room.id) }))
     }
 
     // DSH already draws the @ marker for references. Keep it only in the
@@ -5962,7 +6438,7 @@ window.__ModuleLoader__.load({
       const tasks = delivery.tasks
       const complete = tasks.filter(item => item.status === 'done').length
       const heading = body.match(/^#{1,3}[ \t]+(.{1,72})$/m)?.[1]
-      const title = heading || t('主管汇总')
+      const title = heading || (delivery.workflow ? collaborationLabel(delivery.workflow.mode) + (t('快速上手') === '快速上手' ? '交付稿' : ' delivery') : t('主管汇总'))
       const source = { roundKey: delivery.key, deliveryId: delivery.deliveryId,
         title: review?.title || heading || title + ' · ' + Array.from(body.trim().split('\n')[0]).slice(0, 16).join(''), text: body }
       const update = (action, data) => run(action, { roomId, expectedEpoch, ...data })
@@ -6015,7 +6491,7 @@ window.__ModuleLoader__.load({
       const requiresReview = tasks.some(task => reviewModeOf(task) !== 'summary' && task.reviewStatus !== 'approved')
       return h('section', { className: 'dshc-group-bubble dshc-delivery', 'aria-label': t('主管汇总') },
         h('header', null, h(DockIcon, { name: 'paper' }), h('strong', null, title),
-          h('small', null, 'v' + version), h('span', { 'data-confirmed': !!confirmed }, t(confirmed ? '已确认' : '等你确认'))),
+          (!delivery.workflow || version > 1) && h('small', null, 'v' + version), h('span', { 'data-confirmed': !!confirmed }, t(confirmed ? '已确认' : '等你确认'))),
         !ready ? h('p', { role: 'status' }, content?.error
           ? h(React.Fragment, null, content.error, ' ', h('button', { type: 'button', className: 'dshc-text-btn',
             onClick: () => reload(n => n + 1) }, t('重新加载稿件')))
@@ -6035,7 +6511,8 @@ window.__ModuleLoader__.load({
           compare && reviewComparison(changed.undo.text, changed.text, false)),
         version > 1 && h('details', { className: 'dshc-delivery-origin' },
           h('summary', null, t('查看原始汇总')), render(body)),
-        deliveryEvidence(room, tasks, host, receipt),
+        delivery.workflow && version === 1 && h(WorkflowProgress, { room: { ...room, workflow: delivery.workflow }, host }),
+        !!tasks.length && deliveryEvidence(room, tasks, host, receipt),
         (incomplete || requiresReview || pendingCount > 0) && h('small', { className: 'dshc-delivery-note' },
           incomplete && t('本轮有 {count} 项未核验', { count: tasks.length - complete }) + ' · ',
           t(pendingCount ? '仅确认当前稿件，不会采纳待处理的建议。' : '仅确认稿件，分工仍需单独验收。')),
@@ -6375,6 +6852,81 @@ window.__ModuleLoader__.load({
     let recipientModule
     const recipientPickers = new Map()
 
+    function groupEditor(host, id) {
+      const scope = host.get?.('sessions')?.scope?.(id)
+      return scope && host.get?.('conversation')?.input?.for?.(scope)
+    }
+
+    function activeGroupEditor(host, id, editor) {
+      const session = host.get?.('sessions')?.list?.getSnapshot?.()
+      const active = Object.values(session?.byId || {}).find(item => item?.retainedBy?.mainView > 0)?.id ?? session?.current
+      return (!active || active === id) && editor && groupEditor(host, id) === editor
+    }
+
+    const collaborationPrefix = /^【本次·(汉堡\+土豆姐|汉堡|土豆姐|普通|继续)#[a-f0-9]{8}】[ \t]?/u
+
+    // Take this snapshot before awaiting a ticket. A retained editor can outlive
+    // the visible conversation, and attachment-only edits need not bump draftRev.
+    function captureCollaborationDraft(host, room, editor) {
+      const { draft, draftRev, attachmentIds } = editor?.state?.getSnapshot() || {}
+      const files = JSON.stringify(attachmentIds)
+      const { id, projectEpoch } = room
+      const verify = () => {
+        const current = editor?.state?.getSnapshot()
+        if (!readNavigation().rooms.some(item => item.id === id && item.projectEpoch === projectEpoch)) {
+          throw Error(t('项目关联已变更，请刷新后重试'))
+        }
+        if (!current || !activeGroupEditor(host, id, editor) || current.draft !== draft || current.draftRev !== draftRev ||
+            JSON.stringify(current.attachmentIds) !== files) throw Error(t('草稿已变化，请重新选择。'))
+        if ((current.phase && current.phase !== 'plain') || current.command || editor.draftSnapshot?.command) {
+          throw Error(t('请先完成当前指令。'))
+        }
+        return current
+      }
+      verify()
+      return { editor, verify, caret: editor.actions?.captureInsertion?.() }
+    }
+
+    function shiftedDraft(snapshot, removed, prefix) {
+      const remap = atoms => atoms.map(atom => {
+        if (atom.offset < removed) throw Error(t('请先在发送栏调整引用。'))
+        return { ...atom, offset: atom.offset + prefix.length - removed }
+      })
+      return { ...snapshot, text: prefix + snapshot.text.slice(removed), references: remap(snapshot.references || []),
+        ...(snapshot.quotes && { quotes: remap(snapshot.quotes) }) }
+    }
+
+    function setCollaborationPrefix(editor, prefix, saved) {
+      if (saved.editor !== editor) throw Error(t('草稿已变化，请重新选择。'))
+      const { draft, draftRev } = saved.verify()
+      if (prefix !== '' && (typeof prefix !== 'string' || collaborationPrefix.exec(prefix)?.[0] !== prefix)) {
+        throw Error(t('未能更新协作方式，请重试。'))
+      }
+      const old = collaborationPrefix.exec(draft)?.[0] || ''
+      if (prefix === old) return
+      const doc = editor.draftSnapshot
+      if (doc && doc.text !== draft) throw Error(t('草稿已变化，请重新选择。'))
+      // A marker is always plain text before the first inline atom. A quoted
+      // example that happens to begin with the same characters is not a ticket.
+      if (old && [...(doc?.references || []), ...(doc?.quotes || [])].some(atom => atom.offset < old.length)) {
+        throw Error(t('请先在发送栏调整引用。'))
+      }
+      const actions = editor.actions
+      if (actions?.insertText) {
+        if (!actions.insertText(prefix, { start: 0, end: old.length, draftRev })) throw Error(t('草稿已变化，请重新选择。'))
+        // DSH counts each chip as one position. Move the caret with a zero-width
+        // edit, never replacing a selected fragment or an opaque chip.
+        const end = saved.caret?.end
+        const next = editor.state.getSnapshot()
+        if (end > old.length && next.draft === prefix + draft.slice(old.length)) {
+          const at = end + prefix.length - old.length
+          actions.insertText('', { start: at, end: at, draftRev: next.draftRev })
+        }
+      } else if (doc && Array.isArray(doc.references) && editor.setDraft) {
+        editor.setDraft(shiftedDraft(doc, old.length, prefix))
+      } else throw Error(t('当前 DSH 版本不能安全更新这份草稿。'))
+    }
+
     function updateRecipientDraft(host, room, editor, routing, choice) {
       const sessions = host.get('sessions')
       const input = host.get('conversation').input
@@ -6387,8 +6939,15 @@ window.__ModuleLoader__.load({
       if (snapshot?.command) throw Error(t('请先完成当前指令。'))
       const original = snapshot || { text: current.draft, references: current.occurrences || [] }
       if (original.text !== choice.text) throw Error(t('草稿已变化，请重新选择。'))
-      const next = routing.editDraftRecipients(original, room.members, choice.ids, choice.hit)
-      if (next === original) return
+      // Keep a one-task marker at the start even when a later @ selection
+      // prepends a chip. Mentions still decide who receives the message.
+      const prefix = collaborationPrefix.exec(original.text)?.[0] || ''
+      const body = prefix ? shiftedDraft(original, prefix.length, '') : original
+      const hit = prefix && choice.hit ? { ...choice.hit, span: { ...choice.hit.span,
+        start: choice.hit.span.start - prefix.length, end: choice.hit.span.end - prefix.length } } : choice.hit
+      const edited = routing.editDraftRecipients(body, room.members, choice.ids, hit)
+      if (edited === body) return
+      const next = prefix ? shiftedDraft(edited, 0, prefix) : edited
       // Recent DSH shells accept their semantic draft document. Replacing
       // only its text would strip file references, quotes and session chips.
       if (snapshot && Array.isArray(snapshot.references) && editor.setDraft) {
@@ -6404,10 +6963,91 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function TaskCollaboration({ host, room, editor, draft, mentioned }) {
+      const [dialog, show] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [busy, setBusy] = React.useState(false)
+      const active = React.useRef(null)
+      const prepared = React.useRef(null)
+      React.useLayoutEffect(() => () => active.current?.abort(), [editor, room.id, room.projectEpoch])
+      const token = collaborationPrefix.exec(draft)
+      const name = token?.[1]
+      const current = !token ? room.collaboration : name === '继续' ? room.workflow?.mode
+        : prepared.current?.prefix === token[0] ? prepared.current.mode
+          : { ...room.collaboration, burger: name.includes('汉堡'), potato: name.includes('土豆姐') }
+      const title = t('本次协作方式')
+      const label = mentioned ? t('点名优先') : name === '继续' ? t('仅本次继续原任务') : collaborationLabel(current)
+      const open = () => {
+        let saved
+        try {
+          saved = captureCollaborationDraft(host, room, editor)
+          setError('')
+        } catch (failure) { setError(failure.message) }
+        show({ saved, mode: current })
+      }
+      const close = () => {
+        active.current?.abort()
+        active.current = null
+        setBusy(false)
+        show(null)
+        requestAnimationFrame(() => {
+          if (activeGroupEditor(host, room.id, editor)) editor.focus?.()
+        })
+      }
+      const mode = collaborationDefaults(dialog?.mode, room.members, room.leadId)
+      const blocked = !dialog?.saved || mentioned || !!collaborationError(mode, room.members, room.leadId)
+      const apply = async clear => {
+        if (active.current || !dialog?.saved || (!clear && blocked)) return
+        const request = active.current = new AbortController()
+        setBusy(true)
+        setError('')
+        try {
+          dialog.saved.verify()
+          const result = clear ? { prefix: '' } : await nativePost('collaboration-prepare',
+            { roomId: room.id, collaboration: mode, expectedEpoch: room.projectEpoch }, request.signal)
+          if (request.signal.aborted) return
+          if (!clear && !result.prefix) throw Error(t('未能更新协作方式，请重试。'))
+          setCollaborationPrefix(editor, result.prefix, dialog.saved)
+          prepared.current = clear ? null : { prefix: result.prefix, mode }
+          close()
+        } catch (failure) {
+          if (!request.signal.aborted) setError(failure.message)
+        } finally {
+          if (active.current === request) {
+            active.current = null
+            setBusy(false)
+          }
+        }
+      }
+      const icon = !mentioned && collaborationIcon(current)
+      return h(React.Fragment, null,
+        h('button', { type: 'button', className: 'dshc-task-mode', 'data-override': Boolean(token) || undefined,
+          'aria-label': title + ' · ' + label, title: title + ' · ' + label, 'aria-haspopup': 'dialog',
+          onMouseDown: event => event.preventDefault(), onClick: open },
+          icon ? h('img', { src: '/conductor/assets/modes/' + icon + '.svg', width: 20, height: 20, alt: '' })
+            : h(DockIcon, { name: 'tasks', size: 15 }),
+          h('span', null, t(token ? '本次' : '本次协作')), h('strong', null, label), h(DockIcon, { name: 'down', size: 14 })),
+        dialog && h(Dialog, { title, close },
+          h('div', { className: 'dshc-task-mode-sheet' },
+            h('small', { 'aria-live': 'polite' }, t('群默认协作方式'), ' · ', collaborationLabel(room.collaboration),
+              '　', t('本次'), ' · ', collaborationLabel(mode)),
+            h('fieldset', { disabled: busy },
+              h(CollaborationPicker, { value: mode, compact: true, members: room.members, leadId: room.leadId,
+                onInvite: () => { close(); openRoomDetails(host, room.id, 'members', undefined, room.projectEpoch) },
+                onChange: value => show({ ...dialog, mode: value }) })),
+            h('p', { className: 'dshc-dialog-note', role: 'status' }, mentioned
+              ? t('已点名成员，优先按点名发送。清除点名后才能应用协作方式。') : t('等你发送后才开始。删除草稿开头的标记即可恢复群默认。')),
+            error && h('p', { role: 'alert', className: 'dshc-group-error' }, error),
+            h('footer', { className: 'dshc-dialog-actions' },
+              token && h('button', { type: 'button', className: 'dshc-text-btn dshc-recipient-clear',
+                disabled: busy || !dialog.saved, onClick: () => apply(true) }, t('沿用群默认')),
+              h('button', { type: 'button', className: 'dshc-btn', onClick: close }, t('取消')),
+              h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy || blocked,
+                onClick: () => apply(false) }, busy ? t('正在准备…') : t('仅本次使用'))))))
+    }
+
     function GroupRecipientSeat({ host, room }) {
-      const scope = host.get?.('sessions')?.scope?.(room.id)
-      const input = host.get?.('conversation')?.input
-      const editor = scope && input?.for?.(scope)
+      const editor = groupEditor(host, room.id)
       const state = editor?.state
       const subscribe = React.useCallback(listener => state?.subscribe(listener) || (() => {}), [state])
       const draft = React.useSyncExternalStore(subscribe, () => state?.getSnapshot()?.draft ?? null)
@@ -6465,6 +7105,7 @@ window.__ModuleLoader__.load({
       }
       const all = chooser?.ids.length === room.members.length && room.members.every(bot => chooser.ids.includes(bot.id))
       return h(React.Fragment, null,
+        h(TaskCollaboration, { key: room.id + '/' + room.projectEpoch, host, room, editor, draft, mentioned: explicit.length > 0 }),
         h('button', { type: 'button', className: labelProps.className, 'data-dshc-group-recipients': true,
           'data-dshc-recipient-seat': true, title, 'aria-label': title, 'aria-haspopup': 'dialog',
           onClick: () => open() },

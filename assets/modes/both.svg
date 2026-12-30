@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="384" height="384" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="汉堡 + 土豆姐群头像">
+<title>汉堡 + 土豆姐</title>
+<g transform="scale(.904)"><defs>
+<linearGradient id="gold" x2=".25" y2="1"><stop stop-color="#fff4ca"/><stop offset="1" stop-color="#ffd58f"/></linearGradient>
+<linearGradient id="bun" x2=".1" y2="1"><stop stop-color="#ffd070"/><stop offset=".86" stop-color="#ef8d2e"/><stop offset="1" stop-color="#de6d1e"/></linearGradient></defs>
+<circle cx="60" cy="60" r="60" fill="url(#gold)"/>
+<ellipse cx="60" cy="95" rx="36" ry="5" fill="#a5521c" opacity=".16"/>
+<g transform="translate(60 63) scale(.78)" stroke="#6a351f" stroke-width="4.1">
+<path d="M-57 18H57Q61 40 38 40H-36Q-58 40-57 18Z" fill="url(#bun)"/>
+    <rect x="-60" y="6" width="120" height="20" rx="10" fill="#954b31"/>
+    <path d="M-50 15q12-4 24 0m47 3h16" stroke="#cc7851" stroke-width="3"/>
+    <path d="M-56 1H59L29 21Q25 23 22 19L10 11-14 11-30 18Z" fill="#ffd348"/>
+    <rect x="-55" y="-10" width="110" height="17" rx="8.5" fill="#f76846"/>
+    <path d="M-53-18H55q18 15 1 18-7 2-10-2-9 14-23 1-12 9-23 0-16 13-26-1-16 12-22 0-23 4-5-16Z" fill="#95d654"/>
+    <path d="M-57-16C-53-61 51-61 57-16Q58-9 51-9H-51Q-59-9-57-16Z" fill="url(#bun)"/>
+    <path d="M-46-24q13-15 39-15" stroke="#ffe9a3" stroke-width="4.3"/>
+    <path d="M-27-26l3-1m10-5 3 1m16 0 3-2m7 9 2 1m13-8 4 2m5 5 3 2m-48-1 3-1" stroke="#fff0c0" stroke-width="3.1"/>
+<path d="M-41 33q8 3 24 2" stroke="#ffdd89" stroke-width="3"/>
+</g></g>
+<circle cx="91" cy="91" r="29" fill="white"/>
+<g transform="translate(64 64) scale(.45)"><defs>
+<linearGradient id="aqua" x2="0" y2="1"><stop stop-color="#e4f7ff"/><stop offset="1" stop-color="#91daff"/></linearGradient>
+<linearGradient id="skin" x1=".5" y1=".05" x2=".7" y2="1"><stop stop-color="#ffdf91"/><stop offset=".6" stop-color="#ffc468"/><stop offset="1" stop-color="#e9923a"/></linearGradient>
+  <linearGradient id="leaf" x2=".35" y2="1"><stop stop-color="#c1ed7a"/><stop offset="1" stop-color="#66c15a"/></linearGradient></defs>
+<circle cx="60" cy="60" r="60" fill="url(#aqua)"/>
+<g transform="translate(-.6 10) scale(.367)">
+<g stroke="#603c2b" stroke-width="6.1">
+  <path d="M104 200Q86 200 89 213L80 230Q73 247 102 244Q130 245 139 219M209 202Q239 195 246 213L253 232Q260 249 228 244Q202 245 195 218" fill="#a85831"/>
+  <g id="leaflet">
+   <path d="M160 68Q162 11 223 15Q226 58 163 65Z" fill="url(#leaf)"/>
+   <path d="M164 61Q154 16 101 22Q104 66 164 61Z" fill="url(#leaf)"/>
+   <path d="M129 38Q155 45 163 65M165 60Q175 42 197 33" stroke="#548d3f" stroke-width="4"/>
+  </g>
+  <path d="M63 151C62 97 104 78 126 69C155 57 159 44 193 45C259 46 263 102 270 131C292 213 236 236 167 235C110 234 52 221 63 151Z" fill="url(#skin)"/>
+  <path d="M93 112Q114 87 137 84M87 123L85 129M160 68Q178 53 200 56" stroke="#fff1be" stroke-width="7.5"/>
+  <path d="M218 77l9 6m6 6 3 4M87 173l4 1m145 11-3 3M213 203l-4 1M124 191l4 2" stroke="#d78537" stroke-width="5"/>
+  <path d="M79 185Q156 241 263 180L245 210Q183 254 102 217Z" fill="#347bd4" stroke-width="4"/>
+  <path d="M94 203Q158 245 247 200" stroke="#97e4ff" stroke-width="3"/>
+  <path d="M165 220q-21 12-11 32l15-13 12 15q16-11 1-34Z" fill="#347bd4"/>
+  <path d="M155 219q4-10 23-8q12 5 6 18q-5 7-22 3Z" fill="#6abfee" stroke-width="4"/>
+  <g id="tEyes" fill="#392937" stroke="none">
+   <ellipse cx="132" cy="133" rx="9.8" ry="13.3"/><ellipse cx="206" cy="133" rx="11" ry="15.3"/>
+   <g fill="white"><circle cx="129" cy="128" r="4"/><circle cx="203" cy="128" r="5"/><circle cx="136" cy="137" r="1.8"/><circle cx="210" cy="138" r="2.3"/></g>
+  </g>
+  <path d="M153 151q12 6 28 0q-1 20-15 18Q154 169 153 151Z" fill="#963c32" stroke-width="3.8"/>
+  <path d="M158 161q11-5 17 1-8 11-17-1" fill="#ff9a95" stroke="none"/>
+  <g stroke="none" fill="#ff9480"><ellipse cx="113" cy="153" rx="15" ry="8"/><ellipse cx="226" cy="154" rx="14" ry="8"/></g>
+  <path d="M107 151l-2 3m10-3-2 3m110-3-2 3m8-3-2 3" stroke="#ffd0b4" stroke-width="2.6"/>
+  <g id="papers" transform="rotate(-10 82 183)" stroke-width="5">
+   <rect x="40" y="130" width="61" height="80" rx="7" fill="#fff" stroke="#284569"/>
+   <path d="M51 158l8-17 8 17m-13-5h10" stroke="#e78234"/>
+   <path d="M51 171h31m-31 9h19" stroke="#bdc9d3" stroke-width="4"/>
+   <g transform="rotate(19 83 200)">
+    <rect x="73" y="130" width="60" height="80" rx="6" fill="#fcffff" stroke="#284569"/>
+    <path d="M85 142v17h7c10 0 9-9 0-9h-7 6c9 0 9-8 0-8Z" stroke="#2266ba"/>
+    <path d="M85 171h32m-32 9h15" stroke="#aec9e2" stroke-width="4"/>
+    <path d="M109 193l5 4 10-11" stroke="#26a27a" stroke-width="4.3"/>
+   </g>
+   <path d="M72 193Q77 175 90 186q7-17 17-6 10-5 13 10 4 22-14 26-26 6-34-23Z" fill="url(#skin)"/>
+  </g>
+  <g id="gGlass" stroke="#243c5a">
+   <path d="M232 156l41 53" stroke-width="19"/><path d="M232 156l41 53" stroke-width="10" stroke="#ffaf46"/>
+   <circle cx="206" cy="132" r="39" stroke-width="10" fill="#b8f0ff" fill-opacity=".23"/>
+   <circle cx="206" cy="132" r="34" stroke-width="2.6" stroke="#72bcdc"/>
+   <path d="M187 112q8-8 17-8" stroke="#fff" stroke-width="6"/>
+   <path d="M241 186q-7-7 2-12l12-7q13-5 19 12 11 16-9 27-16 7-20-8-8-4-4-12Z" stroke="#603c2b" fill="url(#skin)" stroke-width="3.7"/>
+  </g>
+ </g>
+ <path d="M288 64q3 16 13 18-11 2-13 17-2-14-13-17 11-2 13-18ZM65 61q2 11 10 13-9 2-10 13-1-11-10-13 8-2 10-13Z" fill="#ffca44" stroke="#e7942b" stroke-width="1.5"/>
+</g></g>
+</svg>
