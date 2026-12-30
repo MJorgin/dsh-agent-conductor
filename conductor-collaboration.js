@@ -115,6 +115,29 @@ function validDecision(code, evidence) {
     !/\[Receipt:|^\s*(?:[-*>•]|\d+[.)])?\s*(?:\*\*)?(?:PASS|REVISE|VERIFY|NEED_INPUT)\b/im.test(evidence)
 }
 
+// Ask the reviewer to address the actual contested statement. These are
+// prompts for evidence, not a claim that a forecast can be proved by regex.
+function reviewQuestions(request, notes, text) {
+  const questions = []
+  const comparison = text.match(/(?:新增|追加|净增|增量|additional |extra )[^，。；,.;\n]{0,14}?(?:超过?|大于|高于|[>≥]|exceeds?)\s*(?:现有?|原有?|总|全部|the |total |current )+(?:容量|上限|额度|预算|名额|capacity|budget)/i)
+  if (comparison) questions.push({
+    prompt: '单独核验“' + comparison[0] + '”。按原始数据检验这个条件是否可能触发，增量应和余量比较，累计总量才与总上限比较。若原题另有定义则按原题。',
+    supported: evidence => /增量|余量|剩余|基数|总量|累计|remaining|increment|baseline/i.test(evidence),
+    reason: '请核对“' + comparison[0] + '”的比较基准，验收意见未说明增量与总量的关系。'
+  })
+  if (conditionalAdvice(request, notes)) {
+    const claim = text.split(/[。；！？\n]/).find(line =>
+      /(?:将|必然|一定会|必定|肯定会)(?:超过|超出|突破|不足|用尽|耗尽|达到|低于|高于)/.test(line) &&
+      !/可能|或许|未必|不一定|不代表|无法确定|不确定|不能断定/.test(line))
+    if (claim) questions.push({
+      prompt: '核对确定性预测“' + claim.slice(0, 100) + '”。用一个基准发生变化的反例检验，历史数据不能自动当作未来基准。缺前提时退回。若通过，请引用预测原句说明依据。',
+      supported: evidence => evidence.includes(claim.trim()) && /前提|基准|推算|计算|依据|已确认/.test(evidence),
+      reason: '请核对预测“' + claim.trim().slice(0, 100) + '”的依据，尚未说明原有基准是否仍成立。'
+    })
+  }
+  return questions
+}
+
 // The model sees no receipt. The host correlates a completed turn with the
 // exact request, then binds the verdict to the whole draft and its revision.
 export async function runWorkflow(flow, { send, save, guard, isCli, mayRework, limit = 3, request = '', hasAttachments = false }) {
@@ -233,9 +256,8 @@ export async function runWorkflow(flow, { send, save, guard, isCli, mayRework, l
       }
       const receipt = { flowId: flow.id, taskId: flow.taskId, revision: draft.revision, attempt: flow.attempt,
         digest: draft.digest, reviewerId: reviewer }
-      const comparison = draft.reply.match(/(?:新增|追加|净增|增量|additional |extra )[^，。；,.;\n]{0,14}?(?:超过?|大于|高于|多于|[>≥]|exceeds?)\s*(?:现有?|原有?|总|全部|the |total |current )+(?:容量|上限|额度|预算|名额|capacity|budget)/i)
-      const challenge = comparison && '单独核验“' + comparison[0] + '”。按原始数据检验这个条件是否可能触发，增量应和余量比较，累计总量才与总上限比较。若原题另有定义则按原题。'
-      const toReview = [challenge, draft.check && '程序核对结果（不属于稿件）：' + draft.check,
+      const questions = reviewQuestions(request, flow.notes, draft.reply)
+      const toReview = [...questions.map(q => q.prompt), draft.check && '程序核对结果（不属于稿件）：' + draft.check,
         '当前稿全文（JSON 字符串，外层引号不属于稿件）：\n' + JSON.stringify(draft.reply)].filter(Boolean).join('\n')
       let retry = false
       for (;;) {
@@ -259,8 +281,9 @@ export async function runWorkflow(flow, { send, save, guard, isCli, mayRework, l
           retry = true
           continue
         }
-        if (code === 'PASS' && comparison && !/增量|余量|剩余|基数|总量|累计|remaining|increment|baseline/i.test(evidence)) {
-          return stop('verify', '请核对“' + comparison[0] + '”的比较基准，验收意见未说明增量与总量的关系。')
+        if (code === 'PASS') {
+          const unresolved = questions.find(q => !q.supported(evidence))
+          if (unresolved) return stop('verify', unresolved.reason)
         }
         if (code === 'REVISE' && count < limit && mayRework(count)) {
           correction = correctionFor(draft.reply, evidence)

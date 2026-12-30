@@ -244,3 +244,17 @@ test('a stated pricing unknown cannot justify categorical savings in a decision 
     assert.equal(a.flow.state, 'passed')
   }
 })
+
+test('unproven forecasts require evidence for that statement, not a paraphrase of another condition', async () => {
+  const request = '下次实际需求未知，请根据本月记录给出建议，写明核实条件。'
+  const claim = '候补若愿参会将超过现有席位'
+  const draft = () => '不换场可维持现状，但' + claim + '；若确定需求超出容量再换。'
+  const a = await run({ request, draft, review: () => 'PASS\n已说明需求超出容量时再换。' })
+  assert.equal(a.flow.state, 'verify')
+  assert.match(a.flow.reason, /基准/)
+  assert.match(a.trace.at(-1)[2], /历史数据/)
+  const b = await run({ request, draft: () => '新增订单将超过总库存。' })
+  assert.equal(b.flow.state, 'verify')
+  const c = await run({ request, draft: () => '新增需求可能超出容量。请核实总数。' })
+  assert.equal(c.flow.state, 'passed')
+})
