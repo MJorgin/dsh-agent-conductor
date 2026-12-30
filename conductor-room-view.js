@@ -1,5 +1,6 @@
 // Read-only projections shared by the compact chat header and the details drawer.
 // Never include the full work log, archived text or review bodies in the header.
+import { workflowView } from './conductor-collaboration.js'
 import { DEFAULT_MAX_ATTEMPTS, reviewModeOf } from './conductor-review-loop.js'
 import { assignmentFlags, latestTasks } from './conductor-assignment.js'
 export { latestTasks }
@@ -32,7 +33,7 @@ export function deliveryTarget(round) {
   const target = coordinatorTarget(round)
   // A later one-off retry changes the receipts only. Keep the original
   // manuscript, links and confirmation visible throughout the retry.
-  if (target?.deliveryId && target.reply?.trim() && !target.error && target.tasks?.length &&
+  if (target?.deliveryId && target.reply?.trim() && !target.error && (target.tasks?.length || ['passed', 'done'].includes(round?.workflow?.state)) &&
       target.tasks.every(task => task.manualRetry || ['done', 'failed', 'interrupted'].includes(task.status))) return target
 }
 
@@ -182,7 +183,10 @@ export function createRoomMonitor({ delivering, waitingFor, latestRetry, deliver
           acceptedByUser: entry.acceptedByUser, ...assignmentFlags(entry) }) })
     }
     if (latest) {
-      for (const target of latest.targets) append(target, latest)
+      if (latest.workflow?.entries.length) {
+        const members = new Map(latest.workflow.entries.map(e => [e.id, e]))
+        for (const entry of members.values()) append(entry, latest)
+      } else for (const target of latest.targets) append(target, latest)
       for (const task of latestTasks(coordinatorTarget(latest))) append(task, latest)
     }
     // A new message can arrive before an older worker finishes. Include only
@@ -235,7 +239,7 @@ export function roomFeed(rounds, reviews, delivering, taskReviewStatus, actions,
       const round = rounds[i]
       const target = deliveryTarget(round)
       if (target) rows.push({ key: round.key, coordinatorId: round.coordinatorId,
-        deliveryId: target.deliveryId, ...(target.confirmed && { confirmed: true }), tasks: round === rounds.at(-1) ? latestRound.tasks : roundTasks(target) })
+        deliveryId: target.deliveryId, ...(round.workflow && { workflow: workflowView(round.workflow) }), ...(target.confirmed && { confirmed: true }), tasks: round === rounds.at(-1) ? latestRound.tasks : roundTasks(target) })
     }
     return rows
   }

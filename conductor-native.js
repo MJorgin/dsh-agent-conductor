@@ -1,3 +1,4 @@
+import { collaboration, modeName, newWorkflow, prefixPattern, runWorkflow, workflowView } from './conductor-collaboration.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -174,6 +175,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   // nor a Bot doing unrelated work tells us whether this target is running.
   const delivering = new WeakSet()
   const retrying = new WeakSet()
+  const modeTickets = new WeakMap()
+  const stageGuards = new WeakMap()
   const retryTickets = new WeakMap()
   const monitor = createRoomMonitor({ delivering, waitingFor, latestRetry, deliveryId, taskReviewStatus })
   const deliveryIdleMs = delivery.idleMs ?? DELIVERY_IDLE_MS
@@ -190,6 +193,13 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     recovered = true
   }
   for (const room of [...state.rooms, ...directs]) for (const round of room.rounds) for (const target of round.targets) {
+    if (round.workflow?.state === 'running') {
+      const reason = '上次协作中断，请先核对已交付的内容和外部执行情况。'
+      Object.assign(round.workflow, { state: 'interrupted', reason, endedAt: Date.now() })
+      for (const entry of round.workflow.entries) if (!entry.endedAt) entry.error = reason
+      target.reply = reason
+      recovered = true
+    }
     if (!target.reply && target.requestId && !target.error) {
       target.error = '群聊上次中断，可从群详情重试'
       recovered = true
@@ -267,6 +277,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function retryTargets(room, round) {
+    if (round.workflow) return []
     return round.targets.filter(target => target.error && room.members.some(member => member.id === target.id))
   }
 
@@ -446,8 +457,52 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     })
   }
 
+  function modeBinding(room, mode) {
+    if (!mode) return room.leadId
+    const team = [room.leadId, ...(mode.burger ? [mode.executorId, mode.reviewerId] : [])]
+    return JSON.stringify(team.map(id => recovery.binding(room, id, true)))
+  }
+
+  function modeInfo(room) {
+    const last = room.rounds.findLast(r => sameProject(room, r))
+    return { ...(room.collaboration && { collaboration: room.collaboration }),
+      ...(last?.workflow && { workflow: workflowView(last.workflow) }) }
+  }
+
+  function currentFlow(room, id) {
+    const last = room.rounds.findLast(r => sameProject(room, r))
+    if (!id || last?.workflow?.id !== id) throw Error('协作进度已更新，请查看最新消息')
+    return last
+  }
+
+  function checkMode(room, value) {
+    const mode = collaboration(value, room.leadId, room.members.map(m => botOf(m.id)))
+    if (mode && JSON.parse(modeBinding(room, mode)).includes(null)) throw Error('协作成员连接已变化，请检查 Bot 配置')
+    return mode
+  }
+
+  function prepareMode(room, data) {
+    const prior = data.continueId && currentFlow(room, data.continueId)
+    const flow = prior?.workflow
+    const mode = checkMode(room, flow ? flow.mode : data.collaboration)
+    if (flow && (flow.revision !== data.revision || !canContinue(prior) ||
+        flow.binding !== modeBinding(room, mode))) throw Error('原任务或成员已变化，请重新发送完整要求')
+    const prefix = '【本次·' + (flow ? '继续' : modeName(mode)) + '#' + randomUUID().slice(0, 8) + '】'
+    const tickets = modeTickets.get(room) || new Map()
+    tickets.set(prefix, { mode, epoch: room.projectEpoch, binding: modeBinding(room, mode), priorId: flow?.id, revision: flow?.revision })
+    if (tickets.size > 32) tickets.delete(tickets.keys().next().value)
+    modeTickets.set(room, tickets)
+    return { prefix: prefix + ' ' }
+  }
+
+  function canContinue(round) {
+    const flow = round.workflow
+    return !round.needsOriginalInput && ['input', 'verify', 'revise', 'interrupted'].includes(flow.state) &&
+      !(botOf(flow.mode.executorId)?.kind === 'cli' && flow.entries.some(entry => entry.stage === 'draft'))
+  }
+
   function view(room) {
-    return { ...projectInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, ...reviewSettings(room),
+    return { ...projectInfo(room), ...modeInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, ...reviewSettings(room),
       autoReview: reviewModeOf(room) !== 'summary', members: roster(room), rules: room.workspaceId ? state.projects[room.workspaceId] || '' : room.rules || '' }
   }
 
@@ -462,7 +517,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const failed = Boolean(failedRound)
     if (headerOnly) {
       const members = roster(room).map(bot => ({ ...memberSummary(bot), working: bot.working, waiting: bot.waiting }))
-      return { ...projectInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title,
+      return { ...projectInfo(room), ...modeInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title,
         workspaceId: room.workspaceId, leadId: room.leadId, members, ...feed, failed,
         visibleTaskIds: tasks.map(task => task.id), hasSuggestions: room.suggestions?.some(item => sameProject(room, item)) }
     }
@@ -797,6 +852,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   async function createConversation({ title, lead, memberIds, workspaceId = '', legacyId, direct = false, settings = {} }) {
     const review = {}
     if (!direct) configureReview(review, settings)
+    const mode = !direct && collaboration(settings.collaboration, lead.id, memberIds.map(botOf))
     if (!direct && lead.kind === 'cli') throw Error('请选择模型 Bot 担任主管')
     const { models, current } = await catalog()
     const model = lead.kind === 'cli'
@@ -826,7 +882,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       ? settings.template : ''
     const templateIds = new Set(template && Array.isArray(settings.templateMemberIds) ? settings.templateMemberIds : [])
     const created = { id: sessionId, title, workspaceId, workerCwd: cwd, teamWorkspaceId: backingWorkspace, leadId: lead.id, updatedAt: Date.now(),
-      ...review, ...(template && { template, templateLeadRole: clean(settings.templateLeadRole, 200) }),
+      ...review, ...(mode && { collaboration: mode }), ...(template && { template, templateLeadRole: clean(settings.templateLeadRole, 200) }),
       members: memberIds.map(id => {
         // Bind only this group's overrides. Unspecified roles keep following the Bot profile.
         const role = !direct && !legacyId && settings.roles?.[id]
@@ -874,7 +930,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       return { ...stamp,
         ...(runningCli.size && { cliActivity: Array.from(runningCli.values(), item => ({ ...item })) }),
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
-          ...projectInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...(room.template && { template: room.template }), ...attention(room),
+          ...projectInfo(room), ...modeInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...(room.template && { template: room.template }), ...attention(room),
           updatedAt: Number.isFinite(room.updatedAt) ? room.updatedAt : undefined, preview: projectPreview(room),
           monitor: monitor.read(room, room.rounds.findLast(item => sameProject(room, item))).monitor,
           members: roster(room).map(memberSummary) })),
@@ -1091,7 +1147,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
       const actions = recovery.actions(room, round)
       return { round: roomFeed([round], [], delivering, taskReviewStatus, actions).latestRound,
-        work: workDetails(target.tasks, taskReviewStatus, actions) }
+        work: workDetails(target.tasks || [], taskReviewStatus, actions) }
     }
     if (action === 'assistant-add') return addAssistant(data, room, signal)
     if (action === 'assistant-trial-preview') return trial.preview(data, signal)
@@ -1227,6 +1283,30 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (!room) throw Error('群不存在')
+    if (action.startsWith('collaboration') && data.expectedEpoch !== room.projectEpoch) throw Error('请刷新当前群聊')
+    if (action === 'collaboration-prepare') return prepareMode(room, data)
+    if (action === 'collaboration-view') {
+      const round = room.rounds.find(r => sameProject(room, r) && r.workflow && r.workflow.id === data.workflowId)
+      if (!round) throw Error('未找到这次协作')
+      return { workflow: workflowView(round.workflow, true), goal: round.text,
+        canContinue: canContinue(round) && room.rounds.at(-1) === round }
+    }
+    if (action === 'collaboration-note') {
+      const { workflow: flow } = currentFlow(room, data.workflowId)
+      if (flow.state !== 'running' || flow.revision !== data.revision) throw Error('进度已更新，请确认最新要求')
+      const text = clean(data.note, 2001)
+      if (!text || text.length > 2000 || flow.notes.length >= 5) throw Error('最多补充 5 次，每次 1 至 2000 字')
+      flow.notes.push(text)
+      flow.revision++
+      save()
+      return { workflow: workflowView(flow, true) }
+    }
+    if (['lead', 'remove', 'member', 'members', 'collaboration'].includes(action) &&
+        room.rounds.some(r => sameProject(room, r) && r.workflow?.state === 'running')) throw Error('本次协作进行中，结束后再修改成员或协作方式')
+    if (room.collaboration?.burger && ['lead', 'remove'].includes(action) &&
+        [room.collaboration.executorId, room.collaboration.reviewerId].includes(data.id)) {
+      throw Error('请先在群设置中更换汉堡分工或关闭汉堡模式')
+    }
     if (action === 'codex-folder-decision') {
       const request = codexFolders.get(data.requestId)
       if (request?.room !== room || request.entry.projectEpoch !== data.expectedEpoch ||
@@ -1344,6 +1424,11 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     } else if (action === 'rules') {
       if (room.workspaceId) state.projects[room.workspaceId] = clean(data.rules, 4000)
       else room.rules = clean(data.rules, 4000)
+    } else if (action === 'collaboration') {
+      const mode = checkMode(room, data.collaboration)
+      if (mode) room.collaboration = mode
+      else delete room.collaboration
+      record(room, '群默认协作方式已改为' + modeName(mode))
     } else if (action === 'max-attempts') {
       configureReview(room, data)
     } else if (action === 'accept-assignment') {
@@ -1385,7 +1470,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
             admissions.some(a => a.key === key)) continue
         members ??= roster(room).map(({ id, nickname, modelName, model, name, role }) => ({ id, nickname, modelName, model, name,
           ...(room.template && { role: role || '' }) }))
-        admissions.push({ key, projectEpoch: room.projectEpoch, leadId: room.leadId, members, ...reviewSnapshot(room) })
+        admissions.push({ key, projectEpoch: room.projectEpoch, leadId: room.leadId, members, ...reviewSnapshot(room),
+          collaboration: room.collaboration || null, ...(room.collaboration && { modeBinding: modeBinding(room, room.collaboration) }) })
       }
       if (members) {
         room.admissions = admissions
@@ -1441,8 +1527,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (ev.type === 'user/message' && ev.data?.source?.rpcId === wait.id) {
       wait.admitted = true
       wait.started = true
+      wait.identified = true
+    } else if (wait.identified && wait.target?.stage && ev.type === 'user/message' && ev.data?.source?.kind === 'user') {
+      wait.superseded = true
     }
     if (!wait.started || wait.finished) return
+    // Inbox removal alone cannot identify the author of a completed turn.
+    if (wait.target?.stage && (!wait.identified || wait.superseded)) {
+      if (ev.type === 'turn/end') wait.reject(Object.assign(Error('未能确认协作回复属于当前请求，请核实。'), { settled: true }))
+      return
+    }
+    if (wait.target?.stage && (ev.type === 'tool/call' || ev.type === 'tool/result')) delete wait.finalAnswer
     if (!previouslyStarted) wait.progress?.({ phase: 'working' })
     // Some hosts expose transient chunks; others deliver only the settled
     // message. Count text once in either case. Never count reasoning, tool
@@ -1457,6 +1552,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (ev.type === 'assistant/message') {
       const text = (ev.data.message?.content || []).filter(b => b.type === 'text').map(b => b.text).join('')
+      if (wait.target?.stage) {
+        const usingTools = ev.data.message?.content?.some(b => b.type === 'tool-call' || b.type === 'tool_use')
+        wait.finalAnswer = usingTools ? '' : text
+      }
       if (currentOutput) {
         wait.outputBytes += Math.max(wait.streamBytes, Buffer.byteLength(text))
         wait.streamBytes = 0
@@ -1471,9 +1570,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (ev.type === 'turn/end') {
       wait.finished = true
       const reason = ev.data?.reason
-      if (reason && !['completed', 'yielded'].includes(reason.kind)) {
+      if ((wait.target?.stage && reason?.kind !== 'completed') || (reason && !['completed', 'yielded'].includes(reason.kind))) {
         const partial = wait.target?.memberId && wait.text.join('\n\n')
-        wait.reject(Object.assign(Error(clean(reason.error?.message, 300) || '回合结束：' + reason.kind),
+        wait.reject(Object.assign(Error(clean(reason?.error?.message, 300) || '回合结束：' + (reason?.kind || 'unknown')),
           { settled: true, ...(partial && { partialOutput: partial }) }))
       }
       else {
@@ -1482,7 +1581,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         if (reason?.kind === 'completed' && wait.afterTasks && wait.afterTasks === wait.coordination.target.tasks.length) {
           wait.coordination.finalText = wait.text.at(-1)
         }
-        wait.resolve(wait.text.join('\n\n') || '（无文字回复）')
+        wait.resolve((wait.target?.stage ? wait.finalAnswer : wait.text.join('\n\n')) || '（无文字回复）')
       }
     }
   }
@@ -1599,7 +1698,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (!member || !profile) throw Error('Bot 已不可用')
     recovery.check(target)
     assertWorkspaceCurrent(room)
-    const checkRecipient = !room.direct && !target.memberId ? guardRecipient(room, member) : null
+    const recipient = !room.direct && !target.memberId ? guardRecipient(room, member) : null
+    const checkRecipient = target.stage ? () => { recipient?.(); stageGuards.get(target)?.() } : recipient
     if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient, parent)
     const epoch = room.projectEpoch
     if (!member.sessionId) {
@@ -2042,8 +2142,50 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return JSON.stringify(readTaskOutput(task, { offset: input.offset, limit: input.limit }))
   }
 
+  async function collaborate(room, round, content, references, signal, previous, request, priorEvidence) {
+    const flow = round.workflow
+    const isCli = botOf(flow.mode.executorId)?.kind === 'cli'
+    const guard = () => {
+      signal?.throwIfAborted()
+      if (!sameProject(room, round) || room.leadId !== flow.leadId || modeBinding(room, flow.mode) !== flow.binding ||
+          room.rounds.at(-1) !== round) throw Error('项目、任务或成员已变化，请核对后重新发起')
+    }
+    return runWorkflow(flow, {
+      isCli, save, guard, request, hasAttachments: Boolean(round.needsOriginalInput),
+      limit: normalizeMaxAttempts(round.reviewLimit),
+      mayRework: count => count < Math.min(round.reviewLimit, reviewSnapshot(room).reviewLimit) &&
+        (!isCli || (room.allowCliRework && round.cliReworkGrant && round.cliReworkGrant === room.cliReworkGrant)),
+      async send(entry, prompt) {
+        entry.name = displayName(botOf(entry.id))
+        stageGuards.set(entry, () => {
+          guard()
+          if (entry.revision !== flow.revision) throw Error('要求已变化，尚未执行的步骤已停止，请按最新补充继续。')
+        })
+        if (isCli && entry.stage === 'draft' && entry.attempt > 1) {
+          entry.parentTaskId = flow.id
+          entry.cliReworkGrant = round.cliReworkGrant
+        }
+        delivering.add(entry)
+        monitor.begin(room, round, entry)
+        try {
+          // Previous drafts from a continuation can guide a rewrite, but
+          // must not be mistaken for the submission under review.
+          const independent = ['review', 'criteria', 'feedback'].includes(entry.stage)
+          const original = independent && priorEvidence ? content.filter(b => b !== priorEvidence) : content
+          const stageHeader = ['draft', 'potato'].includes(entry.stage) ? '本轮用户要求' : '供本步核对的用户原始要求（此阶段不代写成品）'
+          const blocks = [{ type: 'text', text: stageHeader + '：\n' }, ...original, { type: 'text', text: '\n本步协作任务：\n' + prompt }]
+          return await ask(room, entry, blocks, references, signal,
+            independent ? '' : previous, null, null, null, null, round.roleSnapshot)
+        } finally {
+          stageGuards.delete(entry)
+          monitor.finish(room, entry)
+          delivering.delete(entry)
+        }
+      }
+    })
+  }
+
   async function dispatch(room, message, references, signal, onlyFailed, publish, selected) {
-    const text = message.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
     const key = message.source?.rpcId || message.id
     if (!key) throw Error('宿主消息缺少标识')
     if (room.expiredInputKeys?.includes(key)) throw Error(expiredDelivery)
@@ -2053,15 +2195,45 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         (onlyFailed && !round)) throw Error(oldDelivery)
     if (round && recovery.busy(room, { round }) && round.targets.some(target => target.error)) throw Error('成员正在补做，请稍后再试')
     const members = admission?.members || roster(room)
+    let ticket, prior, priorEvidence
+    const first = message.content.find(b => b.type === 'text')
+    const marker = !room.direct && !round && first?.text.match(prefixPattern)?.[0]
+    if (marker) {
+      const tickets = modeTickets.get(room)
+      ticket = tickets?.get(marker.trim())
+      tickets?.delete(marker.trim())
+      if (!ticket || ticket.epoch !== room.projectEpoch || ticket.binding !== modeBinding(room, ticket.mode)) {
+        throw Error('本次协作标记已失效，请重新选择协作方式')
+      }
+      message = { ...message, content: message.content.map(b => b === first ? { ...b, text: b.text.slice(marker.length) } : b) }
+      if (ticket.priorId) {
+        prior = currentFlow(room, ticket.priorId)
+        if (prior.workflow.revision !== ticket.revision || !canContinue(prior)) throw Error('原任务已变化，请刷新后重试')
+      }
+    }
+    let text = message.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
+    if (ticket && !text.trim() && message.content.length === 1) throw Error('请写下本次任务要求')
+    if (round?.workflow && !round.targets[0].reply) throw Error('请先查看原协作进度')
     // Resolve the visible reference before persisting a new round or running a Bot.
     let paragraph
     if (round && round.targets.some(target => !target.reply)) paragraph = requestedParagraph(room, text, round.targets)
     if (!round) {
       const labels = references.flatMap(m => (m.source.references || []).map(r => r.label).filter(Boolean))
-      const ids = room.direct ? [room.leadId] : recipients(text, members, admission?.leadId || room.leadId, labels)
       const leadId = admission?.leadId || room.leadId
+      const named = room.direct ? [leadId] : recipients(text, members, null, labels)
+      const ids = named[0] ? named : [leadId]
+      const mode = !named[0] && (ticket ? ticket.mode : admission ? admission.collaboration : room.collaboration)
+      if (prior && mode) {
+        const context = ['原始要求：', prior.text, ...prior.workflow.notes, '本次补充：'].join('\n')
+        text = context + '\n' + text
+        const lastDraft = prior.workflow.entries.findLast(e => e.stage === 'draft' && e.reply && e.digest)
+        const evidence = lastDraft ? ['前一稿供参考', lastDraft.reply, '上轮意见', prior.workflow.reason].join('\n') : ''
+        if (evidence) priorEvidence = { type: 'text', text: evidence }
+        message.content = [{ type: 'text', text }, ...(priorEvidence ? [priorEvidence] : []),
+          ...message.content.filter(b => b.type !== 'text')]
+      }
       round = { key, projectEpoch: room.projectEpoch, text: text.slice(0, 20000),
-        ...((references.length || text.length > 20000 || message.content.length !== 1 || message.content[0].type !== 'text') &&
+        ...((references.length || text.length > 20000 || (prior ? message.content.some(b => b.type !== 'text') : message.content.length !== 1 || message.content[0].type !== 'text')) &&
           { needsOriginalInput: true, referenceCount: references.length }),
         // A template can move a role on a handoff. Retain the admitted roles
         // for queued messages, subsequent delegation and retries of this round.
@@ -2071,6 +2243,15 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           : reviewSnapshot(room))),
         coordinatorId: ids.length === 1 && ids[0] === leadId ? leadId : undefined, targets: ids.map(id => ({ id, name: members.find(m => m.id === id).name })) }
       paragraph = requestedParagraph(room, text, round.targets)
+      if (mode && !paragraph) {
+        const checked = checkMode(room, mode)
+        const binding = modeBinding(room, checked)
+        if (leadId !== room.leadId || (!ticket && admission?.modeBinding && binding !== admission.modeBinding)) throw Error('成员已变化，请核对协作分工')
+        if (botOf(checked.executorId)?.kind === 'cli' && (references.length || message.content.some(b => b.type !== 'text'))) {
+          throw Error('本机助手仅支持文字，请粘贴必要内容或改选模型 Bot 执行')
+        }
+        round.workflow = newWorkflow(checked, leadId, binding, prior?.workflow)
+      }
       room.rounds.push(round)
       delete room.previewSource
       room.updatedAt = Date.now()
@@ -2117,9 +2298,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           ? { room, round, projectEpoch: room.projectEpoch, target, message, references, signal, previous: delta, recent: previous, publish,
               reviewMode, maxAttempts: round.reviewLimit || 1, cliReworkGrant: round.cliReworkGrant } : null
         const isCli = botOf(target.id)?.kind === 'cli'
-        const output = await ask(room, target, message.content, references, signal, isCli ? previous : delta, coordination, null, paragraph, null, round.roleSnapshot)
+        const result = round.workflow && await collaborate(room, round, message.content, references, signal, previous, text, priorEvidence)
+        const output = result ? result.text || result.heading : await ask(room, target, message.content, references, signal, isCli ? previous : delta, coordination, null, paragraph, null, round.roleSnapshot)
         const finalText = coordination?.finalText
-        if (finalText?.trim() && finalText.length <= 20000) {
+        if (result?.text && ['done', 'passed'].includes(round.workflow.state)) {
+          target.deliveryId = randomUUID()
+          target.tasks = []
+          target.reply = result.text
+        } else if (result) {
+          target.reply = [result.heading, result.text].filter(Boolean).join('\n\n')
+        } else if (finalText?.trim() && finalText.length <= 20000) {
           const progress = output.slice(0, -finalText.length).trimEnd()
           if (progress) publish(speaker() + progress.slice(0, 20000))
           target.deliveryId = randomUUID()
@@ -2231,5 +2419,6 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     })()
   }
   return { command, event, stream, suggest, avatar, delegate, reviewAssignment, readAssignment, canDelegate, canReviewAssignment, askGroupQuestion,
+    inWorkflow: id => Boolean(pending.get(id)?.target?.stage),
     observeApproval: approvals.observe, reviewTool, canReview: id => Boolean(reviewingRoom(id)) }
 }
