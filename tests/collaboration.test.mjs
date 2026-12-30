@@ -270,3 +270,145 @@ test('a conjunction does not make the opposite of both conditions true in its fa
   const c = await run({ draft: () => '若缺货且价格合适就下单，否则暂缓并标记缺口。', review: () => 'PASS\n仅满足缺货时暂缓并标记缺口，不会误报库存足够。' })
   assert.equal(c.flow.state, 'passed')
 })
+
+test('an implicit forecast needs an independent check even if all historical numbers are correct', async () => {
+  const request = '请给下次活动的换场建议，候补意愿未知，写明核实条件。'
+  const draft = () => '本期满员。不换场无余席。若愿来者少则不换。'
+  const mode = { ...both, executorId: 'local' }
+  const generic = 'PASS\n人数有出处，已交代条件和分工。'
+  const a = await run({ request, draft, mode, review: () => generic })
+  assert.equal(a.flow.state, 'verify')
+  assert.equal(a.flow.receipt, undefined)
+  assert.equal(a.result.text, draft())
+  assert.deepEqual(a.trace.map(t => t[0]), ['plan', 'criteria', 'draft', 'review', 'review'])
+  assert.match(a.trace.at(-1)[2], /跨期推断/)
+  let n = 0
+  const b = await run({ request, draft, mode, mayRework: () => false,
+    review: () => ++n === 1 ? generic : 'REVISE\n用户问“下次活动”，稿中“不换场无余席”缺乏依据。反例是原报名者也可能缺席。' })
+  assert.equal(b.flow.state, 'revise')
+  assert.equal(b.flow.receipt.requestId, b.flow.entries.at(-1).requestId)
+  assert.equal(b.trace.filter(t => t[1] === 'local').length, 1)
+})
+
+test('an internally contradictory omission is rechecked without asking the author to add branch tests', async () => {
+  const request = '请用表名标注数据出处，说明换场条件。'
+  const draft = () => '报名表120人，名额表90席。若候补确认参加且费用合适则换场，否则不换。'
+  let n = 0
+  const { flow, trace, result } = await run({ request, draft, mode: { ...both, executorId: 'local' },
+    review: () => ++n === 1
+      ? 'REVISE\n用户要求“用表名标注数据出处”。数据出处未标注表名：稿件用了“报名表”“名额表”字样，满足出处标注。请补充各种分支。'
+      : 'PASS\n表名齐全。只满足一个条件时，“否则不换”是备用动作，没有断言原场地一定够用。' })
+  assert.equal(flow.state, 'passed')
+  assert.equal(result.text, draft())
+  assert.match(flow.entries.at(-2).check, /矛盾/)
+  assert.equal(trace.filter(t => t[1] === 'local').length, 1)
+  assert.doesNotMatch(trace.at(-1)[2], /请补充各种分支/)
+})
+
+test('a valid conditional decision in another domain can pass on the first review', async () => {
+  const { flow, trace } = await run({
+    request: '下季度需求未知，请给采购建议与核实条件。',
+    draft: () => '先核实季度库存与报价。若缺货且价格合适就下单，否则暂缓。',
+    review: () => 'PASS\n下期需求可能下降。只有一项成立时“暂缓”仅是动作，不保证库存足够。'
+  })
+  assert.equal(flow.state, 'passed')
+  assert.equal(trace.filter(t => t[0] === 'review').length, 1)
+})
+
+test('an invented or already present requirement cannot authorize rewriting, a real omission can', async () => {
+  const request = '用中文说明故障原因和恢复时间。'
+  const draft = () => '故障原因是缓存失效。'
+  for (const review of ['REVISE\n用户要求“补充英文版”，稿件“缓存失效”只有中文。', 'REVISE\n用户要求“故障原因”，本稿缺少“缓存失效”。']) {
+    const a = await run({ request, draft, review: () => review })
+    assert.equal(a.flow.state, 'verify')
+    assert.equal(a.flow.receipt, undefined)
+    assert.equal(a.trace.filter(t => t[0] === 'draft').length, 1)
+  }
+  const b = await run({ request, draft, mayRework: () => false,
+    review: () => 'REVISE\n用户要求“恢复时间”，当前稿缺少恢复时间。' })
+  assert.equal(b.flow.state, 'revise')
+  assert.equal(b.trace.filter(t => t[0] === 'review').length, 1)
+})
+
+test('malformed evidence and conflicting conclusions share a single retry that also checks freshness', async () => {
+  let n = 0
+  const a = await run({ review: () => ++n === 1 ? 'PASS' : 'PASS\n该稿不符合要求，必须修改。' })
+  assert.equal(a.flow.state, 'verify')
+  assert.equal(n, 2)
+  assert.match(a.flow.reason, /冲突/)
+  let reviews = 0
+  const b = await run({ before(e, flow) {
+    if (e.stage === 'review' && ++reviews === 2) flow.revision++
+  }, review: () => reviews === 1 ? 'PASS\n该稿不符合要求，必须修改。' : 'PASS\n标题和正文均已核对。' })
+  assert.equal(b.flow.state, 'verify')
+  assert.equal(b.flow.receipt, undefined)
+  assert.equal(b.flow.entries.at(-1).stale, true)
+})
+
+test('a fallback or outcome cannot be reinterpreted as a mere action by the reviewer', async () => {
+  const request = '给下季度采购建议。费用未知，请写核实条件。本季度仓库已满。'
+  for (const [text, claim] of [
+    ['若需求增长且价格合理则采购，否则库存足够。', '否则库存足够'],
+    ['沿用方案无余量。扩仓可增加容量。', '沿用方案无余量']
+  ]) {
+    const a = await run({ request, draft: () => text,
+      review: () => 'PASS\n“' + claim + '”只是行动。只满足需求增长时也沿用原方案。“本季度仓库已满”是历史事实。' })
+    assert.equal(a.flow.state, 'verify')
+    assert.ok(a.flow.reason.includes(claim))
+    assert.equal(a.trace.filter(t => t[0] === 'draft').length, 1)
+  }
+  const b = await run({ request: request + '下季度已确认需求上限50件，常备库存60件。',
+    draft: () => '若价格低且交货快则补货，否则库存足够。',
+    review: () => 'PASS\n“否则库存足够”由“下季度已确认需求上限50件”和60件库存支持。即便只满足低价，也不必用历史数据推断需求。' })
+  assert.equal(b.flow.state, 'passed')
+})
+
+test('a new metric needs a separate source or measurement procedure, not a repetition of the comparison', async () => {
+  const request = '请给设备更新建议，核实条件列清楚，报价未知。'
+  const proposal = '若节电收益能覆盖租金则更换。'
+  const a = await run({ request, draft: () => '向厂家核实报价。' + proposal,
+    review: () => 'PASS\n“节电收益能覆盖租金”可由“向厂家核实报价”判断。' })
+  assert.equal(a.flow.state, 'verify')
+  assert.match(a.flow.reason, /节电收益/)
+  const b = await run({ request, draft: () => '请运维据电表估算节电收益，向厂家核实租金。' + proposal,
+    review: () => 'PASS\n“节电收益能覆盖租金”的两侧分别由“据电表估算节电收益”和“向厂家核实租金”给出。' })
+  assert.equal(b.flow.state, 'passed')
+})
+
+test('a personal tradeoff should not need an unsolicited numeric policy', async () => {
+  let n = 0
+  const a = await run({
+    request: '给采购建议，价格未知，说明核实条件。',
+    draft: () => '请向厂商询价，若报价可接受再购买。',
+    review: () => ++n === 1 ? 'REVISE\n用户要求“核实条件”，稿中“报价可接受”没有判断标准，需要补充阈值。'
+      : 'PASS\n“请向厂商询价”后由读者自行判断报价是否可接受。'
+  })
+  assert.equal(n, 2)
+  assert.equal(a.flow.state, 'passed')
+  assert.equal(a.trace.filter(t => t[0] === 'draft').length, 1)
+})
+
+test('missing evidence in a decision memo is not a claim about future capacity', async () => {
+  const a = await run({
+    request: '给下季度采购建议。费用未知，请写核实条件。',
+    draft: () => '供应商没有正式报价。现有数据不足。请先询价再决定。',
+    review: () => 'PASS\n“供应商没有正式报价”保留了费用未知的前提。没有根据历史数据预测下季度需求。'
+  })
+  assert.equal(a.flow.state, 'passed')
+  assert.equal(a.trace.filter(t => t[0] === 'review').length, 1)
+})
+
+test('an unknown in a quote is not a projection baseline, and an imagined restriction is not a requirement', async () => {
+  const request = '下季度已确认最低产量120件。运费未知。请给出采购建议并说明核实条件。'
+  const draft = () => '产量将超过100件。请先询价。'
+  const a = await run({ request, draft,
+    review: () => 'PASS\n“产量将超过100件”的前提是“运费未知”，没有使用历史基准。' })
+  assert.equal(a.flow.state, 'verify')
+  const b = await run({ request, draft,
+    review: () => 'PASS\n“产量将超过100件”有“下季度已确认最低产量120件”作为基准，历史波动不影响该下限。' })
+  assert.equal(b.flow.state, 'passed')
+  const c = await run({ request, draft: () => '若核实需求超出库存则采购。',
+    review: () => 'REVISE\n“若核实需求超出库存则采购”不能保证及时到货。反例是延迟交货。' })
+  assert.equal(c.flow.state, 'verify')
+  assert.equal(c.trace.filter(t => t[0] === 'draft').length, 1)
+})

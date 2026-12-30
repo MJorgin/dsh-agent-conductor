@@ -1,12 +1,14 @@
 ![Commander for DeepSeek Harness — One group chat for your AI agents](docs/images/commander-en.webp)
 
-[**简体中文**](docs/lang/README_ZH.md) · [**Install**](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Review a draft](#track-a-round-and-review-a-delivery) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
+[**简体中文**](docs/lang/README_ZH.md) · [**Install**](#install-in-dsh) · [Quickstart](#create-bots-and-start-a-group) · [Burger + Potato](#modes) · [Review a draft](#track-a-round-and-review-a-delivery) · [Supervisor review](#supervisor-review-and-rework) · [13 CLIs](#dispatch-to-external-clis) · [Help](#questions-and-delivery-retries)
 
 [![npm version](https://img.shields.io/npm/v/dsh-agent-conductor?color=2563eb)](https://www.npmjs.com/package/dsh-agent-conductor) [![CI](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml/badge.svg)](https://github.com/MJorgin/dsh-agent-conductor/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Commander** (`dsh-agent-conductor`) brings multi-agent group chat to **DeepSeek Harness (DSH)**. Give the group a task. A supervisor Bot splits the work, teammates tackle it in parallel, and the supervisor combines their replies into one draft. Check each result, ask for a change to a single paragraph and compare it with the original before you approve it.
 
 **One DSH model is enough.** Your supervisor and teammates can share it. Already have Codex, Claude Code or OpenCode on your computer? Choose [**+ → Add local assistant**](#add-a-cli-bot-to-a-group) to bring it into a group. For each group, you choose whether the supervisor should review submissions or ask for revisions.
+
+**New in 0.15.0** · [Give three Bots one decision](#modes). Try both modes in the local walkthrough first. For the same method in a coding assistant, see [MJ Burger](https://github.com/MJorgin/mj-burger/blob/main/README.en.md).
 
 > **Can we ship the CSV import?** Even an empty file replaces all contacts. Ask Patch to assess the risk and Scout to design a test. Summarize the decision. No edits.
 
@@ -59,7 +61,7 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For 0.15.0, enter `dsh-agent-conductor@0.15.0`. In the market's **Choose version** field, enter only `0.15.0`.
 
-**0.15.0** · Try [Burger and Potato modes](#collaboration-modes--0150) in the group composer. Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
+**0.15.0** · Try [Burger and Potato modes](#modes) in the group composer. Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
 
 **0.13.0** · [Add a local assistant](#add-a-cli-bot-to-a-group) without filling out a form. Send an optional test message to check for a reply. Saved CLI connections and advanced settings remain available.
 
@@ -90,7 +92,7 @@ dsh plugin --profile desktop add dsh-agent-conductor@latest
 
 ## Create Bots and start a group
 
-**Watch the local demo.** Open **Commander · Chats & Bots**. Choose **? → Try the example** at the bottom of the middle column. The Quick start walkthrough shows delegation, replies and a supervisor summary. Skip or replay it anytime. It runs locally without calling a model, launching a CLI or reading project files.
+**Watch the local demo.** Open **Commander · Chats & Bots**. Choose **? → How do I assign tasks in a group? → Try the example** at the bottom of the middle column. The Quick start walkthrough shows delegation, replies and a supervisor summary. Skip or replay it anytime. It runs locally without calling a model, launching a CLI or reading project files.
 
 **Try a real task.** The steps below use your configured model or CLI.
 
@@ -133,7 +135,11 @@ Summarize the evidence and what we should test next in separate paragraphs.
 
 **Upgrading from 0.9.2 or earlier**  ·  Previous versions didn't record the project for every turn. Existing group history stays visible, but workers start fresh on the first upgrade. Resend any unfinished work after checking the folder. Direct chats, Bot profiles and saved workspace rules are preserved.
 
+<a id="modes"></a>
+
 ### Collaboration modes · 0.15.0
+
+![Burger and Potato modes in Commander](docs/images/modes-en.webp)
 
 Open **? → Quick start** and try the event example. Change the venue from 180 seats to 90 and see why the recommendation changes. The example sends no messages and uses no model or CLI. The original tutorial is under **How do I assign tasks in a group?**
 
@@ -145,9 +151,17 @@ Groups start in **Standard** mode. Set a default when creating a group or in **G
 
 **Automatic** skips the sample and feedback for simple text tasks. For more involved work the team reviews a sample first. To choose the sequence yourself, select **During the work** or **After submission**. Your saved choice stays in effect.
 
-Commander checks clear constraints such as a whole-response character limit or a single paragraph before handing the draft to the reviewer. Open the progress bar to see the measured result. A malformed verdict triggers at most one extra review call without rerunning the writer. A passing review still needs your confirmation. For Potato alone, a format problem returns the draft for revision without making another call.
+Commander checks clear constraints such as a whole-response character limit or a single paragraph before handing the draft to the reviewer. Open the progress bar to see the measured result. A malformed verdict or missing review evidence triggers at most one extra review call without rerunning the writer. A passing review still needs your confirmation. For Potato alone, a format problem returns the draft for revision without making another call.
 
 In Burger mode, a CLI can produce the draft. It skips the sample stage. Automatic rework requires **Allow automatic CLI revisions** in that group. The planner and reviewer must be model Bots.
+
+**Try both modes in a real group.** Enable both switches for one task and send this without an @ mention.
+
+> Last time, 120 people registered, including 30 on the waitlist. All 90 seats were filled. We have no quotes for either venue and no confirmations for the next event. Should we book a bigger room? Write one paragraph for the organizer. Lead with the decision, compare both options and say what would change your mind.
+
+Check the draft before you approve it. A full room last time does not tell you how many people will show up next time. Look for a concrete way to check attendance and prices. A model can still miss a bad assumption. Separate planning, drafting and review use more calls than a single reply.
+
+**Outside DSH** · [MJ Burger](https://github.com/MJorgin/mj-burger/blob/main/README.en.md) brings this method to Codex, Claude Code, Antigravity and OpenCode. It works in a single session as a self-check. Independent review needs separate contexts. Group history, CLI dispatch and approvals stay in Commander.
 
 Potato mode is an independent Commander adaptation of [the Pstack skill `poteto-mode` by Lauren Tan (@poteto)](https://github.com/cursor/plugins/blob/af458a9b16b38f5777f6961c27cd628910380dfa/pstack/skills/poteto-mode/SKILL.md). It does not invoke MJ-Pstack.
 
