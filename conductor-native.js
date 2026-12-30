@@ -176,6 +176,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const delivering = new WeakSet()
   const retrying = new WeakSet()
   const modeTickets = new WeakMap()
+  // Ordinary one-off sends have no workflow. Keep their avatar override
+  // only for the live delivery, never in room settings or saved rounds.
+  const standardOverrides = new WeakSet()
   const stageGuards = new WeakMap()
   const retryTickets = new WeakMap()
   const monitor = createRoomMonitor({ delivering, waitingFor, latestRetry, deliveryId, taskReviewStatus })
@@ -466,6 +469,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   function modeInfo(room) {
     const last = room.rounds.findLast(r => sameProject(room, r))
     return { ...(room.collaboration && { collaboration: room.collaboration }),
+      ...(standardOverrides.has(last) && { standardOverride: true }),
       ...(last?.workflow && { workflow: workflowView(last.workflow) }) }
   }
 
@@ -2252,6 +2256,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         }
         round.workflow = newWorkflow(checked, leadId, binding, prior?.workflow)
       }
+      if (ticket && !ticket.mode && !named[0]) standardOverrides.add(round)
       room.rounds.push(round)
       delete room.previewSource
       room.updatedAt = Date.now()
@@ -2323,6 +2328,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         if (e.settled) { delete target.requestId; delete target.contextId }
       } finally {
         delivering.delete(target)
+        standardOverrides.delete(round)
         monitor.finish(room, target)
       }
       save()

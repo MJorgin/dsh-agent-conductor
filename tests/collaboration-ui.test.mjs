@@ -10,6 +10,7 @@ const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
     t = (key, vars) => interpolate(COPY[window.lang][key] ?? key, vars)
     useNativeData = () => ({ data: window.data })
     navigation = { ...navigation, rooms: [window.room] }
+    window.navigationChanged = () => { for (const notify of navigationListeners) notify() }
     function apply(ctx) {`)
 const lead = { id: 'lead', name: 'Planner', model: 'shared' }
 const writer = { id: 'writer', name: 'Writer', model: 'shared' }
@@ -38,7 +39,15 @@ function fixture(members = all, collaboration, lang = 'zh') {
       if (!(index in state)) state[index] = initial
       return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next }]
     },
-    useRef(current) { return hooks[cursor++] ??= { current } }, useEffect() {}, useLayoutEffect() {}, useId: () => 'dock',
+    useRef(current) { return hooks[cursor++] ??= { current } }, useEffect() {},
+    useLayoutEffect(fn, deps) {
+      const index = cursor++
+      const previous = hooks[index]
+      if (deps && previous?.deps?.every((value, i) => value === deps[i])) return
+      previous?.cleanup?.()
+      hooks[index] = { deps, cleanup: fn() }
+    },
+    useId: () => 'dock',
     useSyncExternalStore: (_, snapshot) => snapshot(),
   }))
   const run = async (action, payload) => { calls.push([action, payload]); return { ok: true } }
@@ -53,6 +62,7 @@ function fixture(members = all, collaboration, lang = 'zh') {
     const button = label => render().find(item => item.type === 'button' && (item.props['aria-label'] || text(item)) === label)
     return {
       render, field, button,
+      unmount() { state.forEach(hook => hook?.cleanup?.()); state.length = 0 },
       component: name => render().find(item => item.type?.name === name),
       avatar: () => render().find(item => item.props.className === 'dshc-collaboration-avatar'),
       submit: () => render().find(item => item.type === 'form').props.onSubmit({ preventDefault() {} }),
@@ -172,7 +182,7 @@ test('saved roles guard removal and changing the supervisor, without replacing m
   assert.ok(panel.button('移出群聊').props.disabled)
 })
 
-test('folded and expanded navigation use only saved modes and distinguish groups by title', () => {
+test('idle folded and expanded navigation distinguish groups by title and saved mode', () => {
   const { room, mount } = fixture(all, undefined, 'en')
   const dock = mount('ConductorDock', { host: {}, folded: true })
   assert.ok(dock.component('AvatarStack'))
@@ -351,4 +361,144 @@ test('a CLI promotes the remaining model to reviewer even if the old reviewer be
   const picker = mount('CollaborationPicker', options)
   assert.equal(picker.field('reviewerId').props.value, judge.id)
   assert.equal(picker.field('executorId').props.value, cli.id)
+})
+
+test('the applied draft changes both dock sizes, not the saved group or its settings', async () => {
+  const f = composer()
+  const dock = f.mount('ConductorDock', { host: f.host, folded: true, sessionId: f.room.id })
+  const setDraft = draft => {
+    f.props.draft = f.state.draft = draft
+    f.panel.render()
+  }
+  const expectAvatar = (icon, label) => {
+    const icons = dock.render().filter(n => n.props.className === 'dshc-collaboration-avatar')
+    assert.deepEqual(icons.map(n => n.props.width), [29, 38])
+    for (const item of icons) {
+      assert.equal(item.props.src, '/conductor/assets/modes/' + icon + '.svg')
+      assert.equal(item.props.alt, label)
+      assert.equal(item.props.title, 'Reports · ' + label)
+    }
+    assert.ok(dock.button('Reports · ' + label))
+  }
+  f.window.fetch = async () => ({ ok: true, json: async () => ({ prefix: ticket }) })
+  f.open()
+  f.panel.click('汉堡模式')
+  assert.equal(dock.avatar(), undefined)
+  f.panel.click('取消')
+  assert.equal(dock.avatar(), undefined)
+  f.open()
+  f.panel.click('汉堡模式')
+  await f.panel.click('仅本次使用')
+  setDraft(f.state.draft)
+  expectAvatar('burger', '汉堡')
+  setDraft('【本次·汉堡+土豆姐#0000abce】 task')
+  expectAvatar('both', '汉堡 + 土豆姐')
+  f.props.mentioned = true
+  f.panel.render()
+  assert.equal(dock.avatar(), undefined)
+  f.props.mentioned = false
+  setDraft('【本次·土豆姐#0000abcf】 task')
+  expectAvatar('potato', '土豆姐')
+  assert.equal(f.room.collaboration, undefined)
+  assert.equal(f.details().avatar(), undefined)
+  setDraft('task')
+  assert.equal(dock.avatar(), undefined)
+  setDraft(ticket + 'again')
+  f.panel.unmount()
+  assert.equal(dock.avatar(), undefined)
+})
+
+test('an active workflow wins over the next draft and releases its avatar on every terminal state', () => {
+  const f = composer({ potato: true })
+  const props = { host: f.host, folded: false, sessionId: f.room.id }
+  const dock = f.mount('ConductorDock', props)
+  const check = icon => assert.equal(dock.avatar()?.props.src, icon ? '/conductor/assets/modes/' + icon + '.svg' : undefined)
+  f.props.draft = '【本次·普通#12345678】 task'
+  f.panel.render()
+  check(null)
+  f.room.workflow = { state: 'running', mode: { ...burger, potato: true } }
+  check('both')
+  props.sessionId = 'other'
+  f.panel.unmount()
+  check('both')
+  for (const state of ['passed', 'done', 'verify', 'input', 'revise', 'interrupted']) {
+    f.room.workflow.state = state
+    check('potato')
+  }
+  props.sessionId = f.room.id
+  check('potato')
+  f.props.draft = '【本次·继续#12345678】 more'
+  f.panel.render()
+  check('both')
+  f.room.projectEpoch = 'p2'
+  check('potato')
+  assert.deepEqual(f.room.collaboration, { potato: true })
+})
+
+test('only the matching send keeps its avatar through the gap before navigation receives a workflow', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = composer()
+  let pendingSubmissions = []
+  const sessions = f.host.get('sessions')
+  sessions.binding = id => id === f.room.id ? { session: { getSnapshot: () => ({ pendingSubmissions }) } } : null
+  const get = f.host.get
+  f.host.get = key => key === 'sessions' ? sessions : get(key)
+  const dock = f.mount('ConductorDock', { host: f.host, sessionId: f.room.id })
+  const setDraft = draft => {
+    f.props.draft = f.state.draft = draft
+    f.panel.render()
+  }
+  const send = () => {
+    setDraft(ticket + 'test')
+    pendingSubmissions = [{ text: f.state.draft }]
+    setDraft('')
+    pendingSubmissions = []
+    assert.match(dock.avatar().props.src, /burger\.svg$/)
+  }
+  setDraft(ticket + 'test')
+  pendingSubmissions = [{ text: 'another message' }]
+  setDraft('')
+  assert.equal(dock.avatar(), undefined)
+
+  send()
+  t.mock.timers.tick(1400)
+  assert.match(dock.avatar().props.src, /burger\.svg$/)
+  f.room.workflow = { id: 'w1', state: 'running', mode: burger }
+  f.window.navigationChanged()
+  assert.match(dock.avatar().props.src, /burger\.svg$/)
+  f.room.workflow.state = 'passed'
+  assert.equal(dock.avatar(), undefined)
+
+  send()
+  t.mock.timers.tick(3100)
+  assert.equal(dock.avatar(), undefined)
+  send()
+  setDraft('【本次·土豆姐#dddddddd】 next')
+  t.mock.timers.tick(3100)
+  assert.match(dock.avatar().props.src, /potato\.svg$/)
+})
+
+test('a one-off ordinary round keeps the member portrait past the send timeout until delivery ends', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = composer({ ...burger, potato: true })
+  const get = f.host.get
+  const text = '【本次·普通#abcd1234】 task'
+  const session = { getSnapshot: () => ({ pendingSubmissions: [{ text }] }) }
+  f.host.get = key => key === 'sessions' ? { binding: () => ({ session }) } : get(key)
+  const props = { host: f.host, sessionId: f.room.id }
+  const dock = f.mount('ConductorDock', props)
+  f.props.draft = text
+  f.panel.render()
+  assert.equal(dock.avatar(), undefined)
+  f.props.draft = ''
+  f.panel.render()
+  assert.equal(dock.avatar(), undefined)
+  f.room.standardOverride = true
+  f.window.navigationChanged()
+  t.mock.timers.tick(4500)
+  props.sessionId = 'other'
+  assert.equal(dock.avatar(), undefined)
+  delete f.room.standardOverride
+  f.window.navigationChanged()
+  assert.match(dock.avatar().props.src, /both\.svg$/)
 })

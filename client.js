@@ -761,7 +761,7 @@ window.__ModuleLoader__.load({
       "还差 1 位成员负责执行，可用本机助手。": "Add one more member to execute. A local assistant can do this.",
       "请选择不同的 Bot 负责执行和验收。": "Choose different Bots to execute and review.",
       "CLI 跳过小样，交稿后验收。仅在本群已允许 CLI 自动返工时才能再交稿。": "A CLI skips samples and is reviewed after submission. Further drafts require automatic CLI revisions to be enabled in this group.",
-      "群头像跟随已保存的协作方式。本次任务单独切换时，头像不变。": "The group avatar follows the saved default. Changing one task leaves it unchanged.",
+      "中栏群头像跟随本次协作方式，任务结束后恢复群默认。": "The middle column shows the mode for this task. The group avatar returns to its default when the task ends.",
       "保存协作方式": "Save collaboration",
       "尚未保存": "Not saved",
       "已保存群默认协作方式": "Default collaboration saved",
@@ -4193,7 +4193,7 @@ window.__ModuleLoader__.load({
               h(CollaborationPicker, { value: pending, members: room.members, leadId: room.leadId,
                 onChange: mode => { setDraftMode(mode); setSavedMode(false) },
                 onInvite: room.members.length >= 8 ? () => pages.go('members') : data ? () => setAdding(true) : undefined }),
-              h('small', null, t('群头像跟随已保存的协作方式。本次任务单独切换时，头像不变。')),
+              h('small', null, t('中栏群头像跟随本次协作方式，任务结束后恢复群默认。')),
               savedMode && !modeChanged && h('small', { role: 'status' }, t('已保存群默认协作方式')),
               modeChanged && h('div', { className: 'dshc-dialog-actions' },
                 h('button', { type: 'button', className: 'dshc-btn', onClick: () => setDraftMode(null) }, t('取消')),
@@ -5257,10 +5257,56 @@ window.__ModuleLoader__.load({
       directoryListeners.add(callback)
       return () => directoryListeners.delete(callback)
     }
-    const setDirectoryView = view => {
-      directoryView = view
+    const notifyDirectory = () => {
       for (const notify of directoryListeners) notify()
     }
+    const setDirectoryView = view => {
+      directoryView = view
+      notifyDirectory()
+    }
+
+    // The dock and the composer live in different host slots. Share only the
+    // applied marker's visual flags, never draft text, role IDs or dialog edits.
+    let draftAvatars = new Map()
+    const readDraftAvatars = () => draftAvatars
+    function showDraftAvatar(host, id, epoch, marker, burger, potato) {
+      if (!marker) return
+      const entry = { epoch, mode: { burger, potato } }
+      draftAvatars = new Map(draftAvatars).set(id, entry)
+      notifyDirectory()
+      const clear = () => {
+        if (draftAvatars.get(id) !== entry) return
+        draftAvatars = new Map(draftAvatars)
+        draftAvatars.delete(id)
+        notifyDirectory()
+      }
+      return () => {
+        // Send clears the editor before navigation reports a workflow. Bridge
+        // only a matching local submission, never a deleted or cancelled marker.
+        const session = host.get?.('sessions')?.binding?.(id)?.session
+        const pending = session?.getSnapshot?.()?.pendingSubmissions
+        if (!pending?.some(item => item.text?.startsWith(marker))) return clear()
+        const current = () => readNavigation().rooms.find(room => room.id === id)
+        const { workflow, standardOverride, updatedAt } = current() || {}
+        if (workflow?.state === 'running' || standardOverride) return clear()
+        const finish = () => { unsubscribe(); clearTimeout(timer); clear() }
+        const unsubscribe = subscribeNavigation(() => {
+          const room = current()
+          if (!room || room.projectEpoch !== epoch || navigation.cliActivityStale || room.standardOverride ||
+              room.workflow?.id !== workflow?.id || (!burger && !potato && room.updatedAt !== updatedAt)) finish()
+        })
+        // A failed send may never produce a workflow.
+        const timer = setTimeout(finish, 2 * POLL_MS)
+      }
+    }
+
+    function dockRoom(room, preview, stale) {
+      if (!stale && room.workflow?.state === 'running') return { ...room, collaboration: room.workflow.mode }
+      if (!stale && room.standardOverride) return { ...room, collaboration: null }
+      if (preview && preview.epoch === room.projectEpoch) return { ...room, collaboration: preview.mode }
+      return room
+    }
+
     function openDirectory(host, view) {
       setDirectoryView(view)
       host.get('layout').selectPanel(GROUP_PANEL_ID)
@@ -5720,10 +5766,12 @@ window.__ModuleLoader__.load({
 
     function ConductorDock({ host, sessionId, activePanel, folded, toggle, onNavigate, browse = {} }) {
       const { data, notice, busy, run } = useNativeData()
-      const { hiddenWorkspaceIds, rooms, directs, cliActivity = [], cliActivityStale } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const { hiddenWorkspaceIds, rooms: savedRooms, directs, cliActivity = [], cliActivityStale } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
       const directBot = directs.find(item => item.id === sessionId)?.bot.id
       const roomId = activePanel === DETAILS_PANEL_ID ? roomDetailRequest?.sessionId : sessionId
+      const previews = React.useSyncExternalStore(subscribeDirectory, readDraftAvatars)
+      const rooms = savedRooms.map(room => dockRoom(room, previews.get(room.id), cliActivityStale))
       const initialTab = activePanel === FLEET_PANEL_ID ? 'fleet'
         : directBot || (activePanel === GROUP_PANEL_ID && view !== 'legacy') ? 'bots' : 'rooms'
       const [tab, setTab] = React.useState(initialTab)
@@ -6981,6 +7029,9 @@ window.__ModuleLoader__.load({
       const current = !token ? room.collaboration : name === '继续' ? room.workflow?.mode
         : prepared.current?.prefix === token[0] ? prepared.current.mode
           : { ...room.collaboration, burger: name.includes('汉堡'), potato: name.includes('土豆姐') }
+      const marker = !mentioned && current && token?.[0].trimEnd()
+      React.useLayoutEffect(() => showDraftAvatar(host, room.id, room.projectEpoch, marker, current?.burger, current?.potato),
+        [host, room.id, room.projectEpoch, marker, current?.burger, current?.potato])
       const title = t('本次协作方式')
       const label = mentioned ? t('点名优先') : name === '继续' ? t('仅本次继续原任务') : collaborationLabel(current)
       const open = () => {
