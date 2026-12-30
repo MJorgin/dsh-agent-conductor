@@ -1464,7 +1464,7 @@ function assistantFixture(t, props = {}, options) {
   const run = async (action, data) => { calls.push([action, data]); return { bot } }
   t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
     requests.push([url, options.body && JSON.parse(options.body)])
-    return { ok: true, json: async () => url.endsWith('/availability')
+    return { ok: true, json: async () => url.endsWith('/assistant-setup')
       ? { agents: [{ id: 'cx', status: 'available' }, { id: 'oc', status: 'available' }] }
       : url.endsWith('-preview') ? { status: 'ready', prompt: 'fixed greeting', trialId: 'ticket' } : { status: 'success' } }
   })
@@ -1479,13 +1479,14 @@ function assistantFixture(t, props = {}, options) {
 test('assistant picker reuses existing Bots, offers other tools and adds without fields or a live call', async t => {
   const { view, calls, requests, load } = assistantFixture(t)
   await load()
-  assert.ok(view().button('打开私聊'))
-  assert.equal(view().all(node => node.type === 'input').length, 0)
+  assert.ok(view().button('Writer-OpenCode 的更多操作'))
+  assert.ok(view().find(node => node.props.type === 'search'))
+  assert.ok(view().find(node => node.type === 'details' && !node.props.open))
   const add = view().button('添加')
   await Promise.all([add.props.onClick(), add.props.onClick()])
   assert.deepEqual(calls, [['assistant-add', { agentId: 'cx' }]])
   assert.ok(view().button('试聊一句'))
-  assert.deepEqual(requests, [['/conductor/availability', undefined]])
+  assert.deepEqual(requests, [['/conductor/native/assistant-setup', { lang: 'zh' }]])
 })
 
 test('assistant trial requires explicit confirmation of the preview, never forwards a room or draft', async t => {
@@ -1520,6 +1521,70 @@ test('assistant picker distinguishes a group draft from an immediate membership 
   assert.deepEqual(group.calls, [['members', { roomId: 'abc', expectedEpoch: 3, ids: ['two'] }]])
 })
 
+test('local setup searches by binary and requires choosing a concrete program when several are found', async t => {
+  const { view, load, calls } = assistantFixture(t, {
+    cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', bin: 'agy' }, { id: 'codex', name: 'Codex' }],
+    bots: [], connections: [],
+  })
+  const candidates = [
+    { source: 'path', label: 'PATH', executable: '/usr/bin/agy' },
+    { source: 'user', label: 'Local', executable: '/home/me/.local/bin/agy' },
+  ]
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({
+    agents: [{ id: 'antigravity', status: 'available', candidates }],
+  }) }))
+  await load()
+  const search = view().find(node => node.props.type === 'search')
+  search.props.onChange({ target: { value: 'AGY' } })
+  assert.equal(view().all(node => node.props.className === 'dshc-setup-row').length, 1)
+  assert.equal(view().button('添加 Antigravity CLI'), undefined)
+  assert.deepEqual(calls, [])
+  const paths = view().find(node => node.props.className === 'dshc-setup-paths')
+  await paths.children.at(-1).props.onClick()
+  assert.deepEqual(calls, [['assistant-add', { agentId: 'antigravity', executable: candidates[1].executable }]])
+})
+
+test('recovery shows the old and new location before changing just one connection', async t => {
+  const connection = { id: 'saved', agentId: 'codex', name: 'Studio', executable: '/old/codex', timeoutMinutes: 60 }
+  const bot = { id: 'writer', kind: 'cli', agentId: 'codex', connectionId: connection.id, name: 'Writer' }
+  const { view, load, calls } = assistantFixture(t, {
+    cliAgents: [{ id: 'codex', name: 'Codex' }], bots: [bot], connections: [connection], showMonitor: true,
+  })
+  const executable = '/Applications/Codex.app/Contents/Resources/codex'
+  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: async () => url.endsWith('cli-check')
+    ? { availability: { status: 'missing' } }
+    : { agents: [{ id: 'codex', status: 'available', candidates: [{ source: 'app', label: 'App', executable }] }] } }))
+  await load()
+  const choose = () => view().find(node => node.props.className === 'dshc-setup-paths').children.at(-1).props.onClick()
+  assert.equal(view().button('试聊一句'), undefined)
+  choose()
+  assert.ok(view().find(node => node.children.includes(connection.executable)))
+  assert.ok(view().find(node => node.children.includes(executable)))
+  view().button('取消').props.onClick()
+  assert.deepEqual(calls, [])
+  choose()
+  await view().button('确认更换').props.onClick()
+  assert.deepEqual(calls, [['cli-relink', { id: 'saved', executable, expectedExecutable: connection.executable, confirmed: true }]])
+})
+
+test('trial history is scoped to the tested Bot, connection and launch settings, never a background ping', async t => {
+  const connection = { id: 'saved', agentId: 'oc', name: 'Studio', executable: '', model: 'lite' }
+  const bot = { id: 'one', kind: 'cli', agentId: 'oc', connectionId: 'saved', name: 'Writer' }
+  const { view, load, render, requests } = assistantFixture(t, { bots: [bot], connections: [connection], showMonitor: true })
+  await load()
+  assert.ok(view().find(node => node.children.includes('本次未试聊')))
+  view().button('试聊一句').props.onClick()
+  const trial = render(view().find(node => node.type?.name === 'AssistantTrial'))
+  trial().effects.forEach(effect => effect())
+  await new Promise(resolve => setImmediate(resolve))
+  await trial().button('确认发送').props.onClick()
+  trial().button('完成').props.onClick()
+  assert.ok(view().find(node => node.children.some(text => typeof text === 'string' && text.startsWith('试聊成功 ·'))))
+  connection.model = 'pro'
+  assert.ok(view().find(node => node.children.includes('本次未试聊')))
+  assert.equal(requests.filter(([path]) => path.endsWith('/assistant-trial')).length, 1)
+})
+
 test('assistant entry remains available with saved connections, closing preserves a model draft', () => {
   const { dock, render } = commanderFixture()
   dock().button('新建群聊或 Bot').props.onClick()
@@ -1546,7 +1611,7 @@ test('assistant add aborts on close, including an ignored late server response',
     close: bot => closes.push(bot?.id),
   })
   await load()
-  const result = view().button('添加并加入').props.onClick()
+  const result = view().button('添加 Codex').props.onClick()
   view().find(node => node.type?.name === 'Dialog').props.close()
   assert.equal(signal?.aborted, true)
   finish({ bot: { id: 'late' } })
@@ -1561,7 +1626,6 @@ test('setup previews a trusted per-tool request, only opens a DSH draft and neve
     host: { uiWorkspace: { startSession: (...args) => drafts.push(args) } },
   })
   await load()
-  view().button('查看安装方法').props.onClick()
   assert.equal(view().all(node => node.type?.name === 'Dialog').length, 1)
   view().button('帮我接入').props.onClick()
   assert.equal(view().all(node => node.type?.name === 'Dialog').length, 1)
@@ -1576,7 +1640,7 @@ test('setup previews a trusted per-tool request, only opens a DSH draft and neve
   await view().button('在 DSH 中填写').props.onClick()
   assert.deepEqual(drafts, [[undefined, { prompt: text, whenDraftExists: 'append' }]])
   assert.deepEqual(calls, [])
-  assert.deepEqual(requests, [['/conductor/availability', undefined]])
+  assert.deepEqual(requests, [['/conductor/native/assistant-setup', { lang: 'zh' }]])
 })
 
 test('on return to the picker a recheck offers the same tool in place without adding it', async t => {
@@ -1588,13 +1652,12 @@ test('on return to the picker a recheck offers the same tool in place without ad
   t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev })
   let checks = 0
   t.mock.method(globalThis, 'fetch', async url => {
-    assert.equal(url, '/conductor/availability')
+    assert.equal(url, '/conductor/native/assistant-setup')
     const status = ++checks === 1 ? 'missing' : 'available'
     return { ok: true, json: async () => ({ agents: [{ id: 'omp', status }] }) }
   })
   const cleanup = view().effects.map(effect => effect())
   await new Promise(resolve => setImmediate(resolve))
-  view().button('查看安装方法').props.onClick()
   view().button('帮我接入').props.onClick()
   assert.ok(view().button('复制请求'))
   win.dispatchEvent(new Event('focus'))
@@ -1616,7 +1679,6 @@ test('setup supports copying and falls back to manual selection without a DSH dr
     cliAgents: [{ id: 'omp', name: 'Oh My Pi' }], host: {}, bots: [], connections: [],
   })
   await load()
-  view().button('查看安装方法').props.onClick()
   view().button('帮我接入').props.onClick()
   assert.equal(view().button('在 DSH 中填写'), undefined)
   assert.match(view().find(node => node.type === 'blockquote').children[0], /Oh My Pi/)
@@ -1630,8 +1692,6 @@ test('assistant location uses only the desktop path bridge and never uploads a f
     cliAgents: [{ id: 'opencode', name: 'OpenCode', bin: 'opencode' }], bots: [], connections: [],
   })
   await load()
-  view().button('查看安装方法').props.onClick()
-  view().button('帮我接入').props.onClick()
   const path = view().find(node => node.props.name === 'executable')
   assert.ok(path)
   assert.equal(view().button('选择程序文件'), undefined)

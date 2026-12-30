@@ -111,6 +111,28 @@ async function dispatch({ state, tool }, payload, opts = {}) {
 
 const EXEC = { agent: {}, signal: undefined }
 
+test('native group progress reports spawn and cumulative UTF-8 bytes without stdout or logs', async () => {
+  const { state, tool } = loadIndexTool()
+  state.subprocess = fakeSubprocess(['你好', '', '🌊'], { stderr: 'private diagnostic' })
+  const events = []
+  const reply = await tool.execute({ agent: 'codex', task: 'private request' }, EXEC, {
+    connection: { agentId: 'codex' },
+    onProgress(event) { events.push(event) },
+  })
+  assert.equal(reply, '你好🌊')
+  assert.deepEqual(events.map(({ bytes }) => bytes), [0, 6, 10])
+  assert.ok(events.every(event => Number.isSafeInteger(event.at) && Object.keys(event).length === 2))
+})
+
+test('a faulty activity observer cannot interrupt a group reply', async () => {
+  const { state, tool } = loadIndexTool()
+  state.subprocess = fakeSubprocess(['reply'])
+  const reply = await tool.execute({ agent: 'codex', task: 'test' }, EXEC, {
+    connection: { agentId: 'codex' }, onProgress() { throw Error('stale observer') },
+  })
+  assert.equal(reply, 'reply')
+})
+
 function runTool(loader, payload, opts = {}, args = { agent: 'codex', task: 'review the patch' }) {
   const { state, tool } = loader()
   state.subprocess = fakeSubprocess(chunkify(payload), opts)

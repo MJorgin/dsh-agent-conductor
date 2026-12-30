@@ -150,6 +150,20 @@ test('CLI authorization and delivery retries are bound to the project and failur
   ])
 })
 
+test('a scoped delivery retry confirms the selected failure before returning to task status', async () => {
+  const { details, calls } = fixture({ failed: true, deliveries: [
+    { id: 'one', name: 'Alfa', error: 'failed', attentionId: 'x' },
+    { id: 'two', name: 'Beta', error: 'timeout', attentionId: 'y' },
+  ] })
+  const view = details('deliveries')
+  view().button('只重试 Alfa').props.onClick()
+  assert.equal(calls.length, 0)
+  await view().button('确认重试').props.onClick()
+  assert.deepEqual(calls, [['retry', { roomId: 'group', expectedEpoch: 'first',
+    onlyDeliveryId: 'x', expectedDeliveryIds: ['x', 'y'] }]])
+  assert.ok(view().find(node => node.type?.name === 'GroupMonitor'))
+})
+
 test('an old error stays readable without offering a retry after the latest round succeeds', () => {
   const body = '[conductor-bot:bee]: #\n\n**Bee**\n\n投递失败：timeout\n\npartial output'
   const { room, header, reply } = fixture({ failed: true, attention: 'delivery' })
