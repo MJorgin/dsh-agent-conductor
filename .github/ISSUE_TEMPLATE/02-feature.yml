@@ -1,0 +1,24 @@
+name: 功能建议 · Feature request
+description: 说说你想用指挥官完成什么。 Tell us what you’d like to do with Commander.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用中文或英文填写即可。这里是公开页面，请用示例代替真实的私人信息。
+
+        Chinese or English is fine. This page is public. Use examples in place of private details.
+  - type: textarea
+    id: goal
+    attributes:
+      label: 想完成什么？现在有什么困难？ · What’s your goal and what gets in the way?
+      placeholder: |
+        例如，每周整理周报时，我都要给同一组助手重复说明分工。
+        For example, I have to explain the same roles to my assistants every time I prepare a weekly report.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望怎样操作？ · How would you like it to work?
+      description: 可选。可以描述理想的操作步骤或结果。 Optional. Describe the steps or result you have in mind.
