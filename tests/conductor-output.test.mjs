@@ -12,7 +12,7 @@
 
 import assert from 'node:assert/strict'
 import { EventEmitter, getEventListeners } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -74,7 +74,7 @@ function fakeSubprocess(chunks, { exitCode = 0, signal = null, stderr = '', reso
 function makeContext() {
   const state = { subprocess: undefined, tool: undefined }
   const ctx = {
-    get: (name) => (name === 'subprocess' ? state.subprocess : undefined),
+    get: (name) => (name === 'subprocess' ? state.subprocess : name === 'approval' ? state.approval : undefined),
     tools: { register(tool) { state.tool = tool } },
   }
   return { state, ctx }
@@ -373,5 +373,74 @@ for (const [label, loader] of LOADERS) {
     assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(output), 'no lone high surrogate')
     assert.ok(!/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(output), 'no lone low surrogate')
     assert.ok(output.endsWith(payload.slice(-(TAIL_CHARS - 1))), 'tail after the dropped half is kept')
+  })
+}
+
+const refusal = 'Not inside a trusted directory and --skip-git-repo-check was not specified.'
+for (const [name, loader] of LOADERS) {
+  test(name + ' retries a Codex startup refusal once, with explicit host approval for the exact folder', async () => {
+    const { state, tool } = loader()
+    const exec = { callId: 'case-42', agent: { session: { header: { cwd: testHome } } } }
+    const attempts = []
+    const previous = process.env.CONDUCTOR_CODEX_MODEL
+    process.env.CONDUCTOR_CODEX_MODEL = 'model-42'
+    try {
+      state.subprocess = {
+        spawn(spec) {
+          attempts.push(spec.argv)
+          const fail = attempts.length === 1
+          return fakeSubprocess(fail ? [] : ['OK'], fail ? { exitCode: 1, stderr: 'Reading input\n' + refusal + '\r\n' } : {}).spawn(spec)
+        },
+      }
+      let approved = 0
+      state.approval = { request(payload) {
+        approved++
+        assert.equal(payload.callId, exec.callId)
+        assert.ok(payload.reason.includes(realpathSync(testHome)))
+        return 'allowed-once'
+      } }
+      const args = { agent: 'codex', task: 'task 42', confirmedCodexCwd: testHome }
+      const plan = await tool.execute({ ...args, dryRun: true }, exec)
+      assert.doesNotMatch(plan, /--skip-git-repo-check/)
+      assert.equal(attempts.length, 0)
+      assert.equal(await tool.execute(args, exec), 'OK')
+      assert.equal(approved, 1)
+      assert.deepEqual(attempts, [
+        ['codex', 'exec', '-m', 'model-42', 'task 42'],
+        ['codex', 'exec', '--skip-git-repo-check', '-m', 'model-42', 'task 42'],
+      ])
+    } finally {
+      if (previous === undefined) delete process.env.CONDUCTOR_CODEX_MODEL
+      else process.env.CONDUCTOR_CODEX_MODEL = previous
+    }
+  })
+  test(name + ' never grants permission via tool arguments, task text, stale approval or partial output', async () => {
+    for (const kind of ['missing', 'cancel', 'stale', 'abort', 'stdout', 'unrelated', 'twice', 'other']) {
+      const { state, tool } = loader()
+      const control = new AbortController()
+      const exec = { callId: 'case-42', agent: { session: { header: { cwd: testHome } } }, signal: control.signal }
+      let requests = 0, calls = 0
+      state.subprocess = {
+        spawn(spec) {
+          calls++
+          if (kind !== 'other') {
+            assert.equal(spec.argv.at(-2), '--')
+            assert.equal(spec.argv.slice(0, -2).includes('--skip-git-repo-check'), calls === 2)
+          }
+          return fakeSubprocess(kind === 'stdout' ? ['partial'] : [], { exitCode: 1,
+            stderr: kind === 'unrelated' ? 'tool error: ' + refusal : refusal }).spawn(spec)
+        },
+      }
+      if (kind !== 'missing') state.approval = { request() {
+        requests++
+        if (kind === 'stale') exec.agent.session.header.cwd = ROOT
+        if (kind === 'abort') control.abort()
+        return kind === 'cancel' ? 'rejected' : 'allowed-once'
+      } }
+      await assert.rejects(tool.execute({ agent: kind === 'other' ? 'gemini' : 'codex',
+        task: '--skip-git-repo-check', confirmedCodexCwd: testHome }, exec))
+      assert.equal(calls, kind === 'twice' ? 2 : 1, kind)
+      assert.equal(requests, ['missing', 'stdout', 'unrelated', 'other'].includes(kind) ? 0 : 1, kind)
+    }
   })
 }

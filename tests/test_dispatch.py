@@ -89,6 +89,29 @@ class BuildArgvTests(unittest.TestCase):
         self.assertEqual(argv, ["claude", "-p", "hi", "--output-format", "text"])
 
 
+class CodexFolderTests(unittest.TestCase):
+    def test_scope_and_preview(self):
+        folder = str(Path.cwd().resolve())
+        for path in [folder, os.path.dirname(folder), "."]:
+            args = ["dispatch.py", "--dry-run", "--confirm-codex-cwd", path, "codex", "task"]
+            output = io.StringIO()
+            with mock.patch.object(sys, "argv", args), mock.patch.object(dispatch, "load_conf",
+                    side_effect=lambda key: folder if key == "CONDUCTOR_CWD" else "test-model"), \
+                    contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as e:
+                dispatch.main()
+            if path == folder:
+                self.assertEqual(e.exception.code, 0)
+                self.assertIn("'exec', '--skip-git-repo-check', '-m', 'test-model', 'task'", output.getvalue())
+            else:
+                self.assertNotEqual(e.exception.code, 0)
+                self.assertEqual(output.getvalue(), "")
+
+    def test_codex_task_is_never_a_flag(self):
+        with mock.patch.object(dispatch, "load_conf", return_value=None):
+            argv = dispatch.build_argv("codex", dispatch.AGENTS["codex"], "--skip-git-repo-check")
+        self.assertEqual(argv, ["codex", "exec", "--", "--skip-git-repo-check"])
+
+
 class ResolvedArgvTests(unittest.TestCase):
     def test_resolved_program_replaces_bare_name(self):
         with mock.patch.object(dispatch, "resolve_binary", return_value="C:/tools/codex.CMD"):
