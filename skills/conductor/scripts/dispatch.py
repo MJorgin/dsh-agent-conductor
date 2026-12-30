@@ -25,6 +25,7 @@
   * 输出在内存里有界：只保留头部 + 滚动尾部 + 真实总长度（与 bundle 版一致，
     agent CLI 的最终答案通常在最后）；超时会终止整个进程树，不留孤儿进程。
 """
+import ntpath
 import os
 import shlex
 import shutil
@@ -72,9 +73,9 @@ AGENTS = {
     "copilot":      {"name": "Copilot CLI", "argv": ["copilot", "-p", "{task}", "--allow-all-tools"],
                      "bin": "copilot",
                      "install": "npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）"},
-    "workbuddy":    {"name": "WorkBuddy",   "argv": ["workbuddy", "-p", "{task}"],
-                     "bin": "workbuddy",
-                     "install": "见官方教程"},
+    "workbuddy":    {"name": "WorkBuddy",   "argv": ["codebuddy", "-p", "{task}"],
+                     "bin": "codebuddy",
+                     "install": "npm i -g @tencent-ai/codebuddy-code（安装后运行 codebuddy 并执行 /login 登录）"},
     "grok":         {"name": "Grok CLI",    "argv": ["grok", "-p", "{task}"],
                      "bin": "grok",
                      "install": "npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）"},
@@ -100,9 +101,35 @@ def load_conf(name):
     return None
 
 
+def windows_codebuddy(env):
+    """Prefer a native executable, otherwise resolve the package instead of running a shell shim."""
+    native = shutil.which("codebuddy.exe")
+    if native and native.lower().endswith(".exe"):
+        return [native]
+    shim = shutil.which("codebuddy.cmd")
+    roots = [ntpath.dirname(shim)] if shim else []
+    for key, child in (("APPDATA", "npm"), ("ProgramFiles", "nodejs"), ("ProgramW6432", "nodejs")):
+        if env.get(key):
+            roots.append(ntpath.join(env[key], child))
+    roots.extend(env.get("PATH", "").split(";"))
+    for root in list(dict.fromkeys(roots))[:64]:
+        root = root.strip().strip('"')
+        if not ntpath.isabs(root):
+            continue
+        script = ntpath.join(root, "node_modules", "@tencent-ai", "codebuddy-code", "bin", "codebuddy")
+        if os.path.isfile(script):
+            node = shutil.which("node.exe")
+            return [node, script] if node and ntpath.basename(node).lower() == "node.exe" else []
+    legacy = shutil.which("workbuddy.exe")
+    return [legacy] if legacy and legacy.lower().endswith(".exe") else []
+
+
 def resolve_binary(cfg):
     """Resolve the configured executable without invoking it (handles Windows .CMD via PATHEXT)."""
-    for candidate in (cfg.get("bin"), cfg["argv"][0]):
+    candidates = [cfg.get("bin"), cfg["argv"][0]]
+    if cfg.get("bin") == "codebuddy":
+        candidates.append("workbuddy")
+    for candidate in dict.fromkeys(candidates):
         if not candidate:
             continue
         found = shutil.which(candidate)
@@ -121,18 +148,28 @@ def build_argv(agent_id, cfg, task):
     return argv
 
 
+def launch_prefix(cfg):
+    if cfg.get("bin") == "codebuddy" and sys.platform == "win32":
+        return windows_codebuddy(os.environ)
+    program = resolve_binary(cfg)
+    return [program] if program else []
+
+
 def resolved_argv(cfg, argv):
     """Launch the PATH-resolved executable so Windows .CMD shims work without a shell."""
-    resolved = resolve_binary(cfg)
-    if not resolved:
-        return argv
-    return [resolved, *argv[1:]]
+    prefix = launch_prefix(cfg)
+    if not prefix:
+        # Never pass an unresolved Windows WorkBuddy command to CreateProcess.
+        return [] if cfg.get("bin") == "codebuddy" and sys.platform == "win32" else argv
+    return [*prefix, *argv[1:]]
 
 
 def render_plan(agent_id, cfg, task, cwd, timeout_minutes=DEFAULT_TIMEOUT_MINUTES):
     """Render a dispatch preview without contacting the agent provider."""
-    argv = resolved_argv(cfg, build_argv(agent_id, cfg, task))
-    resolved = resolve_binary(cfg)
+    prefix = launch_prefix(cfg)
+    template = build_argv(agent_id, cfg, task)
+    argv = [*prefix, *template[1:]] if prefix else template
+    resolved = prefix[-1] if prefix else None
     print("Conductor Dry-run · 调度预览（未执行）")
     print(f"  Target agent    : {cfg['name']} ({agent_id})")
     print(f"  Working dir     : {cwd}")
@@ -216,16 +253,17 @@ def doctor():
     available = 0
     for aid, cfg in AGENTS.items():
         binary = cfg.get("bin", cfg["argv"][0])
-        path = resolve_binary(cfg)
-        if path is None:
+        prefix = launch_prefix(cfg)
+        if not prefix:
             print(f"  ❌ {cfg['name']:<13} ({aid}) 未找到 `{binary}`  →  安装：{cfg['install']}")
             continue
+        path = prefix[-1]
         available += 1
         ver = ""
         for flag in ("--version", "-v", "version"):
             try:
                 probe = subprocess.run(
-                    [path, flag],
+                    [*prefix, flag],
                     capture_output=True,
                     encoding="utf-8",
                     errors="replace",
@@ -360,6 +398,8 @@ def main():
     if dry_run:
         sys.exit(render_plan(agent_id, agent, task, cwd, timeout_minutes))
     argv = resolved_argv(agent, build_argv(agent_id, agent, task))
+    if not argv:
+        sys.exit(f"未找到可用的 {agent['name']}。请检查 Node.js 和官方 CLI。安装：{agent['install']}")
     try:
         code, out_buf, err_buf, timed_out = run_agent(argv, cwd, timeout=timeout_minutes * 60)
     except FileNotFoundError:

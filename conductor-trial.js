@@ -113,10 +113,13 @@ export function createAssistantTrial({
       if (!host?.resolveExecutable || !host.spawn) return 'unsupported'
       const connection = await resolveEffectiveCliConnection(connectionOf(connectionId), botOf(botId), undefined, signal)
       const argv = cli.trialArgv(connection, messages[ticket.lang])
-      const executable = await host.resolveExecutable(argv[0])
+      const prefix = host.resolveLaunch
+        ? await host.resolveLaunch(connection.agentId, argv[0], signal)
+        : [await host.resolveExecutable(argv[0])]
+      const [executable] = prefix
       if (typeof executable !== 'string' || !executable.trim()) return 'missing'
       if (platform === 'win32' && /\.(cmd|bat)$/i.test(executable)) return 'unsupported'
-      return { host, agentId: connection.agentId, argv: [executable, ...argv.slice(1)] }
+      return { host, agentId: connection.agentId, argv: [...prefix, ...argv.slice(1)] }
     }
 
     try {
@@ -138,6 +141,7 @@ export function createAssistantTrial({
       if (binding(data) !== ticket.snapshot) return { status: 'stale' }
       return { status: classify(outcome, stdout(), stderr(), ticket.lang, result.agentId) }
     } catch (error) {
+      if (!signal?.aborted && error?.code === 'CLI_UNSUPPORTED') return { status: 'unsupported' }
       return { status: signal?.aborted ? 'cancelled' : classifyDiagnostics([error?.code, error?.message].join(' ')) }
     } finally {
       clearTimeout(timer)
