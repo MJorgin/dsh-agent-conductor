@@ -303,6 +303,7 @@
 .dshc-approval header {display:flex;align-items:baseline;justify-content:space-between;gap:3px 12px;flex-wrap:wrap}
 .dshc-approval code {font-size:13px}
 .dshc-approval pre {margin:7px 0 10px;padding:8px 10px;border-radius:8px;background:var(--group-sheet);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.dshc-approval .dshc-folder-task {white-space:pre-wrap;overflow:auto;max-block-size:6em;font-size:13px;line-height:1.5;unicode-bidi:plaintext}
 .dshc-approval footer {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .dshc-approval footer .dshc-btn {min-height:34px}
 .dshc-approval footer button:first-child {margin-inline-end:auto}

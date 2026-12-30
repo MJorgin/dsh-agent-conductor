@@ -380,6 +380,15 @@ window.__ModuleLoader__.load({
       "拒绝": "Reject",
       "在 DSH 中查看": "View in DSH",
       "待审批和待回答的请求": "Pending approvals and questions",
+      "{name} 需要确认工作文件夹": "{name} needs folder confirmation",
+      "Codex 未通过 Git 目录检查。请确认你信任这个文件夹。": "Codex could not verify a Git repository. Confirm that you trust this folder.",
+      "只为这项任务跳过一次目录检查，文件和工具权限不变。": "Skip the folder check once for this task. File and tool permissions stay the same.",
+      "取消并更换项目": "Cancel and change project",
+      "仅允许本次重试": "Allow this retry only",
+      "文件夹确认已失效，请查看最新请求。": "This folder request expired. Check for a new one.",
+      "文件夹已变更，请重新派工。": "The folder changed. Dispatch the task again.",
+      "等待文件夹确认超时，Codex 未重试。": "Folder confirmation timed out. Codex did not retry.",
+      "已取消本次文件夹确认，Codex 未重试。": "Folder confirmation cancelled. Codex did not retry.",
       "这条审批已失效，请查看最新请求。": "This approval is no longer active. Check for a new request.",
       "请在收到请求的 DSH 窗口核对详情并审批。": "Review and answer in the DSH window that received the request.",
       "等待审批超时：累计等待超过 {duration}": "Approval timed out after {duration} of total waiting time",
@@ -5779,8 +5788,30 @@ window.__ModuleLoader__.load({
         error && h('p', { role: 'alert', className: 'dshc-group-error' }, error))
     }
 
+    function CodexFolderCard({ host, entry, busy, run }) {
+      const decide = async (decision, changeProject = false) => {
+        const ok = await run('codex-folder-decision', {
+          roomId: entry.roomId, expectedEpoch: entry.projectEpoch, requestId: entry.id, cwd: entry.cwd, decision,
+        })
+        if (ok && changeProject) openRoomDetails(host, entry.roomId, 'settings', undefined, entry.projectEpoch)
+      }
+      return h('article', { className: 'dshc-group-question dshc-approval', tabIndex: -1, 'data-question-id': entry.id },
+        h('header', null, h('strong', null, t('{name} 需要确认工作文件夹', { name: entry.botName })),
+          h('small', null, t('发起于 {time}', { time: formatClock(entry.askedAt) }))),
+        h('p', null, t('Codex 未通过 Git 目录检查。请确认你信任这个文件夹。')),
+        h('pre', { dir: 'ltr' }, entry.cwd),
+        h('div', { className: 'dshc-folder-task', dir: 'auto' }, entry.task),
+        h('p', null, t('只为这项任务跳过一次目录检查，文件和工具权限不变。')),
+        h('footer', null,
+          !entry.direct && h('button', { type: 'button', className: 'dshc-btn', disabled: busy,
+            onClick: () => decide('cancel', true) }, t('取消并更换项目')),
+          h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => decide('cancel') }, t('取消')),
+          h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', disabled: busy,
+            onClick: () => decide('allow-once') }, t('仅允许本次重试'))))
+    }
+
     function GroupQuestions({ host, sessionId }) {
-      const { data, busy, notice, run } = useNativeData(sessionId, true, 'questions')
+      const { data, busy, stale, notice, run } = useNativeData(sessionId, true, 'questions')
       const list = React.useRef(null)
       React.useEffect(() => {
         if (!list.current) return
@@ -5788,10 +5819,12 @@ window.__ModuleLoader__.load({
         revealAttention(sessionId)
         return () => { questionLists.delete(sessionId) }
       }, [sessionId, data])
-      if (!data?.questions.length && !data?.approvals?.length) return null
+      const folders = data?.codexFolders || []
+      if (!data?.questions.length && !data?.approvals?.length && !folders.length) return null
       return h('section', { ref: list, className: 'dshc-group-questions dshc-directory',
-        'aria-label': t(data.approvals?.length ? '待审批和待回答的请求' : '群内待回答的问题') },
+        'aria-label': t(data.approvals?.length || folders.length ? '待审批和待回答的请求' : '群内待回答的问题') },
         ...(data.approvals || []).map(entry => h(ApprovalCard, { key: entry.id, host, entry })),
+        ...folders.map(entry => h(CodexFolderCard, { key: entry.id, host, entry, busy: busy || stale, run })),
         ...data.questions.map(entry => h('article', { className: 'dshc-group-question', key: entry.id, tabIndex: -1, 'data-question-id': entry.id },
           h('strong', null, entry.botName + t(' 有问题需要你确认')),
           h('form', { onSubmit: event => {

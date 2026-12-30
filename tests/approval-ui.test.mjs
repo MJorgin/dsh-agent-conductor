@@ -68,3 +68,25 @@ test('switching chats, a superseding request or a decision in another window dis
     assert.deepEqual(ui.decisions, [])
   }
 })
+
+test('Codex folder card shows the exact location and task, and sends a typed decision only', async () => {
+  const react = { createElement: (type, props, ...children) => ({ type, props, children: children.filter(Boolean) }) }
+  const window = { __ModuleLoader__: { load: module => module.factory(() => react) } }
+  new Function('window', source.replace('window.render = ApprovalCard', 'window.render = CodexFolderCard'))(window)
+  const entry = { id: 'one', roomId: 'group', projectEpoch: 'p', botName: 'Check',
+    cwd: 'C:\\work\\sample project', task: 'review <a> and <b>' }
+  const calls = []
+  const render = (busy, direct) => window.render({ busy, entry: { ...entry, direct }, run: (...args) => calls.push(args) })
+  const buttons = root => root.children.find(n => n.type === 'footer').children
+  const frame = render(false, false)
+  assert.deepEqual(frame.children.find(n => n.type === 'pre').children, [entry.cwd])
+  assert.deepEqual(frame.children.find(n => n.type === 'div').children, [entry.task])
+  assert.equal(buttons(frame).length, 3)
+  assert.equal(buttons(render(false, true)).length, 2)
+  assert.ok(buttons(render(true, false)).every(b => b.props.disabled))
+  assert.deepEqual(calls, [])
+  await buttons(frame).at(-1).props.onClick()
+  await buttons(frame).at(-2).props.onClick()
+  assert.deepEqual(calls, ['allow-once', 'cancel'].map(decision => ['codex-folder-decision',
+    { requestId: entry.id, cwd: entry.cwd, roomId: 'group', expectedEpoch: 'p', decision }]))
+})
