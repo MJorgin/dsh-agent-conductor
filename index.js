@@ -70,6 +70,7 @@ const SETTINGS_FILE = 'conductor-crew.json'
 const MAX_SETTINGS_BYTES = 16_000_000
 const ASSETS = Object.freeze({
   '/assets/crew-atlas.webp': 'crew-atlas.webp',
+  '/assets/crew-extra.webp': 'crew-extra.webp',
   '/assets/captain.webp': 'captain.webp',
   '/assets/models/chibi.webp': 'models/chibi.webp',
 })

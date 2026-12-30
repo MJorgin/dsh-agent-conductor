@@ -151,7 +151,9 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
   const directs = state.directs ??= []
   const connections = state.cliConnections ??= []
-  const runningCli = new Set()
+  // One lock per conversation and Bot. Keep only the binding at dispatch
+  // time so a later Bot edit cannot move a live task to another connection.
+  const runningCli = new Map()
   const openingDirect = new Map()
   const migrating = new Set()
   const creating = new Set()
@@ -816,6 +818,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     if (action === 'navigation') {
       return { ...stamp,
+        ...(runningCli.size && { cliActivity: Array.from(runningCli.values(), item => ({ ...item })) }),
         rooms: state.rooms.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(room => ({
           ...projectInfo(room), id: room.id, title: room.title, leadId: room.leadId, ...(room.template && { template: room.template }), ...attention(room),
           updatedAt: Number.isFinite(room.updatedAt) ? room.updatedAt : undefined, preview: projectPreview(room),
@@ -1353,7 +1356,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
     const key = cliKey(room, member.id)
     if (runningCli.has(key)) throw Error('该 CLI Bot 仍在处理本会话的上一条任务')
-    runningCli.add(key)
+    runningCli.set(key, { connectionId: connection.id, botId: member.id, startedAt: Date.now() })
     invalidateViews()
     try {
       const text = content.map(block => block.text).join('\n')

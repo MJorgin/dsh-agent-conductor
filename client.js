@@ -76,13 +76,22 @@ window.__ModuleLoader__.load({
       "可以直接私聊，也可以邀请它加入群聊。": "Start a private chat or invite this assistant to a group.",
       "可用额度不足，请检查工具的账户。": "Insufficient credits. Check your account in the tool.",
       "启动方式不受支持": "Unsupported launcher",
-      "如果已经安装，请重启 DSH 后重新查找，或手动填写程序位置。": "Already installed it? Restart DSH and search again, or enter the program location.",
-      "安装好工具后，回来点「重新查找」。": "After installation, come back and choose “Search again”.",
+      "帮我接入": "Help me set up",
+      "返回": "Back",
+      "可以让 DSH 帮你检查和安装。已经装好？点「重新查找」。": "DSH can help you check and install a tool. Already installed it? Choose “Search again”.",
+      "在 DSH 中填写": "Open draft in DSH",
+      "复制请求": "Copy request",
+      "只填写草稿，由你发送。完成后回来点「重新查找」。": "You decide when to send the draft. Come back and choose “Search again” when done.",
+      "复制后粘贴到 DSH 对话里。完成后回来点「重新查找」。": "Paste the request into a DSH chat. When done, come back and choose “Search again”.",
+      "无法打开对话，请复制请求。": "Couldn’t open a chat. Copy the request instead.",
+      "正在处理 {count} 项任务": "Tasks in progress: {count}",
+      "上次未能刷新任务状态": "Couldn’t refresh task activity",
       "完成": "Done",
       "已停止试聊。": "Test stopped.",
       "已加入本群": "Already in group",
       "已添加": "Added",
       "已添加 {name}": "Added {name}",
+      "已找到 {name}": "Found {name}",
       "已选": "Selected",
       "手动指定程序": "Enter location manually",
       "找到的工具都已列出。": "All detected tools are already listed.",
@@ -97,7 +106,6 @@ window.__ModuleLoader__.load({
       "本机找到的工具": "Found on this computer",
       "查看安装方法": "How to install",
       "查看官方指引": "Open official guide",
-      "查看方法": "Get help",
       "正在准备试聊…": "Preparing test…",
       "正在检查电脑里的工具…": "Looking for tools on this computer…",
       "没有找到": "Not found",
@@ -188,7 +196,8 @@ window.__ModuleLoader__.load({
       "更换后的本群分工": "Roles after changing lead",
       "未核验": "Unverified",
       "未核验的分工": "Unverified assignments",
-      "未检测": "Not checked",
+      "尚未手动检测程序位置": "Program location not checked manually yet",
+      "最早开始时间 {time}": "Earliest start time {time}",
       "未设置分工": "No role set",
       "本轮参考": "Supporting results",
       "本轮回执已不可用": "Results for this round are no longer available",
@@ -965,7 +974,7 @@ window.__ModuleLoader__.load({
         'dispatch.example': '请阅读当前工作区的 README，概括项目用途、主要功能和本地运行方式。只做分析，不修改文件。',
         'dispatch.note': '派遣会使用目标 CLI 的账号额度；目标无法看到本对话的上下文，请写明所需背景。',
         'chat.unavailable': '当前 DSH 版本无法打开对话，请在会话中使用 conductor 技能。',
-        'chat.connectPrompt': '请使用 conductor 技能，帮我检查 {name} CLI 是否安装并已登录，说明连接步骤；如果未安装，请先向我说明安装方式并等待我确认，不要直接安装。',
+        'chat.connectPrompt': '请帮我接入 {name}。先只读检查本机和应用自带的程序。已安装就告诉我怎样在指挥官里添加。如果需要安装，请先说明官方来源、安装位置和具体改动，等待我确认，不要直接安装。不要读取登录凭证或改动其他工具。',
         'chat.dispatchPrompt': '请使用 conductor_dispatch 工具将以下任务派给 {name}（{id}），设置 timeoutMinutes: {timeoutMinutes}，并汇总结果。若超时，请汇报已有输出。请先确认工作区与所需权限。\n\n任务：{task}',
         'btn.cancel': '终止',
         'btn.cancelling': '返航中…',
@@ -979,7 +988,7 @@ window.__ModuleLoader__.load({
         'status.cancelled': '返航',
         'status.timeout': '失联',
         'status.terminated': '中断',
-        'status.missing': '未安装',
+        'status.missing': '未找到程序',
         'status.unsupported': '入口不受支持',
         'status.unknown': '未验证',
         'status.idle': '待命',
@@ -1105,7 +1114,7 @@ window.__ModuleLoader__.load({
         'dispatch.example': 'Read the README in the current workspace and summarize the project, its main features and how to run it locally. Analyze only; do not edit files.',
         'dispatch.note': 'Dispatch uses the target CLI account quota. The target cannot see this conversation, so include the necessary context.',
         'chat.unavailable': 'This DSH version cannot open a draft chat. Use the conductor skill in a conversation.',
-        'chat.connectPrompt': 'Use the conductor skill to check whether {name} CLI is installed and signed in, and explain how to connect it. If installation is needed, explain the steps and wait for my confirmation; do not install it automatically.',
+        'chat.connectPrompt': 'Help me connect {name}. Start with a read-only check for local and bundled executables. If already installed, explain how to add it in Commander. Otherwise show the official source, install location and proposed changes. Wait for my confirmation before installing. Do not read credentials or modify other tools.',
         'chat.dispatchPrompt': 'Use conductor_dispatch with timeoutMinutes: {timeoutMinutes} to delegate the task below to {name} ({id}) and summarize the result. If it times out, report the partial output. First check the workspace and required permissions.\n\nTask: {task}',
         'btn.cancel': 'Terminate',
         'btn.cancelling': 'Returning…',
@@ -1119,7 +1128,7 @@ window.__ModuleLoader__.load({
         'status.cancelled': 'Recalled',
         'status.timeout': 'Overdue',
         'status.terminated': 'Interrupted',
-        'status.missing': 'Not installed',
+        'status.missing': 'Program not found',
         'status.unsupported': 'Unsupported entry',
         'status.unknown': 'Unverified',
         'status.idle': 'Standing by',
@@ -1265,17 +1274,29 @@ window.__ModuleLoader__.load({
       return { width: percent(width), height: percent(height), left: percent(diameter / 2 - x), top: percent(diameter / 2 - y) }
     }
 
+    // Sheet order is independent of saved CREW indices. The last cell in the
+    // original sheet belongs to the captain and must never represent a CLI.
+    const crewPortraits = new Map()
+    function registerCrewSheet(file, columns, rows, cell, diameter, ids) {
+      ids.forEach((id, index) => crewPortraits.set(id, {
+        src: '/conductor/assets/' + file,
+        style: diskCrop(columns * cell, rows * cell, (index % columns + .5) * cell,
+          (Math.floor(index / columns) + .5) * cell, diameter),
+      }))
+    }
+    registerCrewSheet('crew-atlas.webp', 4, 3, 362, 332, [
+      'codex', 'claude-code', 'trae', 'cursor',
+      'gemini', 'opencode', 'kimi', 'qwen',
+      'copilot', 'workbuddy', 'grok',
+    ])
+    registerCrewSheet('crew-extra.webp', 2, 1, 384, 378, ['antigravity', 'omp'])
+
     function CrewAvatar({ crew, size = 46 }) {
-      // The OpenCode and Cursor portraits occupy each other's atlas cells.
-      const atlasId = crew.id === 'opencode' ? 'cursor' : crew.id === 'cursor' ? 'opencode' : crew.id
-      const index = CREW.findIndex((item) => item.id === atlasId)
-      // The atlas only paints the original twelve crew cells; newer CLIs use the initial fallback.
-      const hasAtlas = index >= 0 && index < 12
+      const portrait = crewPortraits.get(crew.id)
       return h('span', { className: 'dshc-avatar', style: { width: size, height: size, fontSize: Math.round(size * .46) },
         role: 'img', 'aria-label': t('avatar.alt', { name: crew.name }) },
         h('span', { 'aria-hidden': true }, crew.id === 'omp' ? 'π' : crew.name[0]),
-        hasAtlas && h('img', { className: 'dshc-avatar-atlas', src: '/conductor/assets/crew-atlas.webp', alt: '',
-          style: diskCrop(1448, 1086, 181 + (index % 4) * 362, 181 + Math.floor(index / 4) * 362, 332),
+        portrait && h('img', { key: crew.id, className: 'dshc-avatar-atlas', alt: '', ...portrait,
           onError: event => { event.currentTarget.style.display = 'none' } }))
     }
 
@@ -2329,8 +2350,20 @@ window.__ModuleLoader__.load({
             agents: new Map((standard.agents || []).map(a => [a.id, a.status])), connections: new Map(saved),
           })
         }
-        check()
-        return () => controller.abort()
+        // Returning from an installer or guide should not require a second
+        // search. Coalesce focus events and leave a typed path untouched.
+        let checking = false
+        const recheck = async () => {
+          if (checking || signal.aborted) return
+          checking = true
+          try { await check() } finally { checking = false }
+        }
+        recheck()
+        globalThis.window?.addEventListener?.('focus', recheck)
+        return () => {
+          controller.abort()
+          globalThis.window?.removeEventListener?.('focus', recheck)
+        }
       }, [custom, revision, enabled])
       const refresh = () => { setChecks(null); setRevision(v => v + 1) }
       return { checks, refresh }
@@ -2413,7 +2446,7 @@ window.__ModuleLoader__.load({
       const action = (bot, item) => {
         if (!bot) return item.status === 'available'
           ? btn(addText, () => add(item), 'dshc-btn dshc-assistant-add', full)
-          : btn('查看方法', () => change({ kind: 'help', item }))
+          : btn('帮我接入', () => change({ kind: 'help', item }))
         if (!choosing) return btn('打开私聊', () => chat(bot))
         const used = selected.has(bot.id)
         return btn(used ? present.has(bot.id) ? '已加入本群' : '已选' : room ? '加入本群' : '选入',
@@ -2438,7 +2471,7 @@ window.__ModuleLoader__.load({
         const status = connection?.executable ? checks?.connections.get(connection.id) : checks?.agents.get(agent.id)
         return row({ agent, connection, status }, bot)
       }
-      const findAgain = () => { back(); refresh() }
+      const findAgain = () => { if (panel?.kind !== 'help') back(); refresh() }
       const retry = h('button', { type: 'button', className: 'dshc-text-btn', disabled: !checks || pending, onClick: findAgain },
         h(DockIcon, { name: 'refresh', size: 15 }), t(checks ? '重新查找' : '正在查找…'))
       const fallback = onModel && btn('用 DSH 模型创建助手', onModel, 'dshc-text-btn')
@@ -2486,7 +2519,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dshc-assistant' }, ...content, alert))
         if (kind === 'trial') return h(AssistantTrial, { bot, close: back })
         if (kind === 'actions') return sub(botLabel(bot),
-          item.status && item.status !== 'available' && btn('查看方法', () => change({ kind: 'help', item })),
+          item.status && item.status !== 'available' && btn('帮我接入', () => change({ kind: 'help', item, bot })),
           !choosing && btn('加入群聊', () => change({ kind: 'rooms', bot })),
           btn('试聊一句', () => change({ kind: 'trial', bot })),
           btn('修改昵称和分工', () => change({ kind: 'edit', bot })),
@@ -2526,17 +2559,47 @@ window.__ModuleLoader__.load({
           h('footer', { className: 'dshc-dialog-actions' }, btn('取消', back),
             h('button', { type: 'submit', className: primary, disabled: pending }, t(addText)))))
         if (kind === 'tools') return sub(t('添加其他工具'),
-          h('small', null, t('安装好工具后，回来点「重新查找」。')),
+          h('small', null, t('可以让 DSH 帮你检查和安装。已经装好？点「重新查找」。')),
           fallback,
           h('section', null, h('h3', null, t('其他工具'), retry), ...toolRows(missing)),
-          !missing.length && h('small', null, t('找到的工具都已列出。')))
-        const { agent, status } = item
-        const guide = assistantGuides[agent.id]
+          !missing.length && h('small', null, t('找到的工具都已列出。')),
+          h('footer', { className: 'dshc-dialog-actions' }, btn('返回', back)))
+        const { agent, connection } = item
+        const status = connection?.executable ? checks?.connections.get(connection.id) : checks?.agents.get(agent.id)
+        const crew = CREW.find(c => c.id === agent.id)
+        const guide = crew && assistantGuides[crew.id]
+        const prompt = crew && t('chat.connectPrompt', { name: crew.name })
+        const canDraft = typeof host?.uiWorkspace?.startSession === 'function'
+        const openDraft = () => perform(async () => {
+          try {
+            await host.uiWorkspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+            close()
+          } catch { setError(t('无法打开对话，请复制请求。')) }
+        })
+        const copyRequest = () => perform(async () => {
+          try {
+            await navigator.clipboard.writeText(prompt)
+            setPanel({ ...panel, copied: true })
+          } catch { setError(t('复制失败，请手动复制正文。')) }
+        })
         return sub(agent.name,
-          h('strong', null, statusText(status)),
-          h('small', null, t('如果已经安装，请重启 DSH 后重新查找，或手动填写程序位置。')),
+          h('div', { className: 'dshc-profile-hero' },
+            crew && h(CrewAvatar, { crew, size: 40 }),
+            h('strong', { role: 'status' }, !checks ? t('正在查找…') : status === 'available'
+              ? t('已找到 {name}', { name: agent.name }) : statusText(status))),
+          status === 'available' ? h(React.Fragment, null,
+            h('small', null, t('添加时不会发送消息。首次使用可能需要登录。')),
+            bot ? btn('试聊一句', () => change({ kind: 'trial', bot }), primary)
+              : !program && btn(addText, () => add(item), primary, full))
+            : prompt && checks && h(React.Fragment, null,
+              h('blockquote', { className: 'dshc-setup-prompt' }, prompt),
+              h('div', { className: 'dshc-assistant-choices' },
+                canDraft && btn('在 DSH 中填写', openDraft, primary),
+                btn(panel.copied ? '已复制' : '复制请求', copyRequest, canDraft ? 'dshc-btn' : primary)),
+              h('small', null, t(canDraft ? '只填写草稿，由你发送。完成后回来点「重新查找」。'
+                : '复制后粘贴到 DSH 对话里。完成后回来点「重新查找」。'))),
           guide && h('a', { href: guide, target: '_blank', rel: 'noopener noreferrer' }, t('查看官方指引')),
-          h('details', { open: typeof globalThis.__DSH_HOST_PATHS__?.pathFor === 'function' },
+          h('details', null,
             h('summary', null, t('手动指定程序')),
             h('form', { className: 'dshc-profile-form', onSubmit: e => {
               e.preventDefault()
@@ -2551,6 +2614,8 @@ window.__ModuleLoader__.load({
               h('button', { type: 'submit', className: primary, disabled: pending || full }, t(addText)))),
           h('footer', { className: 'dshc-dialog-actions' }, btn('其他工具', () => change({ kind: 'tools' })), retry))
       }
+      // Installation help is a step in setup, so keep just one modal open.
+      if (panel?.kind === 'tools' || panel?.kind === 'help') return detail()
       return h(React.Fragment, null,
         h(Dialog, { key: current ? 'success' : 'picker', title: current ? t('添加完成') : heading, close: dismiss }, success || list),
         detail())
@@ -2558,6 +2623,14 @@ window.__ModuleLoader__.load({
 
     function CliConnections({ data, run, busy, notice, focusAgent, createBot, editBot, openChat, host, rooms, onModel }) {
       const { bots = [], connections = [], cliAgents = [] } = data
+      const { cliActivity = [], cliActivityStale } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const activity = (connection, bot) => {
+        const runs = cliActivity.filter(item => item.connectionId === connection.id && (!bot || item.botId === bot.id))
+        if (!runs.length) return null
+        const time = formatClock(Math.min(...runs.map(item => item.startedAt)))
+        return h('small', { className: 'dshc-cli-activity', title: t('最早开始时间 {time}', { time }) },
+          t('正在处理 {count} 项任务', { count: runs.length }))
+      }
       const saved = focusAgent ? connections.filter(item => item.agentId === focusAgent) : connections
       const entries = saved.map(connection => ({ connection, linked: bots.filter(bot => bot.connectionId === connection.id) }))
       const assistants = entries.flatMap(({ connection, linked }) => linked.map(bot => ({ bot, connection })))
@@ -2619,10 +2692,12 @@ window.__ModuleLoader__.load({
           h('h2', null, cliAgents.find(item => item.id === focusAgent)?.name || t('本机助手')),
           h('button', { type: 'button', className: 'dshc-btn dshc-btn-primary', onClick: () => setPicker({}), disabled: busy },
             h(DockIcon, { name: 'plus' }), t('添加本机助手'))),
+        cliActivityStale && h('small', { role: 'status' }, t('上次未能刷新任务状态')),
         assistants.length ? h('ul', { className: 'dshc-directory-list', 'aria-label': t('本机助手') },
           ...assistants.map(({ bot, connection }) => h('li', { key: bot.id, className: 'dshc-fleet-assistant' },
             h(BotAvatar, { bot, size: 36 }),
             h('div', { className: 'dshc-row-copy' }, h('strong', { title: botLabel(bot) }, botLabel(bot)),
+              activity(connection, bot),
               (connection.name !== botLabel(bot) || bot.role) && h('small', null, [connection.name !== botLabel(bot) && connection.name, bot.role].filter(Boolean).join(' · '))),
             h('div', { className: 'dshc-cli-linked', role: 'group', 'aria-label': botLabel(bot) },
               openChat && h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy,
@@ -2643,6 +2718,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dshc-profile-hero' },
                 h(BotAvatar, { bot: { kind: 'cli', agentId: connection.agentId, modelName: type?.name }, size: 40 }),
                 h('div', { className: 'dshc-row-copy' }, h('strong', null, connection.name),
+                  activity(connection),
                   h('small', null, [type?.name, connection.timeoutMinutes + t(' 分钟'), connection.model].filter(Boolean).join(' · '))),
                 h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => check(connection.id) }, t('检测')),
                 h('button', { type: 'button', className: 'dshc-btn', 'aria-label': t('编辑 CLI 连接'), disabled: busy, onClick: () => start(connection) }, t('编辑'))),
@@ -2652,7 +2728,7 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy, onClick: () => createBot(connection) },
                   h(DockIcon, { name: 'plus' }), t('创建 CLI Bot'))),
               checks[connection.id] ? h('p', { role: 'status', className: 'dshc-dialog-note' }, status[checks[connection.id]])
-                : h('small', null, t('未检测')))
+                : h('small', null, t('尚未手动检测程序位置')))
           }))),
         !editor && !picker && notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
         picker && h(AssistantPicker, { bots, connections, cliAgents, run, notice, host, focusAgent, rooms, onModel,
@@ -4729,7 +4805,7 @@ window.__ModuleLoader__.load({
 
     function ConductorDock({ host, sessionId, activePanel, folded, toggle, onNavigate, browse = {} }) {
       const { data, notice, busy, run } = useNativeData()
-      const { hiddenWorkspaceIds, rooms, directs } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
+      const { hiddenWorkspaceIds, rooms, directs, cliActivity = [], cliActivityStale } = React.useSyncExternalStore(subscribeNavigation, readNavigation)
       const view = React.useSyncExternalStore(subscribeDirectory, () => directoryView)
       const directBot = directs.find(item => item.id === sessionId)?.bot.id
       const roomId = activePanel === DETAILS_PANEL_ID ? roomDetailRequest?.sessionId : sessionId
@@ -4879,9 +4955,12 @@ window.__ModuleLoader__.load({
           : needsDecision.has(value.reviewStatus) ? '{name} 的分工待验收' : '{name} 的分工未完成'
         const hint = reason && t({ assignment, review: '稿件有修改建议待处理', approval: '{name} 正等你审批', question: '{name} 正等你回答', delivery,
           preference: '{name} 提出了偏好建议' }[reason], { name: isBot ? label : value.attentionName || t('群成员') })
+        const running = links && cliActivity.filter(item => links.some(link => link.id === item.connectionId)).length
         const detail = isRoom ? ((pendingOnly || ['approval', 'assignment', 'review'].includes(reason)) && hint) || value.preview || hint || t('{count} 位成员', { count: value.members.length })
           : isBot ? [linked?.name || value.modelName || value.model, value.role].filter(Boolean).join(' · ')
-            : !links.length ? t('未配置') : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
+            : !links.length ? t('未配置') : cliActivityStale ? t('上次未能刷新任务状态')
+              : running ? t('正在处理 {count} 项任务', { count: running })
+              : links.length > 1 ? t('共 {count} 个连接', { count: links.length })
               : links[0].timeoutMinutes + t(' 分钟') + ' · ' + t('已绑定 {count} 个 Bot', {
                 count: bots.filter(bot => bot.connectionId === links[0].id).length })
         const title = isBot ? t('私聊 ') + botLabel(value) : label
@@ -4895,7 +4974,7 @@ window.__ModuleLoader__.load({
               time && !reason && h('time', { dateTime: new Date(value.updatedAt).toISOString() }, time)),
             h('small', { title: detail }, detail)),
           isBot && value.kind === 'cli' && h('span', { className: 'dshc-tag' }, 'CLI'),
-          links && (links.length ? h('span', { className: 'dshc-linked' }) : h(DockIcon, { name: 'plus' })))
+          links && (links.length ? h('span', { className: 'dshc-linked', 'data-running': running > 0 || undefined }) : h(DockIcon, { name: 'plus' })))
         return h('div', { key: type + value.id, className: 'dshc-dock-bot-row', 'data-current': selected || undefined },
           button, reason && h('button', { type: 'button', className: 'dshc-attention', 'data-reason': reason,
             disabled: opening, title: hint, 'aria-label': label + ' · ' + actionLabel, 'aria-description': hint,
@@ -5062,7 +5141,20 @@ window.__ModuleLoader__.load({
 
     async function refreshNavigation(signal) {
       const revision = ++latestNavigationRequest
-      const { revision: stamp, unchanged, ...next } = await nativePost('navigation', { ifRevision: navigationRevision }, signal)
+      let response
+      try {
+        response = await nativePost('navigation', { ifRevision: navigationRevision }, signal)
+      } catch (error) {
+        // Keep the conversation list, but don't keep showing a run after losing contact.
+        if (!signal?.aborted && revision > appliedNavigationRequest && navigation.cliActivity?.length) {
+          appliedNavigationRequest = revision
+          navigationRevision = ''
+          navigation = { ...navigation, cliActivity: [], cliActivityStale: true }
+          for (const listener of navigationListeners) listener()
+        }
+        throw error
+      }
+      const { revision: stamp, unchanged, ...next } = response
       if (!signal?.aborted && revision > appliedNavigationRequest) {
         appliedNavigationRequest = revision
         ensureStyles() // Retry if the initial stylesheet request failed before login.

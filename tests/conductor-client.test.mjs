@@ -123,8 +123,8 @@ test('apply registers the panel row above 更多 and its main page', () => {
   const en = dictionaries[0].dictionary.en
   assert.equal(zh['status.terminated'], '中断')
   assert.equal(en['status.terminated'], 'Interrupted')
-  assert.equal(zh['status.missing'], '未安装')
-  assert.equal(en['status.missing'], 'Not installed')
+  assert.equal(zh['status.missing'], '未找到程序')
+  assert.equal(en['status.missing'], 'Program not found')
   assert.equal(zh['chips.cancelled'], '返航 {n}')
   assert.equal(zh['chips.timeout'], '失联 {n}')
   assert.equal(zh['nav.bots'], 'Bot')
@@ -533,7 +533,7 @@ function commanderFixture(options = {}) {
     ...fakeReact(), useId: () => 'test', useRef(current) { return state[slot++] ??= { current } }, useLayoutEffect() {},
     useSyncExternalStore(_subscribe, snapshot) {
       const value = snapshot()
-      return value?.rooms ? { ...value, rooms } : value
+      return value?.rooms ? { ...value, rooms, cliActivity: options.cliActivity } : value
     },
     useState(initial) {
       const i = slot++
@@ -582,6 +582,23 @@ test('Commander filters pending rooms and starts a CLI Bot from its saved fleet 
   assert.equal(drawer.props.focusAgent, connection.agentId)
   drawer.props.createBot(connection)
   assert.equal(dock().find(node => node.type?.name === 'BotForm').props.initialConnection, connection)
+})
+
+test('live tasks are grouped by connection in the fleet and by connection plus Bot in the drawer', () => {
+  const task = { connectionId: 'saved', botId: 'two', startedAt: Date.now() }
+  const cliActivity = [task, task, { ...task, botId: 'other' }, { ...task, connectionId: 'other' }]
+  const { dock, render } = commanderFixture({ cliActivity })
+  dock().button('舰队').props.onClick()
+  const row = () => dock().find(node => node.props.title === 'OpenCode')
+  assert.ok(dock().find(node => node.children.includes('正在处理 3 项任务')))
+  assert.equal(dock().all(node => node.props['data-running']).length, 1)
+  row().props.onClick()
+  const drawer = render(dock().find(node => node.type?.name === 'CliConnections'))
+  assert.ok(drawer().find(node => node.children.includes('正在处理 2 项任务')))
+  assert.ok(drawer().find(node => node.children.includes('正在处理 3 项任务')))
+  cliActivity.length = 0
+  assert.equal(dock().all(node => node.props['data-running']).length, 0)
+  assert.equal(drawer().find(node => node.props.className === 'dshc-cli-activity'), undefined)
 })
 
 test('editing keeps the saved model across a failed catalog load and a successful retry', async t => {
@@ -854,21 +871,38 @@ test('the model picker uses brand icons in the trigger and menu and falls back t
   }
 })
 
-test('Antigravity CLI uses an initials fallback and keeps original numeric crew avatars stable', () => {
+test('all CLI portraits are distinct, keep saved indices and reserve the whale for the captain', () => {
   const { dock } = commanderFixture()
   const Avatar = dock().find(node => node.type?.name === 'BotAvatar').type
   const face = bot => Avatar({ bot, size: 26 }).children[0]
-  const antigravity = face({ kind: 'cli', agentId: 'antigravity' })
-  assert.equal(antigravity.props.crew.id, 'antigravity')
-  const crew = antigravity.type(antigravity.props)
-  assert.equal(crew.props.role, 'img')
-  assert.deepEqual(crew.children[0].children, ['A'])
-  assert.equal(crew.children[1], false)
-  assert.equal(face({ avatar: 5 }).props.crew.id, 'cursor')
-  assert.equal(face({ avatar: 11 }).props.crew.id, 'omp')
-  assert.equal(face({ avatar: 12 }).props.crew.id, 'antigravity')
-  const omp = face({ avatar: 11 })
-  assert.deepEqual(omp.type(omp.props).children[0].children, ['π'])
+  const ids = ['codex', 'claude-code', 'trae', 'opencode', 'gemini', 'cursor', 'kimi', 'qwen',
+    'copilot', 'workbuddy', 'grok', 'omp', 'antigravity']
+  const portraits = new Set()
+  for (const [index, agentId] of ids.entries()) {
+    assert.equal(face({ avatar: index }).props.crew.id, agentId)
+    const item = face({ kind: 'cli', agentId })
+    assert.equal(item.props.crew.id, agentId)
+    const crew = item.type(item.props)
+    assert.equal(crew.props.role, 'img')
+    const [fallback, image] = crew.children
+    assert.equal(image.type, 'img', agentId)
+    const { src, style, onError } = image.props
+    portraits.add(JSON.stringify([src, style]))
+    if (agentId === 'antigravity' || agentId === 'omp') {
+      assert.equal(src, '/conductor/assets/crew-extra.webp')
+      assert.equal(parseFloat(style.left) < -50, agentId === 'omp')
+      assert.deepEqual(fallback.children, [agentId === 'omp' ? 'π' : 'A'])
+      const currentTarget = { style: {} }
+      onError({ currentTarget })
+      assert.equal(currentTarget.style.display, 'none')
+    } else {
+      assert.equal(src, '/conductor/assets/crew-atlas.webp')
+      assert.notDeepEqual(crewCell(image), [3, 2])
+    }
+  }
+  assert.equal(portraits.size, ids.length)
+  assert.equal(face({ kind: 'cli', agentId: 'omp', avatar: 5 }).props.crew.id, 'cursor')
+  assert.equal(face({ kind: 'cli', agentId: 'antigravity', avatarUrl: 'personal.webp' }).props.src, 'personal.webp')
 })
 
 test('Antigravity CLI Bot form exposes controlled model/effort overrides and resets them on connection change', () => {
@@ -1408,7 +1442,7 @@ test('a linked CLI Bot has separate chat and edit actions and probing never asse
     openChat: bot => calls.push(['chat', bot.id]), editBot: bot => calls.push(['edit', bot.id]),
     run: async () => ({ availability: { status: 'available' } }),
   } })
-  assert.ok(drawer().find(node => node.children.includes('未检测')))
+  assert.ok(drawer().find(node => node.children.includes('尚未手动检测程序位置')))
   await drawer().button('检测').props.onClick()
   assert.ok(drawer().find(node => node.children.includes('可执行 · 登录待确认')))
   const actions = drawer().find(node => node.props.className === 'dshc-cli-linked').children.filter(node => node.type === 'button')
@@ -1520,13 +1554,84 @@ test('assistant add aborts on close, including an ignored late server response',
   assert.deepEqual(closes, [undefined])
 })
 
+test('setup previews a trusted per-tool request, only opens a DSH draft and never sends or adds', async t => {
+  const drafts = []
+  const { view, load, calls, requests } = assistantFixture(t, {
+    cliAgents: [{ id: 'antigravity', name: 'Antigravity CLI', bin: 'agy' }], bots: [], connections: [],
+    host: { uiWorkspace: { startSession: (...args) => drafts.push(args) } },
+  })
+  await load()
+  view().button('查看安装方法').props.onClick()
+  assert.equal(view().all(node => node.type?.name === 'Dialog').length, 1)
+  view().button('帮我接入').props.onClick()
+  assert.equal(view().all(node => node.type?.name === 'Dialog').length, 1)
+  assert.deepEqual(drafts, [])
+  assert.ok(!view().find(node => node.type === 'details').props.open)
+  const text = view().find(node => node.type === 'blockquote').children[0]
+  assert.match(text, /Antigravity CLI/)
+  assert.match(text, /已安装/)
+  assert.match(text, /等待我确认/)
+  assert.match(text, /不要直接安装/)
+  assert.match(text, /凭证/)
+  await view().button('在 DSH 中填写').props.onClick()
+  assert.deepEqual(drafts, [[undefined, { prompt: text, whenDraftExists: 'append' }]])
+  assert.deepEqual(calls, [])
+  assert.deepEqual(requests, [['/conductor/availability', undefined]])
+})
+
+test('on return to the picker a recheck offers the same tool in place without adding it', async t => {
+  const { view, calls } = assistantFixture(t, {
+    cliAgents: [{ id: 'omp', name: 'Oh My Pi' }], bots: [], connections: [],
+  })
+  const prev = globalThis.window
+  const win = globalThis.window = new EventTarget()
+  t.after(() => { if (prev === undefined) delete globalThis.window; else globalThis.window = prev })
+  let checks = 0
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, '/conductor/availability')
+    const status = ++checks === 1 ? 'missing' : 'available'
+    return { ok: true, json: async () => ({ agents: [{ id: 'omp', status }] }) }
+  })
+  const cleanup = view().effects.map(effect => effect())
+  await new Promise(resolve => setImmediate(resolve))
+  view().button('查看安装方法').props.onClick()
+  view().button('帮我接入').props.onClick()
+  assert.ok(view().button('复制请求'))
+  win.dispatchEvent(new Event('focus'))
+  win.dispatchEvent(new Event('focus'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(checks, 2)
+  assert.deepEqual(calls, [])
+  assert.equal(view().button('复制请求'), undefined)
+  assert.ok(view().find(node => node.children.includes('已找到 Oh My Pi')))
+  await view().button('添加').props.onClick()
+  assert.deepEqual(calls, [['assistant-add', { agentId: 'omp' }]])
+  cleanup.forEach(stop => stop?.())
+  win.dispatchEvent(new Event('focus'))
+  assert.equal(checks, 2)
+})
+
+test('setup supports copying and falls back to manual selection without a DSH draft provider', async t => {
+  const { view, load, calls } = assistantFixture(t, {
+    cliAgents: [{ id: 'omp', name: 'Oh My Pi' }], host: {}, bots: [], connections: [],
+  })
+  await load()
+  view().button('查看安装方法').props.onClick()
+  view().button('帮我接入').props.onClick()
+  assert.equal(view().button('在 DSH 中填写'), undefined)
+  assert.match(view().find(node => node.type === 'blockquote').children[0], /Oh My Pi/)
+  await view().button('复制请求').props.onClick()
+  assert.ok(view().find(node => node.props.role === 'alert'))
+  assert.deepEqual(calls, [])
+})
+
 test('assistant location uses only the desktop path bridge and never uploads a file or saves on selection', async t => {
   const { view, load, calls, render } = assistantFixture(t, {
     cliAgents: [{ id: 'opencode', name: 'OpenCode', bin: 'opencode' }], bots: [], connections: [],
   })
   await load()
   view().button('查看安装方法').props.onClick()
-  view().button('查看方法').props.onClick()
+  view().button('帮我接入').props.onClick()
   const path = view().find(node => node.props.name === 'executable')
   assert.ok(path)
   assert.equal(view().button('选择程序文件'), undefined)

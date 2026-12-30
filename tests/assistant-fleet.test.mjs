@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  .replace('function apply(ctx) {', 'window.fleet = CliConnections; function apply(ctx) {')
+  .replace('function apply(ctx) {', 'window.fleet = CliConnections; window.refresh = refreshNavigation; function apply(ctx) {')
 const agents = [{ id: 'codex', name: 'Codex' }, { id: 'oc', name: 'OpenCode' }]
 const office = { id: 'work', agentId: 'codex', name: '办公室', executable: '/bin/a', model: 'large', timeoutMinutes: 60 }
 const local = { id: 'home', agentId: 'oc', name: '本机', timeoutMinutes: 30 }
@@ -21,6 +21,7 @@ function fixture(options = {}) {
   spec.factory(() => ({
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
     useRef: current => ({ current }), useEffect() {},
+    useSyncExternalStore: (_, get) => get(),
     useState(initial) {
       const index = cursor++
       if (!(index in state)) state[index] = initial
@@ -44,8 +45,31 @@ function fixture(options = {}) {
     assert.ok(node && !node.props.disabled, 'missing or disabled button ' + name)
     return node.props.onClick()
   }
-  return { props, calls, render, button, click, byType }
+  return { props, calls, render, button, click, byType, refresh: window.refresh }
 }
+
+test('an interrupted navigation check clears old activity and forces a full refresh', async t => {
+  const { refresh, render } = fixture()
+  const revisions = []
+  const snapshot = { revision: 'r1', rooms: [], directs: [],
+    cliActivity: [{ botId: author.id, connectionId: office.id, startedAt: 1000 }] }
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/conductor/native/navigation')
+    revisions.push(JSON.parse(options.body).ifRevision)
+    if (revisions.length === 2) throw Error('offline')
+    return { ok: true, json: async () => snapshot }
+  })
+  const activity = () => render().filter(node => node.props.className === 'dshc-cli-activity')
+  await refresh()
+  assert.equal(activity().length, 2)
+  await assert.rejects(refresh(), /offline/)
+  assert.equal(activity().length, 0)
+  assert.ok(render().some(node => label(node) === '上次未能刷新任务状态'))
+  await refresh()
+  assert.equal(activity().length, 2)
+  assert.deepEqual(revisions, ['', 'r1', ''])
+  assert.ok(!render().some(node => label(node) === '上次未能刷新任务状态'))
+})
 
 test('first-time fleet setup opens the same local picker without exposing connection fields', () => {
   const { props, calls, render, byType, click } = fixture({
