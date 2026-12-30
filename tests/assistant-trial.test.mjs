@@ -69,10 +69,11 @@ test('assistant trial previews a fixed message and runs only once in an empty di
 })
 
 function fixture(options = {}) {
-  const { reply, ...settings } = options
+  const { reply, agentId = 'codex', ...settings } = options
   const { host, calls, cli } = subprocess(reply, settings)
+  if (agentId !== 'codex') cli.agents.push({ id: agentId, name: agentId })
   const profile = { id: 'bot', kind: 'cli', connectionId: 'saved', cliModel: 'm' }
-  const connection = { id: 'saved', agentId: 'codex', model: 'm' }
+  const connection = { id: 'saved', agentId, model: 'm' }
   const trial = createAssistantTrial({
     botOf: id => id === profile.id ? profile : undefined,
     connectionOf: id => id === connection.id ? connection : undefined,
@@ -160,6 +161,31 @@ test('the trial deadline also covers resolution and never allows a late launch',
   assert.deepEqual(await running.run(), { status: 'timeout' })
   assert.equal(running.calls[0].terminated, true)
   assert.equal(existsSync(running.calls[0].cwd), false)
+})
+
+const mcpNotice = 'codex_mcp_server_startup: MCP server example: authentication required. Sign in to the MCP server.'
+
+test('a successful Codex trial is independent of optional MCP server sign-in', async () => {
+  const error = '\x1b[33m' + mcpNotice + '\x1b[0m\r\n'
+  assert.deepEqual(await fixture({ error }).run(), { status: 'success' })
+  const en = fixture({ reply: 'Received.', error: 'ERROR rmcp::transport::worker: Auth required' })
+  assert.deepEqual(await en.run(en.preview({ lang: 'en' })), { status: 'success' })
+})
+
+test('a Codex MCP warning cannot hide a separate CLI failure or bypass the reply check', async () => {
+  for (const [message, status] of [
+    ['401 Unauthorized', 'login'], ['quota exceeded', 'quota'], ['ETIMEDOUT', 'timeout'],
+  ]) {
+    const f = fixture({ error: mcpNotice + '\n' + message })
+    assert.deepEqual(await f.run(), { status })
+  }
+  for (const options of [
+    { exitCode: 1 }, { signal: 'SIGTERM' }, { reply: '' }, { reply: '收到\nextra' },
+    { reply: '收到' + ' '.repeat(5000) },
+  ]) {
+    assert.notEqual((await fixture({ ...options, error: mcpNotice }).run()).status, 'success')
+  }
+  assert.deepEqual(await fixture({ agentId: 'opencode', error: mcpNotice }).run(), { status: 'login' })
 })
 
 test('only exact acknowledgements from a successful CLI count, output and diagnostics stay local', async () => {

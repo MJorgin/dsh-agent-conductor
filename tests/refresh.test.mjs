@@ -104,7 +104,7 @@ test('late and unchanged polls cannot replace a newer room or its token', async 
   const calls = [], writes = []
   function fetch(url, options) {
     const deferred = Promise.withResolvers()
-    calls.push({ url, data: JSON.parse(options.body), reply: value => deferred.resolve({ ok: true, json: async () => value }) })
+    calls.push({ url, data: JSON.parse(options.body), signal: options.signal, reply: value => deferred.resolve({ ok: true, json: async () => value }) })
     return deferred.promise
   }
   new Function('window', 'fetch', 'setInterval', 'clearInterval', source)(window, fetch, () => 1, () => {})
@@ -117,6 +117,7 @@ test('late and unchanged polls cannot replace a newer room or its token', async 
   useNativeData('one', true, 'header')
   const [load] = roomChanges
   const newer = load()
+  assert.equal(calls[0].signal.aborted, true)
   calls[1].reply({ room: { title: 'new' }, revision: 'r2' })
   await newer
   calls[0].reply({ room: { title: 'old' }, revision: 'r1' })
@@ -132,7 +133,138 @@ test('late and unchanged polls cannot replace a newer room or its token', async 
   useNativeData('two', true, 'header')
   assert.equal(calls[3].data.ifRevision, '')
   cleanup()
+  assert.equal(calls[3].signal.aborted, true)
   calls[3].reply({ room: { title: 'unmounted' } })
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(writes.length, 1)
+})
+
+// Deliberately ignore abort in both fetch and response.json. The reader must
+// settle independently, without applying a late body or its revision.
+function statusReader(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+    .replace('function apply(ctx) {', `window.poll = { useNativeData, RoomPage, refreshNavigation, readNavigation }
+      roomDetailRequest = { sessionId: 'one', panel: 'monitor' }
+      function apply(ctx) {`)
+  const window = { __ModuleLoader__: { load: spec => spec.factory(() => react) } }
+  const state = [], calls = []
+  let cursor, tick, cleanup
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState(initial) {
+      const i = cursor++
+      if (!(i in state)) state[i] = initial
+      return [state[i], next => { state[i] = next }]
+    },
+    useRef(current) { return state[cursor++] ??= { current } },
+    useEffect(fn) { cleanup ??= fn() },
+  }
+  function fetch(url, { body, signal }) {
+    const response = Promise.withResolvers()
+    calls.push({ url, signal, data: JSON.parse(body),
+      reply: value => response.resolve({ ok: true, json: async () => value }) })
+    return response.promise
+  }
+  const document = { visibilityState: 'visible', getElementById: () => ({ rel: 'stylesheet' }) }
+  new Function('window', 'fetch', 'setInterval', 'clearInterval', 'document', source)(
+    window, fetch, fn => { tick = fn; return 1 }, () => { tick = undefined }, document)
+  const render = (component = () => window.poll.useNativeData('one')) => { cursor = 0; return component() }
+  t.after(() => cleanup?.())
+  return { ...window.poll, render, calls, tick: () => tick() }
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve))
+
+test('a suspended detail body expires, reconnects and cannot replace a newer snapshot or token', async t => {
+  const { render, calls, tick } = statusReader(t)
+  render()
+  calls[0].reply({ room: { id: 'one', title: 'old' }, revision: 'r1' })
+  await flush()
+  const suspended = Promise.withResolvers()
+  const pending = render().reload()
+  calls[1].reply(suspended.promise)
+  await flush()
+  tick()
+  assert.equal(calls.length, 2)
+  t.mock.timers.tick(6000)
+  await flush()
+  assert.equal(render().stale, true)
+  assert.equal(calls[1].signal.aborted, true)
+  assert.equal(render().data.room.title, 'old')
+  await pending
+  tick()
+  assert.equal(calls.length, 3)
+  const reconnect = render().reload()
+  assert.equal(calls[2].signal.aborted, true)
+  calls[3].reply({ room: { id: 'one', title: 'fresh' }, revision: 'r3' })
+  await reconnect
+  suspended.resolve({ room: { id: 'one', title: 'expired' }, revision: 'r2' })
+  calls[2].reply({ room: { id: 'one', title: 'superseded' }, revision: 'r4' })
+  await flush()
+  assert.equal(render().stale, false)
+  assert.equal(render().data.room.title, 'fresh')
+  tick()
+  assert.equal(calls[4].data.ifRevision, 'r3')
+  assert.ok(calls.every(call => call.url === '/conductor/native/view' && call.data.roomId === 'one'))
+  calls[4].reply({ unchanged: true })
+  await flush()
+})
+
+test('a suspended first room read offers manual reconnection even without a cached snapshot', async t => {
+  const { render, calls, RoomPage } = statusReader(t)
+  const page = () => render(() => RoomPage({ host: {} }))
+  const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree?.children ? [tree, ...nodes(tree.children)] : []
+  page()
+  t.mock.timers.tick(6000)
+  await flush()
+  const reconnect = nodes(page()).find(node => node.type === 'button' && node.children.includes('重新连接'))
+  assert.ok(reconnect)
+  const next = reconnect.props.onClick()
+  assert.equal(calls[0].signal.aborted, true)
+  calls[1].reply({ room: { id: 'one' }, revision: 'r2' })
+  await next
+  assert.ok(nodes(page()).some(node => node.type.name === 'RoomDetails' && !node.props.stale))
+})
+
+test('a timeout after retry submission releases busy state and only repeats the status read', async t => {
+  const { render, calls, tick } = statusReader(t)
+  render()
+  calls[0].reply({ room: { id: 'one' }, revision: 'r1' })
+  await flush()
+  const retry = render().run('retry', { roomId: 'one', expectedDeliveryIds: ['failed'] })
+  calls[1].reply({ accepted: true })
+  await flush()
+  assert.equal(render().busy, true)
+  t.mock.timers.tick(6000)
+  await flush()
+  assert.equal(render().stale, true)
+  assert.equal(render().busy, false)
+  assert.deepEqual(await retry, { accepted: true })
+  tick()
+  calls[3].reply({ unchanged: true })
+  await flush()
+  assert.equal(render().stale, false)
+  assert.deepEqual(calls.map(call => call.url.split('/').at(-1)), ['view', 'retry', 'view', 'view'])
+})
+
+test('a navigation timeout hides old activity and ignores late results after a full refresh', async t => {
+  const { refreshNavigation, calls, readNavigation } = statusReader(t)
+  const snapshot = { rooms: [{ id: 'one', monitor: { running: 1 } }], directs: [], revision: 'r1' }
+  const first = refreshNavigation()
+  calls[0].reply(snapshot)
+  await first
+  const pending = assert.rejects(refreshNavigation(), /任务状态暂时无法更新/)
+  t.mock.timers.tick(6000)
+  await pending
+  assert.equal(calls[1].signal.aborted, true)
+  assert.equal(readNavigation().cliActivityStale, true)
+  const fresh = refreshNavigation()
+  assert.equal(calls[2].data.ifRevision, '')
+  calls[2].reply({ ...snapshot, rooms: [], revision: 'r3' })
+  await fresh
+  calls[1].reply(snapshot)
+  await flush()
+  assert.equal(readNavigation().cliActivityStale, undefined)
+  assert.deepEqual(readNavigation().rooms, [])
 })

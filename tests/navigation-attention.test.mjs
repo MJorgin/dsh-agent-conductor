@@ -110,6 +110,31 @@ test('a pending round or a failure for a removed member never revives an earlier
   }
 })
 
+test('removing the last failed recipient preserves the receipt without a pending room or retry', async t => {
+  const { row, send, api } = fixture(t, { run() { throw Error('timed out') } })
+  await send(['first', '@alice Check'])
+  const pending = room => {
+    const { ConductorDock } = clientFixture(room)
+    const tree = ConductorDock({ host: { get() {} }, browse: { pendingOnly: true } })
+    const nodes = value => Array.isArray(value) ? value.flatMap(nodes) : value?.children ? [value, ...nodes(value.children)] : []
+    return nodes(tree).some(node => node.props?.title === room.title)
+  }
+  assert.equal(pending(await row()), true)
+  await api.command('remove', { roomId: 'g', id: 'alice' })
+  const removed = await row()
+  assert.equal(removed.attention, undefined)
+  assert.equal(pending(removed), false)
+  assert.equal(removed.monitor.failed, 0)
+  const { room } = await api.command('view', { roomId: 'g' })
+  assert.equal(room.failed, false)
+  assert.equal(room.monitor.failed, 0)
+  assert.equal(room.monitor.rows[0].status, 'failed')
+  assert.equal(room.monitor.rows[0].timedOut, true)
+  assert.equal(room.monitor.rows[0].historical, true)
+  assert.equal(room.monitor.rows[0].attentionId, undefined)
+  await assert.rejects(api.command('retry', { roomId: 'g' }), /没有待重试/)
+})
+
 test('an open drawer cannot retry a newer failure for the same Bot', async t => {
   const { api, row, send, prompts } = fixture(t, { run: () => { throw Error('timeout') } })
   await send(['first', '@alice First'])

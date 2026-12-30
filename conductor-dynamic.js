@@ -74,55 +74,62 @@ return {
      * (Node's spawn does not apply Windows PATHEXT; .CMD/.BAT shims can never be
      * launched because the provider never shell-interprets argv).
      */
-    const findWindowsCodeBuddyScript = async () => {
-      if (typeof process === 'undefined') return null
+    const findWindowsCodeBuddyScript = async shim => {
+      // Dynamic plugins are a single function body without local module imports.
+      let fs, path
       try {
-        const [{ existsSync }, pathMod] = await Promise.all([import('node:fs'), import('node:path')])
-        const env = process.env || {}
-        const dirs = []
-        const pushDir = (dir) => {
-          if (typeof dir !== 'string') return
-          const cleaned = dir.trim().replace(/^"+|"+$/g, '')
-          if (cleaned && !dirs.includes(cleaned)) dirs.push(cleaned)
+        fs = await import('node:fs/promises')
+        path = (await import('node:path')).win32
+      } catch { return null } // Some hosts do not expose filesystem access.
+      const env = process.env || {}
+      const dirs = new Set()
+      function add(dir, child = '') {
+        const root = dir?.trim().replace(/^"|"$/g, '')
+        if (root && path.isAbsolute(root) && dirs.size < 64) dirs.add(path.join(root, child))
+      }
+      if (shim && /^(codebuddy|codebuddy-code|cbc)(?:\.cmd|\.ps1)?$/i.test(path.basename(shim))) add(path.dirname(shim))
+      add(env.APPDATA, 'npm')
+      add(env.ProgramFiles, 'nodejs')
+      add(env.ProgramW6432, 'nodejs')
+      for (const dir of (env.PATH ?? env.Path ?? '').split(';')) add(dir)
+      for (const dir of dirs) {
+        const candidate = path.join(dir, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy')
+        try {
+          if ((await fs.stat(candidate)).isFile()) return candidate
+        } catch (error) {
+          if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw Error('无法检查 CodeBuddy 安装目录')
         }
-        if (env.APPDATA) pushDir(pathMod.win32.join(env.APPDATA, 'npm'))
-        if (env.ProgramFiles) pushDir(pathMod.win32.join(env.ProgramFiles, 'nodejs'))
-        if (env.ProgramW6432) pushDir(pathMod.win32.join(env.ProgramW6432, 'nodejs'))
-        const rawPath = env.PATH ?? env.Path ?? ''
-        for (const entry of String(rawPath).split(';')) pushDir(entry)
-        for (const dir of dirs) {
-          const candidate = pathMod.win32.join(dir, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy')
-          if (existsSync(candidate)) return candidate
-        }
-      } catch { /* dynamic host may restrict fs access */ }
+      }
       return null
     }
     const resolveArgv0 = async (subprocess, agent, argv) => {
       const platform = typeof process !== 'undefined' ? process.platform : undefined
-      if (platform === 'win32' && agent.id === 'workbuddy' && argv[0] === 'codebuddy') {
-        const script = await findWindowsCodeBuddyScript()
-        if (script) {
-          if (typeof subprocess.resolveExecutable !== 'function') return ['node', script, ...argv.slice(1)]
-          let nodeExe
+      if (agent.id === 'workbuddy' && typeof subprocess.resolveExecutable === 'function') {
+        const lookup = async bin => {
           try {
-            nodeExe = await subprocess.resolveExecutable('node')
-          } catch {
-            throw new Error(`${agent.name} 需要 Node.js 来运行官方 CodeBuddy CLI 脚本，但未找到 node。`)
+            const path = await subprocess.resolveExecutable(bin)
+            if (typeof path === 'string' && path.trim()) return path
+          } catch (error) {
+            if (error.code === 'ENOENT' || /not found|cannot find|not installed|不存在|未找到|未安装/i.test(error.message)) return null
           }
-          return [typeof nodeExe === 'string' && nodeExe !== '' ? nodeExe : 'node', script, ...argv.slice(1)]
+          throw Error('无法检查 WorkBuddy 安装位置')
         }
-        if (typeof subprocess.resolveExecutable !== 'function') return ['workbuddy', ...argv.slice(1)]
-        let fallbackExe
-        try {
-          fallbackExe = await subprocess.resolveExecutable('workbuddy')
-        } catch {
-          throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)
+        const native = exe => exe && (platform !== 'win32' || (/\.exe$/i.test(exe) && !/(?:^|[\\/])node\.exe$/i.test(exe)))
+        const primary = await lookup('codebuddy')
+        if (native(primary)) return [primary, ...argv.slice(1)]
+        if (platform === 'win32') {
+          const exe = await lookup('codebuddy.exe')
+          if (native(exe)) return [exe, ...argv.slice(1)]
+          const script = await findWindowsCodeBuddyScript(primary)
+          if (script) {
+            const node = await lookup('node')
+            if (!node || !/^(?:[a-z]:[\\/]|\\\\).*[\\/]node\.exe$/i.test(node)) throw Error('未找到启动 CodeBuddy 所需的 Node.js')
+            return [node, script, ...argv.slice(1)]
+          }
         }
-        if (typeof fallbackExe !== 'string' || fallbackExe === '') return ['workbuddy', ...argv.slice(1)]
-        if (/\.(cmd|bat)$/i.test(fallbackExe)) {
-          throw new Error(`${agent.name} 只提供了 Windows npm shim（${fallbackExe}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
-        }
-        return [fallbackExe, ...argv.slice(1)]
+        const legacy = await lookup('workbuddy')
+        if (native(legacy)) return [legacy, ...argv.slice(1)]
+        throw Error('未找到可用的 WorkBuddy。安装：' + agent.install)
       }
       if (typeof subprocess.resolveExecutable !== 'function') return argv
       let executable
