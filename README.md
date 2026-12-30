@@ -145,6 +145,8 @@ Open **? → Quick start** and try the event example. Change the venue from 180 
 
 Groups start in **Standard** mode. Set a default when creating a group or in **Group details → Settings**. For a single request, open **Collaboration for this task** in the composer and choose **Use for this task**. An explicit `@` mention takes priority.
 
+The middle column shows the avatar for the mode you applied, even when collapsed. Burger + Potato shows both characters. Remove the draft marker or finish the task to return to the group default.
+
 - **Burger** · Three separate Bots plan, produce and review the work. They can all use the same model.
 - **Potato** · One model Bot can compare two samples when the choice matters, explain the trade-off and check the result.
 - **Burger + Potato** · The team compares options before drafting. The reviewer checks the current draft against the original request and waits for missing evidence before approving it.
