@@ -64,6 +64,22 @@ function fixture(overrides = {}, lang = 'zh') {
   return { room, calls, header, details, reply, mount, window, bookmark: window.roots.resumeReview }
 }
 
+test('a silent retry keeps the prior partial inside a labelled, collapsed history item', () => {
+  const deliveries = [{ id: 'bee', name: 'Bee', error: 'second failure',
+    partialHistory: [{ attempt: 1, error: 'first failure', partial: 'earlier text' }] }]
+  for (const [lang, label] of [['zh', '第 1 次尝试的部分输出'], ['en', 'Partial output from attempt 1']]) {
+    const panel = fixture({ deliveries, failed: true }, lang).details('deliveries')()
+    const past = panel.find(node => node.type === 'details' && text(node).includes(label))
+    assert.ok(past && !past.props.open)
+    assert.match(text(past), /first failure/)
+    assert.match(panel.text, /second failure/)
+    assert.doesNotMatch(panel.text, /查看已有输出|View partial output/)
+    const outputs = nodes(panel.root).filter(node => node.props?.text === 'earlier text')
+    assert.equal(outputs.length, 1)
+    assert.ok(nodes(past).includes(outputs[0]))
+  }
+})
+
 test('group header shows the linked project and its actual worker directory only in groups', () => {
   const { header } = fixture()
   assert.match(header().button('Alpha').props.title, /\/alpha/)

@@ -306,6 +306,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       failed.every((target, index) => deliveryId(target) === ids[index])
   }
 
+  // A Bot profile can be edited in place, or the same Bot can leave and
+  // rejoin with a different member session. Check both identities after waits.
+  function guardRecipient(room, member) {
+    const epoch = room.projectEpoch
+    const binding = recovery.binding(room, member.id)
+    return () => {
+      if (room.projectEpoch !== epoch || !room.members.includes(member) ||
+          recovery.binding(room, member.id) !== binding) throw Error(retryChanged)
+    }
+  }
+
   // The visible queue message is only a label. The host request id binds a
   // one-shot selection to this room, epoch, exact failures and worker binding.
   // A stale or replayed selection must never turn into a batch retry.
@@ -314,25 +325,27 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     const target = single ? retry.failed.find(item => deliveryId(item) === data.onlyDeliveryId) : undefined
     if ((single && !target) || !data.expectedEpoch || !data.expectedDeliveryIds) throw Error(retryChanged)
     const tickets = retryTickets.get(room) || new Map()
+    const superseded = []
     for (const [id, ticket] of tickets) {
-      if (ticket.round !== retry.round || !target || !ticket.target || ticket.target === target) tickets.delete(id)
+      if (ticket.round !== retry.round) tickets.delete(id)
+      else if (!target || !ticket.target || ticket.target === target) superseded.push(id)
     }
     const text = target ? singleRetryPrefix + (botOf(target.id)?.nickname || target.name)
       : batchRetryPrefix + retry.failed.length + ' 项'
-    const workers = (target ? [target] : retry.failed).map(({ id }) => ({
-      member: room.members.find(item => item.id === id), binding: recovery.binding(room, id),
-    }))
-    tickets.set(requestId, { round: retry.round, target, text, ids: [...data.expectedDeliveryIds], workers })
+    const guards = (target ? [target] : retry.failed).map(({ id }) =>
+      guardRecipient(room, room.members.find(item => item.id === id)))
+    tickets.set(requestId, { round: retry.round, target, text, ids: [...data.expectedDeliveryIds], guards })
     retryTickets.set(room, tickets)
-    return text
+    // The host may acknowledge a queued request well before it is consumed.
+    // Keep accepted selections usable until a replacement is also accepted.
+    return { text, accept() { for (const id of superseded) tickets.delete(id) } }
   }
 
   function validateSelection(room, ticket) {
     const retry = latestRetry(room)
     if (retry?.round !== ticket.round || !matchesFailures(retry.failed, ticket.ids) ||
-        ticket.workers.some(({ member, binding }) => !room.members.includes(member) ||
-          recovery.binding(room, member.id) !== binding) ||
         active.has(room.id + '/' + ticket.round.key)) throw Error(retryChanged)
+    for (const check of ticket.guards) check()
     assertWorkspaceCurrent(room)
   }
 
@@ -451,7 +464,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       suggestions: currentRows(room, room.suggestions), activity: currentRows(room, room.activity), failed,
       deliveries: failedRound?.targets.filter(target => !target.error || room.members.some(member => member.id === target.id))
         .map(target => ({ id: target.id, name: target.name, delivered: Boolean(target.reply), error: target.error,
-          partial: target.partial, attentionId: target.error ? deliveryId(target) : undefined })),
+          partial: target.partial, partialHistory: target.partialHistory?.map(item => ({ ...item })),
+          attentionId: target.error ? deliveryId(target) : undefined })),
       archive: room.legacyId ? legacy?.getGroup(room.legacyId)?.group : undefined }
   }
 
@@ -899,6 +913,12 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
+  function verifyProgram(connection, { id, agentId, expectedExecutable }) {
+    if (connectionOf(id) !== connection || agentId !== connection.agentId || expectedExecutable !== (connection.executable || '')) {
+      throw Error('连接已变更，请重新选择')
+    }
+  }
+
   function botProfile(data, { old, kind, connection, agent, model }) {
     const nickname = clean(data.nickname, 40)
     if (nickname && (nameProblem(nickname) || /[〔〕]/.test(nickname))) throw Error('昵称含有点名保留字符')
@@ -1072,9 +1092,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const executable = typeof data.executable === 'string' ? data.executable.trim() : ''
       if (!isAbsolute(executable) || executable.length > 4096 || executable.includes('\0')) throw Error('可执行文件必须使用绝对路径')
       const verify = () => {
-        if (connectionOf(data.id) !== connection || data.expectedExecutable !== (connection.executable || '')) {
-          throw Error('连接已变更，请重新选择')
-        }
+        verifyProgram(connection, data)
+        // Only an unassigned saved connection can be selected without a Bot.
+        const linked = bot => bot?.kind === 'cli' && bot.connectionId === connection.id
+        if (data.botId === null ? state.bots.some(linked) : !linked(botOf(data.botId))) throw Error('连接已变更，请重新选择')
         if ([...runningCli.values()].some(item => item.connectionId === connection.id)) throw Error('这条连接正在处理任务，请稍后再更换')
       }
       verify()
@@ -1082,10 +1103,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       try { status = (await raceWithSignal(cli.check({ ...connection, executable }), signal))?.status }
       catch { signal?.throwIfAborted() }
       signal?.throwIfAborted()
+      verify()
       if (status === 'missing') throw Error('没有找到这个工具，请检查安装位置后重试')
       if (status === 'unsupported') throw Error('当前不支持此执行入口')
       if (status !== 'available') throw Error('无法检查这个工具，请稍后重试')
-      verify()
       // Preserve edits to unrelated fields made while the read-only check ran.
       const next = { ...connection, executable }
       persist({ ...state, cliConnections: connections.map(c => c === connection ? next : c) })
@@ -1105,7 +1126,11 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (action === 'cli-check') {
       const connection = connectionOf(data.id)
       if (!connection || !cliAgent(connection.agentId)) throw Error('CLI 连接不存在')
-      return { availability: await cli.check(connection) }
+      const selection = { agentId: connection.agentId, expectedExecutable: connection.executable || '', ...data }
+      verifyProgram(connection, selection)
+      const availability = await cli.check({ ...connection })
+      verifyProgram(connection, selection)
+      return { availability }
     }
     if (action === 'cli-models') {
       let agent
@@ -1208,12 +1233,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const requestId = randomUUID()
       // A queued dispatch may run after more recipients fail. Freeze the
       // selection for current clients, preserving older unscoped commands.
-      const text = data.onlyDeliveryId !== undefined || (ids && data.expectedEpoch)
-        ? queueSelection(room, retry, data, requestId) : '重试失败投递 ' + retry.round.key
+      const selection = data.onlyDeliveryId !== undefined || (ids && data.expectedEpoch)
+        ? queueSelection(room, retry, data, requestId) : null
+      const text = selection?.text ?? '重试失败投递 ' + retry.round.key
       retrying.add(retry.round)
       try {
         await controller().prompt({ sessionId: room.id, requestId, mode: 'queue',
           content: [{ type: 'text', text }] }, new AbortController().signal)
+        selection?.accept()
       } catch (error) {
         retryTickets.get(room)?.delete(requestId)
         throw error
@@ -1436,7 +1463,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function askCli(room, target, profile, member, content, references, signal, previous, assignment, roles) {
+  async function askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient) {
     const connection = connectionOf(profile.connectionId)
     if (!connection || !cliAgent(connection.agentId)) throw Error('CLI 连接不可用，请重新绑定 Bot')
     if (content.some(block => block.type !== 'text') || references.length) {
@@ -1462,6 +1489,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       target.requestId ||= randomUUID()
       save()
       const checkGrant = () => {
+        checkRecipient?.()
         if (target.manualRetry) return recovery.check(target)
         if (target.parentTaskId && (!target.cliReworkGrant || target.cliReworkGrant !== room.cliReworkGrant || !room.allowCliRework)) {
           throw Error('CLI 自动返工授权已撤销')
@@ -1494,18 +1522,21 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (!member || !profile) throw Error('Bot 已不可用')
     recovery.check(target)
     assertWorkspaceCurrent(room)
-    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles)
+    const checkRecipient = !room.direct && !target.memberId ? guardRecipient(room, member) : null
+    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient)
     const epoch = room.projectEpoch
     if (!member.sessionId) {
       const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd
       if (!cwd) throw Error('无法确定群工作区目录')
       if (epoch !== room.projectEpoch) throw Error(oldDelivery)
+      checkRecipient?.()
       signal?.throwIfAborted()
       const { sessionId } = await controller().create({ sessionId: 'session-' + randomUUID(), cwd })
       // An aborted supervisor can release the group while a child session
       // is still opening. Never attach that session to a different binding.
       try {
         recovery.check(target)
+        checkRecipient?.()
         if (epoch !== room.projectEpoch || !room.members.includes(member) || member.sessionId) throw Error(oldDelivery)
       } catch (error) {
         (room.previousSessions ??= []).push(sessionId)
@@ -1516,6 +1547,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       save()
     }
     const resolved = await controller().resolveAgent(member.sessionId)
+    checkRecipient?.()
     if (!resolved.agent) throw Error('成员会话无法打开')
     const agent = resolved.agent
     const selection = { provider: profile.provider, model: profile.model,
@@ -1531,6 +1563,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     signal?.throwIfAborted()
     assertWorkspaceCurrent(room)
     recovery.check(target)
+    checkRecipient?.()
     agent.model.select(selection)
     const context = [
       room.direct ? '你正在与用户单独对话，你的名称是 ' + target.name : '你是群聊中的 ' + target.name,
@@ -1653,8 +1686,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
             }
             return
           }
+          checkRecipient?.()
           agent.inject({ id: contextId, role: 'user', source: { kind: 'conductor-room-context', form: 'instructions' }, content: [{ type: 'text', text: context }] })
           for (const reference of references) agent.inject(reference)
+          checkRecipient?.()
           agent.followup({ id, role: 'user', source: { kind: 'user', rpcId: id }, content })
         }
         pending.set(member.sessionId, wait)
@@ -1984,6 +2019,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       monitor.begin(room, round, target)
       invalidateViews()
       deliveryIds.delete(target)
+      // Retry the same target, but never publish a previous attempt's output
+      // with its new receipt. Keep the last three partials in the full drawer.
+      if (target.error) {
+        const attempt = target.deliveryAttempt || 1
+        if (target.partial) {
+          const entry = { attempt, error: target.error.slice(0, 300), partial: target.partial.slice(0, 20000) }
+          target.partialHistory = [...(target.partialHistory || []), entry].slice(-3)
+          delete target.partial
+        }
+        target.deliveryAttempt = attempt + 1
+      }
       try {
         const member = room.members.find(m => m.id === target.id)
         if (!member) throw Error('Bot 已移出本群')

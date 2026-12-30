@@ -150,7 +150,12 @@ export function createRoomMonitor({ delivering, waitingFor, latestRetry, deliver
       const reviewStatus = task && taskReviewStatus(entry)
       const review = status === 'done' && !entry.acceptedByUser &&
         ['escalated', 'suggested', 'cli_confirmation', 'unreviewed'].includes(reviewStatus)
-      if (!entry.skipped) {
+      // A former member's failed mention is history. Availability of a
+      // retry button is not a substitute for membership: a sibling's retry
+      // temporarily locks all buttons while other failures remain pending.
+      const historical = !task && (status === 'failed' || status === 'interrupted') &&
+        !room.members.some(member => member.id === memberId)
+      if (!entry.skipped && !historical) {
         counts.total++
         if (attention || review) counts.waiting++
         else if (live) counts.running++
@@ -158,7 +163,7 @@ export function createRoomMonitor({ delivering, waitingFor, latestRetry, deliver
         else counts.failed++
       }
       if (!detail) return
-      const extra = { ...samples.get(entry), ...attention }
+      const extra = { ...samples.get(entry), ...attention, ...(historical && { historical: true }) }
       if (task) {
         if (entry.startedAt != null) extra.startedAt = entry.startedAt
         if (entry.endedAt != null) extra.endedAt = entry.endedAt

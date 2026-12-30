@@ -115,6 +115,7 @@ window.__ModuleLoader__.load({
       "可以直接添加": "Ready to add",
       "需要接入": "Setup needed",
       "已找到程序": "Program found",
+      "部分位置未能检查，已找到的程序仍可使用。": "Some locations couldn’t be checked. You can still use a program we found.",
       "需要登录": "Sign-in required",
       "上次试聊未成功": "Last test unsuccessful",
       "暂无任务": "Idle",
@@ -729,6 +730,7 @@ window.__ModuleLoader__.load({
       "已投递": "Delivered",
       "待接收": "Waiting for delivery",
       "查看已有输出": "View partial output",
+      "第 {attempt} 次尝试的部分输出": "Partial output from attempt {attempt}",
       "重试失败投递": "Retry failed deliveries",
       "只重试 {name}": "Retry only {name}",
       "确认重试": "Confirm retry",
@@ -2255,6 +2257,27 @@ window.__ModuleLoader__.load({
               : h(MarkdownText, { text: message.text, labels, variant: 'compact' }))) : h('p', null, t('旧群没有聊天记录'))))
     }
 
+    // Only snapshot reads have a deadline. Never time out and replay a
+    // command that the host may already have accepted. Race cancellation
+    // against the whole read, including a stalled or non-abortable JSON body.
+    async function readStatus(read, signal) {
+      const timeout = new AbortController()
+      const request = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal
+      request.throwIfAborted()
+      let cancel
+      const cancelled = new Promise((_, reject) => {
+        cancel = () => reject(request.reason)
+        request.addEventListener('abort', cancel)
+      })
+      const timer = setTimeout(() => timeout.abort(Error(t('任务状态暂时无法更新'))), 4 * POLL_MS)
+      try {
+        return await Promise.race([cancelled, read(request)])
+      } finally {
+        clearTimeout(timer)
+        request.removeEventListener('abort', cancel)
+      }
+    }
+
     function useNativeData(sessionId, enabled = true, view = 'view', filter) {
       const [data, setData] = React.useState(null)
       const scope = filter ? JSON.stringify([sessionId, view, filter]) : ''
@@ -2265,36 +2288,37 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!enabled) return
         let live = true
-        let revision = 0
-        let loading = false
+        let active
         // Reset the token on each mount or session change. A late response must
         // never advance the token without applying the corresponding snapshot.
         let ifRevision = ''
         const load = async () => {
-          const request = ++revision
-          loading = true
+          if (!live) return
+          active?.abort()
+          const request = active = new AbortController()
           try {
-            const result = sessionId ? await nativePost(view === 'header' ? 'view' : view, {
+            const result = await readStatus(signal => sessionId ? nativePost(view === 'header' ? 'view' : view, {
               ...filter, roomId: sessionId, ifRevision, ...(view === 'header' && { headerOnly: true }),
-            }) : await api('/native/list')
-            if (!live || request !== revision) return
+            }, signal) : api('/native/list', { signal }), request.signal)
+            if (!live || request !== active) return
             if (disconnected.current) { disconnected.current = false; setReadError('') }
             if (result.unchanged) return
             ifRevision = result.revision || ''
             setData(scope ? { scope, result } : result)
           } catch (error) {
-            if (live && request === revision) {
+            if (live && request === active) {
               disconnected.current = true
               setReadError(error.message || t('任务状态暂时无法更新'))
             }
-          } finally { if (request === revision) loading = false }
+          } finally { if (request === active) active = undefined }
         }
         refresh.current = load
         load()
         roomChanges.add(load)
-        const timer = sessionId && setInterval(() => { if (!loading && document.visibilityState !== 'hidden') load() }, POLL_MS)
+        const timer = sessionId && setInterval(() => { if (!active && document.visibilityState !== 'hidden') load() }, POLL_MS)
         return () => {
           live = false
+          active?.abort()
           refresh.current = null
           if (timer) clearInterval(timer)
           roomChanges.delete(load)
@@ -2449,13 +2473,17 @@ window.__ModuleLoader__.load({
               onClick: () => call(ready) }, t(ready ? '确认发送' : '重新试聊')))))
     }
 
+    const programSelection = ({ id, agentId, executable }) => ({ id, agentId, expectedExecutable: executable || '' })
+    const matchesProgram = (selection, connection) => selection && connection && selection.id === connection.id &&
+      selection.agentId === connection.agentId && selection.expectedExecutable === (connection.executable || '')
+
     // Lookups check executables only. The model catalog, sign-in and message
     // execution are deliberately separate from this read-only path.
     function useAssistantTools(connections, enabled) {
       const [revision, setRevision] = React.useState(0)
       const [checks, setChecks] = React.useState(null)
       const lang = t('试聊一句') === '试聊一句' ? 'zh' : 'en'
-      const custom = JSON.stringify(connections.filter(c => c.executable).map(c => [c.id, c.executable]))
+      const custom = JSON.stringify(connections.filter(c => c.executable).map(programSelection))
       React.useEffect(() => {
         if (!enabled) return
         const controller = new AbortController()
@@ -2464,13 +2492,13 @@ window.__ModuleLoader__.load({
           const [standard, ...saved] = await Promise.all([
             nativePost('assistant-setup', { lang }, signal).catch(() =>
               signal.aborted ? {} : api('/availability', { signal }).catch(() => ({}))),
-            ...JSON.parse(custom).map(async ([id]) => {
-              const value = await nativePost('cli-check', { id }, signal).catch(() => ({}))
-              return [id, value.availability?.status || 'unknown']
+            ...JSON.parse(custom).map(async selection => {
+              const value = await nativePost('cli-check', selection, signal).catch(() => ({}))
+              return [selection.id, value.availability?.status || 'unknown']
             }),
           ])
           if (!signal.aborted) setChecks({
-            agents: new Map((standard.agents || []).map(a => [a.id, a])), connections: new Map(saved),
+            custom, agents: new Map((standard.agents || []).map(a => [a.id, a])), connections: new Map(saved),
           })
         }
         // Returning from an installer or guide should not require a second
@@ -2489,7 +2517,7 @@ window.__ModuleLoader__.load({
         }
       }, [custom, revision, enabled, lang])
       const refresh = () => { setChecks(null); setRevision(v => v + 1) }
-      return { checks, refresh }
+      return { checks: checks?.custom === custom ? checks : null, refresh }
     }
 
     function AssistantElapsed({ startedAt }) {
@@ -2542,7 +2570,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState('')
       const [pending, setPending] = React.useState(false)
       const locked = React.useRef(false)
-      const [program, setProgram] = React.useState('')
+      const [manual, setManual] = React.useState(null)
       const addition = React.useRef(null)
       React.useEffect(() => () => addition.current?.abort(), [])
       const { checks, refresh } = useAssistantTools(connections, panel?.kind !== 'trial' && !added)
@@ -2552,6 +2580,18 @@ window.__ModuleLoader__.load({
         chosenRow.current?.scrollIntoView({ block: 'nearest' })
       }, [checks, monitor, query, choice.key, panel, added])
 
+      const all = assistantEntries({ cliAgents, connections, bots, checks, activity: cliActivity })
+      // The row follows the Bot across edits. Its selected executable belongs
+      // only to the exact connection and tool displayed when it was chosen.
+      const relink = choice.relink
+      const stale = Boolean(relink && !all.some(item => item.key === choice.key &&
+        (item.bot?.id ?? null) === relink.botId && matchesProgram(relink, item.connection)))
+      React.useEffect(() => {
+        if (stale && !panel && !pending) {
+          setChoice({ key: choice.key })
+          setError(t('连接已变更，请重新选择'))
+        }
+      }, [stale, panel, pending, choice.key])
       const target = room || draftRoom
       const choosing = Boolean(target || selectedIds)
       const present = new Set((target?.members || []).map(m => m.id))
@@ -2559,7 +2599,7 @@ window.__ModuleLoader__.load({
       const full = selected.size >= 8
       const change = next => { setError(''); setPanel(next) }
       const select = (key, stage, extra) => {
-        setProgram('')
+        setManual(null)
         setError('')
         setChoice({ key, stage, ...extra })
       }
@@ -2680,7 +2720,6 @@ window.__ModuleLoader__.load({
       if (current) return h(Dialog, { key: 'success', title: t('添加完成'), close: dismiss }, success)
 
       const needle = query.trim().toLowerCase()
-      const all = assistantEntries({ cliAgents, connections, bots, checks, activity: cliActivity })
       const items = all.filter(({ agent, name, bot, connection }) => (!monitor || bot) &&
         [agent.name, agent.bin, name, bot?.nickname, connection?.name].some(v => v?.toLowerCase().includes(needle)))
       const groups = monitor ? [
@@ -2698,7 +2737,7 @@ window.__ModuleLoader__.load({
         || items.find(i => i.agent.id === focusAgent)
         || (!monitor && !choosing && (groups[1][1][0] || groups[2][1][0]))
         || groups.find(([, rows]) => rows.length)?.[1][0]
-      const stage = active?.key === choice.key ? choice.stage : null
+      const stage = active?.key === choice.key && !stale ? choice.stage : null
       const statusText = status => t(!checks ? '正在查找…' : status === 'available' ? '已找到程序'
         : status === 'unsupported' ? '启动方式不受支持' : status === 'missing' ? '没有找到' : '暂时无法检查')
       const stateOf = item => {
@@ -2782,20 +2821,26 @@ window.__ModuleLoader__.load({
             setChoice({ ...choice, copied: true })
           } catch { setError(t('复制失败，请手动复制正文。')) }
         })
+        const program = manual?.key === key && (!connection || matchesProgram(manual, connection)) ? manual.value : ''
+        const setProgram = value => setManual({ key, value, ...(connection && programSelection(connection)) })
         const choosePath = executable => {
           if (!connection) return add(item, { executable })
-          select(key, 'confirm', { executable, expectedExecutable: connection.executable || '' })
+          select(key, 'confirm', { relink: { ...programSelection(connection), botId: bot?.id ?? null, executable } })
         }
         const confirmPath = () => perform(async () => {
           const controller = new AbortController()
           addition.current = controller
           try {
-            const result = await run('cli-relink', { id: connection.id, executable: choice.executable,
-              expectedExecutable: choice.expectedExecutable, confirmed: true }, controller.signal)
+            const result = await run('cli-relink', { ...relink, confirmed: true }, controller.signal)
             if (controller.signal.aborted || !result?.connection) return
-            if (bot) trialHistory.delete(bot.id)
-            select(key, 'repaired')
+            const repaired = { ...relink, expectedExecutable: relink.executable }
+            if (!matchesProgram(repaired, result.connection)) throw Error(t('连接已变更，请重新选择'))
+            if (relink.botId) trialHistory.delete(relink.botId)
+            select(key, 'repaired', { repaired })
             refresh()
+          } catch (error) {
+            select(key)
+            throw error
           } finally { addition.current = null }
         })
         const paths = candidates.filter(c => c.executable !== connection?.executable)
@@ -2852,12 +2897,13 @@ window.__ModuleLoader__.load({
           note('添加时不会发送消息。首次使用可能需要登录。'))
         const body = stage === 'confirm' ? h(React.Fragment, null,
           h('h3', null, t('更换程序位置？')),
-          setupRows([['连接名称', connection.name], ['原位置', choice.expectedExecutable || t('自动查找')], ['新位置', choice.executable]]),
+          setupRows([['连接名称', connection.name], ['原位置', relink.expectedExecutable || t('自动查找')], ['新位置', relink.executable]]),
           h('p', null, t('只更换这条连接的程序位置。共用它的助手会一起切换，模型、分工和聊天记录保持不变。')),
           actions(btn('确认更换', confirmPath, primary, Boolean(runs.length)), btn('取消', () => select(key))))
           : stage === 'draft' && !ready && !paths.length ? setupRequest
           : h(React.Fragment, null,
-            stage === 'repaired' && h('p', { role: 'status', 'data-ok': true }, t('已更新程序位置')),
+            stage === 'repaired' && matchesProgram(choice.repaired, connection) &&
+              h('p', { role: 'status', 'data-ok': true }, t('已更新程序位置')),
             monitor ? monitorView : choose,
             !checks ? h('p', { role: 'status' }, t('正在查找…'))
               : multiple || (!ready && paths.length) ? h(React.Fragment, null, pathChoices, !(monitor && bot) && retry)
@@ -2869,6 +2915,7 @@ window.__ModuleLoader__.load({
             h(DockIcon, { name: 'right' }), t('全部助手')),
           h('div', { className: 'dshc-setup-hero' }, botFace(item, 72),
             h('div', null, h('strong', null, name), statusLine(item))),
+          checks?.agents.get(agent.id)?.incomplete && h('small', { role: 'status' }, t('部分位置未能检查，已找到的程序仍可使用。')),
           body, alert,
           runs.length > 0 && h('small', null, t('这条连接正在处理任务，请稍后再更换')),
           stage !== 'confirm' && h('div', { className: 'dshc-setup-links' },
@@ -2963,9 +3010,21 @@ window.__ModuleLoader__.load({
         setChecks(previous => ({ ...previous, [result.connection.id]: undefined }))
         setEditor(null)
       }
-      const check = async id => {
-        const result = await run('cli-check', { id })
-        if (result) setChecks(previous => ({ ...previous, [id]: result.availability.status }))
+      // A repair in the picker can replace a path without opening this editor.
+      React.useEffect(() => {
+        setChecks(previous => {
+          const entries = Object.entries(previous)
+          const current = entries.filter(([, probe]) => connections.some(c => matchesProgram(probe, c)))
+          return current.length === entries.length ? previous : Object.fromEntries(current)
+        })
+      }, [connections])
+      const check = async connection => {
+        const probe = programSelection(connection)
+        const { id } = probe
+        setChecks(previous => ({ ...previous, [id]: probe }))
+        const result = await run('cli-check', probe)
+        if (result) setChecks(previous => previous[id] === probe
+          ? { ...previous, [id]: { ...probe, status: result.availability.status } } : previous)
       }
       const status = { available: t('可执行 · 登录待确认'), missing: t('未找到可执行文件'), unsupported: t('当前不支持此执行入口'), unknown: t('无法确认状态') }
       return h('section', { className: 'dshc-directory dshc-fleet' },
@@ -2997,20 +3056,21 @@ window.__ModuleLoader__.load({
           saved.length > 0 && h('ul', { className: 'dshc-directory-list', 'aria-label': t('已保存的 CLI 连接') },
           ...entries.map(({ connection, linked }) => {
             const type = cliAgents.find(cli => cli.id === connection.agentId)
+            const probe = checks[connection.id]
             return h('li', { className: 'dshc-settings-block', key: connection.id },
               h('div', { className: 'dshc-profile-hero' },
                 h(BotAvatar, { bot: { kind: 'cli', agentId: connection.agentId, modelName: type?.name }, size: 40 }),
                 h('div', { className: 'dshc-row-copy' }, h('strong', null, connection.name),
                   activity(connection),
                   h('small', null, [type?.name, connection.timeoutMinutes + t(' 分钟'), connection.model].filter(Boolean).join(' · '))),
-                h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => check(connection.id) }, t('检测')),
+                h('button', { type: 'button', className: 'dshc-btn', disabled: busy, onClick: () => check(connection) }, t('检测')),
                 h('button', { type: 'button', className: 'dshc-btn', 'aria-label': t('编辑 CLI 连接'), disabled: busy, onClick: () => start(connection) }, t('编辑'))),
               h('small', null, connection.executable || t('通过 PATH 查找 ') + (type?.bin || connection.agentId)),
               createBot && h('div', { className: 'dshc-cli-links' },
                 h('small', null, t('已绑定 {count} 个 Bot', { count: linked.length })),
                 h('button', { type: 'button', className: 'dshc-text-btn', disabled: busy, onClick: () => createBot(connection) },
                   h(DockIcon, { name: 'plus' }), t('创建 CLI Bot'))),
-              checks[connection.id] ? h('p', { role: 'status', className: 'dshc-dialog-note' }, status[checks[connection.id]])
+              probe?.status && matchesProgram(probe, connection) ? h('p', { role: 'status', className: 'dshc-dialog-note' }, status[probe.status])
                 : h('small', null, t('尚未手动检测程序位置')))
           }))),
         !editor && !picker && notice && h('p', { role: 'alert', className: 'dshc-group-error' }, notice),
@@ -3979,6 +4039,10 @@ window.__ModuleLoader__.load({
                 item.error && h('p', { className: 'dshc-group-error' }, translateDeliveryMessage(item.error)),
                 editImageBot(item),
                 item.partial && h('details', null, h('summary', null, t('查看已有输出')), h(MarkdownResult, { text: item.partial })),
+                ...(item.partialHistory || []).map(previous => h('details', { key: previous.attempt },
+                  h('summary', null, t('第 {attempt} 次尝试的部分输出', { attempt: previous.attempt })),
+                  previous.error && h('p', null, translateDeliveryMessage(previous.error)),
+                  h(MarkdownResult, { text: previous.partial }))),
                 item.error && item.attentionId && failedIds.length > 1 &&
                   (retryOne?.onlyDeliveryId === item.attentionId ? h('div', { className: 'dshc-recovery' },
                     h('p', null, t('只重新发送给这位成员，其他人的结果会保留。请先确认上次操作已结束，避免重复写入。')),
@@ -4407,7 +4471,7 @@ window.__ModuleLoader__.load({
           ? h(RoomDetails, { key: sessionId + '/' + data.room.projectEpoch + '/' + (request.attentionId || ''), room: data.room, busy, notice, run, host,
             attentionId: request.sourceEpoch === data.room.projectEpoch ? request.attentionId : undefined,
             close, stale, reload, initialPanel: request.panel, draftSource: request.sourceEpoch === data.room.projectEpoch ? request.draftSource : undefined })
-          : h('p', { role: 'status' }, notice || t('正在载入…')))
+          : stale ? reconnectStatus(reload) : h('p', { role: 'status' }, notice || t('正在载入…')))
     }
 
     let roomDetailRequest
@@ -4435,7 +4499,7 @@ window.__ModuleLoader__.load({
         data?.room && (!sessionId || data.room.id === sessionId)
           ? h(RoomDetails, { key: sessionId + '/' + panel + '/' + data.room.projectEpoch, room: data.room, busy, notice, run, host,
             close, stale, reload, initialPanel: panel, draftSource: sourceEpoch === data.room.projectEpoch ? draftSource : undefined })
-          : h('p', { role: 'status' }, notice || t('正在加载群详情…')))
+          : stale ? reconnectStatus(reload) : h('p', { role: 'status' }, notice || t('正在加载群详情…')))
     }
 
     function EditBotProfile({ host, bot, close }) {
@@ -4565,7 +4629,7 @@ window.__ModuleLoader__.load({
           : room.latestRound.targets?.find(target => target.id === memberId)
         const task = taskId && source && room.work?.find(item => item.id === taskId && item.memberId === memberId)
         const review = entry.reviewStatus || source?.reviewStatus
-        const state = entry.skipped ? 'done' : entry.waiting ? 'wait'
+        const state = entry.skipped || entry.historical ? 'done' : entry.waiting ? 'wait'
           : entry.needsCheck || ['failed', 'interrupted'].includes(entry.status) ? 'error'
           : !entry.acceptedByUser && needsDecision.has(review) ? 'review'
           : activeWork(entry) ? 'busy' : 'done'
@@ -4603,6 +4667,13 @@ window.__ModuleLoader__.load({
         : (Math.round(bytes / 104857.6) / 10) + ' MB'
     }
 
+    function reconnectStatus(reload) {
+      return h('section', { className: 'dshc-monitor-empty', role: 'status' },
+        h('strong', null, t('任务状态暂时无法更新')),
+        h('p', null, t('正在自动重连。连接恢复前，请勿重复派工。')),
+        h('button', { type: 'button', className: 'dshc-btn', onClick: reload }, t('重新连接')))
+    }
+
     function GroupMonitor({ room, jump, stale, reload }) {
       const info = room.monitor
       const [selected, pick] = React.useState(null)
@@ -4615,10 +4686,7 @@ window.__ModuleLoader__.load({
         const timer = setInterval(tick, 1000)
         return () => clearInterval(timer)
       }, [ticking])
-      if (stale) return h('section', { className: 'dshc-monitor-empty', role: 'status' },
-        h('strong', null, t('任务状态暂时无法更新')),
-        h('p', null, t('正在自动重连。连接恢复前，请勿重复派工。')),
-        h('button', { type: 'button', className: 'dshc-btn', onClick: reload }, t('重新连接')))
+      if (stale) return reconnectStatus(reload)
       if (!info?.rows?.length) return h('section', { className: 'dshc-monitor-empty' },
         h(DockIcon, { name: 'monitor', size: 26 }), h('strong', null, t('本群暂无任务')),
         h('p', null, t('在群里 @ 成员或请主管派工后，这里会显示每个人的进度。')))
@@ -4630,7 +4698,7 @@ window.__ModuleLoader__.load({
         ['本轮未参与', rows.filter(row => row.state === 'idle')],
       ].filter(([, items]) => items.length)
       const chosen = rows.find(row => row.key === selected)
-      const focus = chosen || groups[0][1][0]
+      const focus = chosen || rows.find(row => row.state === 'wait' && row.attentionId) || groups[0][1][0]
       const duration = row => {
         const end = activeWork(row) ? now : row.endedAt
         if (Number.isFinite(row.startedAt) && Number.isFinite(end)) return formatDuration(Math.max(0, end - row.startedAt))
@@ -5614,7 +5682,7 @@ window.__ModuleLoader__.load({
       const revision = ++latestNavigationRequest
       let response
       try {
-        response = await nativePost('navigation', { ifRevision: navigationRevision }, signal)
+        response = await readStatus(request => nativePost('navigation', { ifRevision: navigationRevision }, request), signal)
       } catch (error) {
         // Keep the conversation list, but don't keep showing a run after losing contact.
         if (!signal?.aborted && revision > appliedNavigationRequest && !navigation.cliActivityStale &&

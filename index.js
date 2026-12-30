@@ -529,14 +529,15 @@ export async function probeCliModels(agent, {
  * not that the provider is authenticated or that a dispatch will succeed.
  * Never execute the CLI or expose its absolute filesystem path to the panel.
  */
-async function probeAgentAvailability(agent, subprocess, platform = process.platform, executable) {
+async function probeAgentAvailability(agent, subprocess, platform = process.platform, executable, all = true) {
   const result = {
     id: agent.id, name: agent.name, status: 'unknown', authentication: 'unknown',
     command: agent.argv[0], install: agent.install,
   }
   const target = executable ? { ...agent, argv: [executable] } : agent
-  const { status, candidates } = await discoverCli(target, subprocess, { platform })
+  const { status, candidates, incomplete } = await discoverCli(target, subprocess, { platform, all })
   result.status = status
+  if (incomplete) result.incomplete = true
   if (!executable && candidates.length && (candidates.length > 1 || candidates[0].source !== 'path')) {
     result.source = candidates[0].source
     result.count = candidates.length
@@ -720,8 +721,8 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
             try { subprocess = getSubprocess() } catch { /* service unavailable */ }
             const setup = await runAssistantCommand(action, res, peer, admission.peer, async signal => {
               const items = await Promise.all(selected.map(async agent => {
-                const { status, candidates } = await discoverCli(agent, subprocess, { platform, lang, signal })
-                return { id: agent.id, name: agent.name, status, candidates, plan: installPlan(agent, platform, lang) }
+                const { status, candidates, incomplete } = await discoverCli(agent, subprocess, { platform, lang, signal })
+                return { id: agent.id, name: agent.name, status, candidates, ...(incomplete && { incomplete }), plan: installPlan(agent, platform, lang) }
               }))
               return signal.aborted ? null : items
             })
@@ -1018,7 +1019,8 @@ export function apply(ctx) {
       },
       check(connection) {
         const agent = AGENTS.find(entry => entry.id === connection.agentId)
-        return probeAgentAvailability(agent, ctx.get('subprocess'), process.platform, connection.executable)
+        // Adding/checking one connection needs only its first usable program.
+        return probeAgentAvailability(agent, ctx.get('subprocess'), process.platform, connection.executable, false)
       },
       run({ connection, cwd, task, signal, checkGrant, onProgress }) {
         if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')

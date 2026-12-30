@@ -1531,13 +1531,14 @@ test('local setup searches by binary and requires choosing a concrete program wh
     { source: 'user', label: 'Local', executable: '/home/me/.local/bin/agy' },
   ]
   t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({
-    agents: [{ id: 'antigravity', status: 'available', candidates }],
+    agents: [{ id: 'antigravity', status: 'available', candidates, incomplete: true }],
   }) }))
   await load()
   const search = view().find(node => node.props.type === 'search')
   search.props.onChange({ target: { value: 'AGY' } })
   assert.equal(view().all(node => node.props.className === 'dshc-setup-row').length, 1)
   assert.equal(view().button('添加 Antigravity CLI'), undefined)
+  assert.ok(view().find(node => node.children.includes('部分位置未能检查，已找到的程序仍可使用。')))
   assert.deepEqual(calls, [])
   const paths = view().find(node => node.props.className === 'dshc-setup-paths')
   await paths.children.at(-1).props.onClick()
@@ -1547,8 +1548,13 @@ test('local setup searches by binary and requires choosing a concrete program wh
 test('recovery shows the old and new location before changing just one connection', async t => {
   const connection = { id: 'saved', agentId: 'codex', name: 'Studio', executable: '/old/codex', timeoutMinutes: 60 }
   const bot = { id: 'writer', kind: 'cli', agentId: 'codex', connectionId: connection.id, name: 'Writer' }
-  const { view, load, calls } = assistantFixture(t, {
+  const calls = []
+  const { view, load } = assistantFixture(t, {
     cliAgents: [{ id: 'codex', name: 'Codex' }], bots: [bot], connections: [connection], showMonitor: true,
+    run: async (action, data) => {
+      calls.push([action, data])
+      return { connection: { ...connection, executable: data.executable } }
+    },
   })
   const executable = '/Applications/Codex.app/Contents/Resources/codex'
   t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: async () => url.endsWith('cli-check')
@@ -1564,7 +1570,42 @@ test('recovery shows the old and new location before changing just one connectio
   assert.deepEqual(calls, [])
   choose()
   await view().button('确认更换').props.onClick()
-  assert.deepEqual(calls, [['cli-relink', { id: 'saved', executable, expectedExecutable: connection.executable, confirmed: true }]])
+  assert.deepEqual(calls, [['cli-relink', { id: 'saved', agentId: connection.agentId, botId: bot.id,
+    executable, expectedExecutable: connection.executable, confirmed: true }]])
+  assert.ok(!view().find(node => node.children.includes('已更新程序位置')))
+  connection.executable = executable
+  assert.ok(view().find(node => node.children.includes('已更新程序位置')))
+  connection.executable = '/other/codex'
+  assert.ok(!view().find(node => node.children.includes('已更新程序位置')))
+})
+
+test('a pending program confirmation is discarded when a Bot moves to another same-named connection', async t => {
+  const a = { id: 'a', name: 'Studio', agentId: 'cx', executable: '' }
+  const b = { ...a, id: 'b', agentId: 'oc' }
+  const writer = { id: 'writer', kind: 'cli', name: 'Writer', connectionId: a.id }
+  const reviewer = { id: 'reviewer', kind: 'cli', name: 'Reviewer', connectionId: b.id }
+  const { view, load, calls } = assistantFixture(t, {
+    bots: [writer, reviewer], connections: [a, b], showMonitor: true, monitorBot: writer,
+  })
+  await load()
+  const choose = value => view().find(node => node.type === 'form').props.onSubmit({
+    preventDefault() {}, currentTarget: { elements: { executable: { value } } },
+  })
+  choose('/mock/codex')
+  assert.ok(view().button('确认更换'))
+  view().button('Writer 的更多操作').props.onClick()
+  view().button('修改昵称和分工').props.onClick()
+  writer.connectionId = b.id
+  view().find(node => node.type?.name === 'BotForm').props.close()
+  assert.equal(view().button('确认更换'), undefined)
+  await load()
+  assert.ok(view().find(node => node.children.includes('连接已变更，请重新选择')))
+  writer.connectionId = a.id
+  assert.equal(view().button('确认更换'), undefined)
+  choose('/mock/codex')
+  a.executable = '/other/codex'
+  assert.equal(view().button('确认更换'), undefined)
+  assert.deepEqual(calls, [])
 })
 
 test('trial history is scoped to the tested Bot, connection and launch settings, never a background ping', async t => {

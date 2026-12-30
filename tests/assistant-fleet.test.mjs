@@ -120,7 +120,7 @@ test('advanced connection management retains exact paths, models, timeouts, chec
   await click('检测', advanced)
   assert.ok(render().some(node => label(node) === '可执行 · 登录待确认'))
   click('创建 CLI Bot', advanced)
-  assert.deepEqual(calls, [['cli-check', { id: office.id }], ['create', office]])
+  assert.deepEqual(calls, [['cli-check', { id: office.id, agentId: office.agentId, expectedExecutable: office.executable }], ['create', office]])
   click('编辑', advanced)
   const field = name => render().find(node => node.props.name === name).props
   assert.equal(field('executable').value, office.executable)
@@ -130,4 +130,25 @@ test('advanced connection management retains exact paths, models, timeouts, chec
   assert.equal(byType('Dialog'), undefined)
   click('＋ 添加连接', nodes(byType('details')))
   assert.equal(field('executable').value, '')
+})
+
+test('advanced settings discard a prior probe after a repair and ignore a late response', async () => {
+  const delayed = Promise.withResolvers()
+  const missing = { availability: { status: 'missing' } }
+  const responses = [missing, delayed.promise, { availability: { status: 'available' } }]
+  const { click, render, props } = fixture({ focusAgent: office.agentId, run: () => responses.shift() })
+  const shown = text => render().some(node => label(node) === text)
+  await click('检测')
+  assert.ok(shown('未找到可执行文件'))
+  props.data.connections = [{ ...office, executable: '/bin/fixed' }]
+  assert.ok(shown('尚未手动检测程序位置'))
+  assert.ok(!shown('未找到可执行文件'))
+  const pending = click('检测')
+  props.data.connections = [{ ...office, executable: '' }]
+  assert.ok(shown('尚未手动检测程序位置'))
+  await click('检测')
+  delayed.resolve(missing)
+  await pending
+  assert.ok(shown('可执行 · 登录待确认'))
+  assert.ok(!shown('未找到可执行文件'))
 })

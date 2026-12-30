@@ -136,6 +136,41 @@ test('a host outage or timeout is never treated as evidence of missing software'
   assert.equal((await discoverCli(codex, null)).status, 'unknown')
 })
 
+test('a blocked extra location preserves a verified program only on a discovery deadline', async () => {
+  const executable = '/bin/codex'
+  const slow = { resolveExecutable(name) {
+    return name === 'codex' ? executable : new Promise(() => {})
+  } }
+  const result = await discoverCli(codex, slow, { platform: 'darwin', timeoutMs: 30 })
+  assert.equal(result.status, 'available')
+  assert.equal(result.incomplete, true)
+  assert.deepEqual(result.candidates.map(candidate => candidate.executable), [executable])
+
+  const controller = new AbortController()
+  const cancel = { resolveExecutable(name) {
+    if (name === 'codex') return executable
+    controller.abort()
+    return new Promise(() => {})
+  } }
+  assert.deepEqual(await discoverCli(codex, cancel, { platform: 'darwin', signal: controller.signal }),
+    { status: 'unknown', candidates: [] })
+})
+
+test('a partial scan is visible in setup without exposing program paths to availability', async () => {
+  const executable = '/private/bin/codex'
+  const host = { resolveExecutable(name) {
+    if (name === 'codex') return executable
+    throw Error('subprocess unavailable')
+  } }
+  const setup = (await request(host, { agentId: 'codex' })).data.agents[0]
+  assert.equal(setup.incomplete, true)
+  assert.equal(setup.candidates[0].executable, executable)
+  const summary = (await request(host, null, { get: true })).data.agents[0]
+  assert.equal(summary.status, 'available')
+  assert.equal(summary.incomplete, true)
+  assert.ok(!JSON.stringify(summary).includes(executable))
+})
+
 test('the mounted plugin never starts a CLI until trial confirmation and keeps the selected program when PATH changes', async t => {
   const home = mkdtempSync(join(tmpdir(), 'setup-integration-'))
   const previous = process.env.DSH_HOME
@@ -195,6 +230,11 @@ test('the mounted plugin never starts a CLI until trial confirmation and keeps t
   assert.equal(check.availability.status, 'missing')
   assert.ok(!JSON.stringify(check).includes(binary))
   await assert.rejects(tool.execute({ agent: 'codex', task: 'mock' }, {}, { connection, cwd: home }), /检查指定的程序位置/)
+  service.calls.length = 0
+  executables.opencode = join(home, 'opencode')
+  const added = await post('assistant-add', { agentId: 'opencode' })
+  assert.ok(added.bot)
+  assert.deepEqual(service.calls, ['opencode'])
   assert.equal(runs.length, 2)
 })
 

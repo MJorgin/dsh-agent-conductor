@@ -63,6 +63,52 @@ test('monitor prioritizes exact waiting requests, separates idle and tracks a se
   assert.match(text(render(room).root), /目标-check/)
 })
 
+test('actionable questions and approvals come first in every order unless a user selected another row', () => {
+  function* permutations(rows) {
+    if (!rows.length) yield []
+    for (const row of rows) {
+      for (const rest of permutations(rows.filter(item => item !== row))) yield [row, ...rest]
+    }
+  }
+  for (const [waiting, action] of [['question', '查看提问'], ['approval', '查看审批']]) {
+    const room = group()
+    room.monitor.rows[2].waiting = waiting
+    let count = 0
+    for (const order of permutations(room.monitor.rows)) {
+      const { render, jumps, monitorCaption } = harness()
+      room.monitor.rows = order
+      assert.equal(monitorCaption(room.monitor), '2 项待处理')
+      const initial = render(room)
+      initial.button(action).props.onClick()
+      assert.equal(jumps.at(-1).attentionId, 'x')
+      initial.find(node => node.props['data-monitor-task'] === 'test').props.onClick()
+      room.monitor.rows = order.toReversed()
+      render(room).button('查看并处理').props.onClick()
+      assert.equal(jumps.at(-1).taskId, 'test')
+      const stale = render(room, { stale: true, reload() {} })
+      assert.ok(stale.button('重新连接'))
+      assert.equal(stale.button(action), undefined)
+      assert.equal(stale.button('查看并处理'), undefined)
+      count++
+    }
+    assert.equal(count, 24)
+  }
+})
+
+test('a failed mention for a former member is still visible among finished rows', () => {
+  const { render, monitorCaption } = harness()
+  const room = group()
+  room.monitor = { failed: 0, waiting: 0, total: 0, done: 0, rows: [
+    { memberId: 'former', roundKey: 'a', status: 'failed', timedOut: true, historical: true },
+  ] }
+  room.latestRound.targets = [{ id: 'former', name: '已离群的助手' }]
+  assert.doesNotMatch(monitorCaption(room.monitor), /待处理/)
+  const view = render(room)
+  assert.match(text(view.root), /已结束.*已离群的助手.*已超时/)
+  assert.doesNotMatch(text(view.root), /需要你处理|待处理/)
+  assert.equal(view.button('查看失败投递'), undefined)
+})
+
 test('failed tasks expose recovery, while old rounds cannot act on a newer assignment', () => {
   const { render, jumps } = harness()
   const room = group()

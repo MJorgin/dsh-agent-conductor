@@ -34,7 +34,7 @@ function group(t, { prompt, rounds = [] } = {}) {
     async resolveAgent(id) { return { agent: agents.get(id) } },
   }
   const options = { file, controller: () => controller,
-    catalog: async () => ({ models: [{ id: 'demo', provider: 'demo' }] }),
+    catalog: async () => ({ models: ['demo', 'new'].map(id => ({ id, provider: 'demo', name: id })) }),
     cli: { agents: [{ id: 'cli' }], timeouts: [30], run({ onProgress, task }) {
       const run = Promise.withResolvers()
       launches.push({ ...run, onProgress, task })
@@ -46,7 +46,7 @@ function group(t, { prompt, rounds = [] } = {}) {
     for await (const _ of api.stream({ sessionId, messages, signal: AbortSignal.timeout(5000) })) {}
   }
   const view = async (roomId = 'a') => (await api.command('view', { roomId, headerOnly: true })).room
-  return { api, file, launches, models, send, view, restart: () => createNativeGroups(options) }
+  return { api, controller, cli: options.cli, file, launches, models, send, view, restart: () => createNativeGroups(options) }
 }
 
 test('group progress is scoped to a room, target and attempt, never a shared CLI profile', async t => {
@@ -279,7 +279,11 @@ test('retry one failed mention without rerunning siblings, then retry the remain
   assert.equal(models.length, 0)
   assert.equal(launches.length, 1)
   assert.match(launches[0].task, /@Worker @Check test/)
-  assert.deepEqual((await view()).monitor.rows.map(row => row.status), ['failed', 'running', 'done'])
+  const during = (await view()).monitor
+  assert.deepEqual(during.rows.map(row => row.status), ['failed', 'running', 'done'])
+  assert.equal(during.rows[0].attentionId, undefined)
+  assert.equal(during.failed, 1)
+  assert.equal((await api.command('navigation')).rooms.find(room => room.id === 'a').monitor.failed, 1)
   launches[0].resolve('ok')
   assert.doesNotMatch(await running, /already done|Worker/)
   assert.deepEqual((await request()).expectedDeliveryIds, [worker])
@@ -366,4 +370,149 @@ test('changing a CLI program after confirming a single retry blocks dispatch', a
   await api.command('cli-save', { id: 'local', agentId: 'cli', name: 'Changed', executable: join(tmpdir(), 'new-program') })
   assert.match(await play(prompts[0]), /变更/)
   assert.equal(launches.length + models.length, 0)
+})
+
+for (const change of ['none', 'model', 'remove', 'remove and rejoin', 'model during batch']) {
+  test('a retry waiting for an existing member session rechecks its recipient: ' + change, async t => {
+    const { api, controller, request, prompts, play, models, launches, send, view } = failedRound(t, { rounds: [] })
+    const first = send('original', '@Worker @Check test')
+    await setImmediate()
+    const [{ agent, emit, end }] = models
+    emit('turn/end', { reason: { kind: 'aborted' } })
+    launches[0].reject(Error('timeout'))
+    await first
+
+    const before = await request()
+    const worker = (await view()).monitor.rows.find(row => row.memberId === 'worker')
+    const batch = change === 'model during batch'
+    await api.command('retry', batch ? before : { ...before, onlyDeliveryId: worker.attentionId })
+    const entered = Promise.withResolvers(), gate = Promise.withResolvers()
+    controller.resolveAgent = async id => {
+      assert.equal(id, agent.id)
+      entered.resolve()
+      await gate.promise
+      return { agent }
+    }
+    const calls = []
+    agent.model.select = ({ model }) => calls.push(model)
+    agent.inject = () => calls.push('inject')
+    agent.followup = message => { calls.push('followup'); emit('user/message', message); end() }
+    const running = play(prompts[0])
+    await entered.promise
+    if (change.startsWith('model')) await api.command('bot', { id: 'worker', provider: 'demo', model: 'new', nickname: 'Worker' })
+    if (change.startsWith('remove')) await api.command('remove', { roomId: 'a', id: 'worker' })
+    if (change === 'remove and rejoin') await api.command('member', { roomId: 'a', id: 'worker' })
+    if (batch) launches[1].resolve('other worker done')
+    gate.resolve()
+    const result = await running
+    assert.deepEqual(calls, change === 'none' ? ['demo', 'inject', 'followup'] : [])
+    if (change !== 'none') assert.match(result, /变更/)
+    assert.equal(launches.length, batch ? 2 : 1)
+    if (batch) assert.match(result, /other worker done/)
+    assert.equal((await view()).latestRound.targets.find(row => row.id === 'worker').status,
+      change === 'none' ? 'done' : 'failed')
+  })
+}
+
+test('a group retry checks the CLI binding again after executable lookup and before spawn', async t => {
+  const { api, cli, request, prompts, play } = failedRound(t)
+  const entered = Promise.withResolvers(), gate = Promise.withResolvers()
+  let spawned = false
+  cli.run = async ({ checkGrant }) => {
+    entered.resolve()
+    await gate.promise
+    checkGrant()
+    spawned = true
+    return 'done'
+  }
+  const before = await request()
+  await api.command('retry', { ...before, onlyDeliveryId: before.expectedDeliveryIds[1] })
+  const running = play(prompts[0])
+  await entered.promise
+  await api.command('cli-save', { id: 'local', agentId: 'cli', name: 'Changed', executable: join(tmpdir(), 'new-program') })
+  gate.resolve()
+  assert.match(await running, /变更/)
+  assert.equal(spawned, false)
+})
+
+test('a silent retry keeps old partial output only in the originating attempt’s detail history', async t => {
+  const { api, request, prompts, play, launches, view, restart } = failedRound(t)
+  const before = await request()
+  await api.command('retry', { ...before, onlyDeliveryId: before.expectedDeliveryIds[1] })
+  const running = play(prompts[0])
+  await setImmediate()
+  launches[0].reject(Error('empty failure'))
+  const result = await running
+  assert.match(result, /empty failure/)
+  assert.doesNotMatch(result, /old output/)
+  const header = await view()
+  assert.doesNotMatch(JSON.stringify(header), /old output|partialHistory/)
+  assert.equal(header.monitor.rows[1].hasPartial, false)
+  assert.equal(header.monitor.rows[1].outputBytes, undefined)
+  for (const instance of [api, restart()]) {
+    const { room } = await instance.command('view', { roomId: 'a' })
+    const failed = room.deliveries[1]
+    assert.equal(failed.error, 'empty failure')
+    assert.notEqual(failed.attentionId, before.expectedDeliveryIds[1])
+    assert.equal(failed.partial, undefined)
+    assert.deepEqual(failed.partialHistory, [{ attempt: 1, error: 'timeout', partial: 'old output' }])
+  }
+})
+
+test('partial history keeps the last three outputs with attempt numbers even across silent retries', async t => {
+  const { api, request, prompts, play, launches, restart } = failedRound(t)
+  for (let attempt = 2; attempt <= 6; attempt++) {
+    const data = await request()
+    await api.command('retry', { ...data, onlyDeliveryId: data.expectedDeliveryIds[1] })
+    const running = play(prompts.at(-1))
+    await setImmediate()
+    if (attempt === 6) launches.at(-1).resolve('complete')
+    else launches.at(-1).reject(Object.assign(Error('failure ' + attempt),
+      attempt === 4 ? {} : { partialOutput: 'partial ' + attempt }))
+    const result = await running
+    if (attempt === 4 || attempt === 6) assert.doesNotMatch(result, /partial/)
+  }
+  const { room } = await restart().command('view', { roomId: 'a' })
+  const done = room.deliveries[1]
+  assert.equal(done.delivered, true)
+  assert.equal(done.partial, undefined)
+  assert.deepEqual(done.partialHistory, [2, 3, 5].map(attempt => ({
+    attempt, error: 'failure ' + attempt, partial: 'partial ' + attempt,
+  })))
+})
+
+for (const single of [true, false]) {
+  test('a rejected replacement cannot revoke an accepted ' + (single ? 'single' : 'batch') + ' retry', async t => {
+    const { api, controller, request, prompts, play, launches, models } = failedRound(t)
+    const data = await request()
+    if (single) data.onlyDeliveryId = data.expectedDeliveryIds[1]
+    await api.command('retry', data)
+    controller.prompt = async request => { prompts.push(request); throw Error('host offline') }
+    await assert.rejects(api.command('retry', data), /host offline/)
+    assert.match(await play(prompts[1]), /变更/)
+    const running = play(prompts[0])
+    await setImmediate()
+    assert.equal(launches.length, 1)
+    assert.equal(models.length, single ? 0 : 1)
+    launches[0].resolve('done')
+    models[0]?.end()
+    assert.doesNotMatch(await running, /变更/)
+    assert.match(await play(prompts[0]), /变更/)
+  })
+}
+
+test('an accepted batch supersedes an overlapping queued single retry, once', async t => {
+  const { api, request, prompts, play, launches, models } = failedRound(t)
+  const data = await request()
+  await api.command('retry', { ...data, onlyDeliveryId: data.expectedDeliveryIds[1] })
+  await api.command('retry', data)
+  assert.match(await play(prompts[0]), /变更/)
+  const running = play(prompts[1])
+  await setImmediate()
+  assert.equal(launches.length, 1)
+  assert.equal(models.length, 1)
+  launches[0].resolve('done')
+  models[0].end()
+  assert.doesNotMatch(await running, /变更/)
+  assert.match(await play(prompts[1]), /变更/)
 })

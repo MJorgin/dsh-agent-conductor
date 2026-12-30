@@ -53,8 +53,7 @@ const labels = {
   en: { path: 'Default', app: 'Bundled with app', user: 'Current user', system: 'System directory' },
 }
 
-async function lookup(agent, subprocess, { platform, home, lang, all, signal }) {
-  const candidates = []
+async function lookup(agent, subprocess, { platform, home, lang, all, signal, candidates }) {
   const seen = new Set()
   let unsupported, unknown = false
   for (const [source, command] of locations(agent, platform, home)) {
@@ -76,13 +75,18 @@ async function lookup(agent, subprocess, { platform, home, lang, all, signal }) 
       unsupported ||= executable
       continue
     }
-    if (!all) return { executable }
+    if (!all) return { executable, status: pathFor(platform).isAbsolute(executable) ? 'available' : 'unknown', candidates }
     if (!pathFor(platform).isAbsolute(executable)) {
       unknown = true
       break
     }
-    // A symlink on PATH and its app-bundled target represent one choice.
+    // The first result is usable even if resolving aliases on another
+    // volume stalls. Deduplication is only needed for additional choices.
+    const candidate = { executable, source, label: labels[lang][source] }
+    const first = !candidates.length
+    if (first) candidates.push(candidate)
     const target = platform === process.platform ? await realpath(executable).catch(() => executable) : executable
+    signal.throwIfAborted()
     // The macOS bundle ships a shell launcher alongside its nested binary.
     // They share one installation even though realpath cannot unwrap scripts.
     // Preserve the first usable entry (normally PATH) and keep apps distinct.
@@ -91,10 +95,10 @@ async function lookup(agent, subprocess, { platform, home, lang, all, signal }) 
       : platform === 'win32' ? target.toLowerCase() : target
     if (seen.has(key)) continue
     seen.add(key)
-    candidates.push({ executable, source, label: labels[lang][source] })
+    if (!first) candidates.push(candidate)
   }
-  return { candidates, executable: unsupported, status: candidates.length ? 'available'
-    : unsupported ? 'unsupported' : unknown ? 'unknown' : 'missing' }
+  const status = candidates.length ? 'available' : unsupported ? 'unsupported' : unknown ? 'unknown' : 'missing'
+  return { candidates, executable: unsupported, status, ...(unknown && candidates.length && { incomplete: true }) }
 }
 
 export async function discoverCli(agent, subprocess, {
@@ -104,13 +108,19 @@ export async function discoverCli(agent, subprocess, {
   if (!subprocess?.resolveExecutable || signal?.aborted) return unknown
   const controller = new AbortController()
   const stop = AbortSignal.any(signal ? [signal, controller.signal] : [controller.signal])
+  const candidates = []
   let timer
   const timeout = new Promise(resolve => {
-    stop.addEventListener('abort', () => resolve(unknown), { once: true })
+    // A caller cancellation invalidates the entire request. Only our own
+    // deadline may return a snapshot of previously verified locations.
+    stop.addEventListener('abort', () => resolve(!signal?.aborted && candidates.length
+      ? { status: 'available', candidates: candidates.slice(), incomplete: true }
+      : unknown), { once: true })
     timer = setTimeout(() => controller.abort(), timeoutMs)
   })
   try {
-    return await Promise.race([lookup(agent, subprocess, { platform, home, lang, all, signal: stop }), timeout])
+    const result = await Promise.race([lookup(agent, subprocess, { platform, home, lang, all, signal: stop, candidates }), timeout])
+    return signal?.aborted ? unknown : result
   } finally {
     clearTimeout(timer)
     controller.abort()
