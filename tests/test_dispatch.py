@@ -97,6 +97,7 @@ class CodexFolderTests(unittest.TestCase):
             output = io.StringIO()
             with mock.patch.object(sys, "argv", args), mock.patch.object(dispatch, "load_conf",
                     side_effect=lambda key: folder if key == "CONDUCTOR_CWD" else "test-model"), \
+                    mock.patch.object(dispatch, "resolve_binary", return_value=sys.executable), \
                     contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as e:
                 dispatch.main()
             if path == folder:
@@ -105,6 +106,31 @@ class CodexFolderTests(unittest.TestCase):
             else:
                 self.assertNotEqual(e.exception.code, 0)
                 self.assertEqual(output.getvalue(), "")
+
+    def test_preview_shows_real_directory_even_without_a_confirmed_path(self):
+        output = io.StringIO()
+        alias = os.path.join(os.getcwd(), ".")
+        with mock.patch.object(sys, "argv", ["dispatch.py", "--dry-run", "codex", "task"]), \
+                mock.patch.object(dispatch, "load_conf", side_effect=lambda key: alias if key == "CONDUCTOR_CWD" else None), \
+                mock.patch.object(dispatch, "resolve_binary", return_value=sys.executable), \
+                contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as e:
+            dispatch.main()
+        self.assertEqual(e.exception.code, 0)
+        self.assertIn("Working dir     : " + os.path.realpath(alias) + "\n", output.getvalue())
+        self.assertNotIn("--skip-git-repo-check", output.getvalue())
+
+    def test_only_codex_startup_refusal_suggests_confirmation(self):
+        message = "Not inside a trusted directory and --skip-git-repo-check was not specified."
+        for prefix in ["", "tool error: "]:
+            out = dispatch._OutputBuffer(100, 50)
+            err = dispatch._OutputBuffer(200, 100)
+            err.feed(prefix + message)
+            with mock.patch.object(sys, "argv", ["dispatch.py", "codex", "task"]), \
+                    mock.patch.object(dispatch, "load_conf", return_value=None), \
+                    mock.patch.object(dispatch, "run_agent", return_value=(1, out, err, False)), \
+                    self.assertRaises(SystemExit) as e:
+                dispatch.main()
+            self.assertEqual("--confirm-codex-cwd" in str(e.exception), not prefix)
 
     def test_codex_task_is_never_a_flag(self):
         with mock.patch.object(dispatch, "load_conf", return_value=None):

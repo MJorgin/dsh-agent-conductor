@@ -29,6 +29,7 @@
 """
 import ntpath
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -406,12 +407,12 @@ def main():
     if not task.strip():
         sys.exit("任务不能为空")
     cwd = load_conf("CONDUCTOR_CWD") or os.getcwd()
+    if agent_id == "codex" and (dry_run or confirm_dir is not None):
+        cwd = os.path.realpath(cwd)
     if confirm_dir is not None:
-        resolved = os.path.realpath(cwd)
-        if (agent_id != "codex" or not os.path.isdir(resolved)
-                or os.path.normcase(os.path.normpath(confirm_dir)) != os.path.normcase(resolved)):
+        if (agent_id != "codex" or not os.path.isdir(cwd)
+                or os.path.normcase(os.path.normpath(confirm_dir)) != os.path.normcase(cwd)):
             sys.exit("确认目录与当前 Codex 工作目录不一致，未执行。请先用 --dry-run 核对实际目录。")
-        cwd = resolved
     if dry_run:
         sys.exit(render_plan(agent_id, agent, task, cwd, timeout_minutes, confirmed=confirm_dir is not None))
     argv = resolved_argv(agent, build_argv(agent_id, agent, task, confirmed=confirm_dir is not None))
@@ -436,7 +437,10 @@ def main():
         stderr_text = format_stderr(err_buf).strip()
         stdout_text = clip(out_buf.head(), out_buf.tail, out_buf.total)
         if (agent_id == "codex" and confirm_dir is None and code == 1 and not out_buf.total
-                and stderr_text.rstrip(".").endswith("--skip-git-repo-check was not specified")):
+                and stderr_text and re.fullmatch(
+                    r"(?:error:\s*)?Not inside a (?:trusted directory|Git repository) "
+                    r"and --skip-git-repo-check was not specified\.?",
+                    stderr_text.splitlines()[-1], re.IGNORECASE)):
             sys.exit("Codex 未通过目录检查。请改用受信任的 Git 项目，或经用户明确确认后仅本次添加 "
                      f"--confirm-codex-cwd {os.path.realpath(cwd)!r}。")
         detail = error_detail(stderr_text or stdout_text)

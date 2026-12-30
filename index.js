@@ -758,6 +758,11 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         const action = route.slice('/native/'.length)
         if ((action === 'list' && req.method === 'GET') || (action !== 'list' && req.method === 'POST')) {
           const data = req.method === 'POST' ? await readJsonBody(req) : {}
+          // Reading the body can outlive the original owner session.
+          if (admission.peer.signal?.aborted || peer.signal?.aborted || (res.destroyed && action === 'codex-folder-decision')) {
+            if (!res.destroyed) sendJson(res, 401, { ok: false, message: 'DSH session expired' })
+            return
+          }
           if (action === 'assistant-setup') {
             // Only the authenticated setup sheet needs paths. Do not accept
             // arbitrary filenames or commands as input to this lookup.
