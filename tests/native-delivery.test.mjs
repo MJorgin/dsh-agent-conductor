@@ -472,6 +472,29 @@ async function team(t, respond) {
   return { ...context, calls, cmd, mode, view }
 }
 
+test('only a live, unaddressed ordinary override suppresses the default mode avatar', async t => {
+  let started
+  const { cmd, message, send, state, mode } = await team(t, ({ emit }) => {
+    started.resolve(emit)
+    return true
+  })
+  for (const mention of ['', '@主管 ']) {
+    started = Promise.withResolvers()
+    const { prefix } = await cmd('collaboration-prepare', { collaboration: { burger: false, potato: false } })
+    const job = send([message(mention ? 'named' : 'plain', prefix + mention + '方案')])
+    const emit = await started.promise
+    const snapshot = await cmd('navigation', { ifRevision: '' })
+    reply(emit, '普通回复')
+    await job
+    const row = snapshot.rooms[0]
+    assert.equal(row.standardOverride, mention ? undefined : true)
+    assert.equal(row.workflow, undefined)
+    assert.equal(row.collaboration.executorId, mode.executorId)
+    assert.equal((await cmd('navigation', { ifRevision: snapshot.revision })).rooms[0].standardOverride, undefined)
+    assert.ok(!JSON.stringify(state()).includes('standardOverride'))
+  }
+})
+
 test('one-off choices never rewrite room defaults and explicit recipients win', async t => {
   const { cmd, send, message, calls, mode, view } = await team(t)
   const { prefix } = await cmd('collaboration-prepare', { collaboration: { potato: true } })

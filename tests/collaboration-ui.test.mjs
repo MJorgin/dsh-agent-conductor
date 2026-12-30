@@ -477,3 +477,28 @@ test('only the matching send keeps its avatar through the gap before navigation 
   t.mock.timers.tick(3100)
   assert.match(dock.avatar().props.src, /potato\.svg$/)
 })
+
+test('a one-off ordinary round keeps the member portrait past the send timeout until delivery ends', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = composer({ ...burger, potato: true })
+  const get = f.host.get
+  const text = '【本次·普通#abcd1234】 task'
+  const session = { getSnapshot: () => ({ pendingSubmissions: [{ text }] }) }
+  f.host.get = key => key === 'sessions' ? { binding: () => ({ session }) } : get(key)
+  const props = { host: f.host, sessionId: f.room.id }
+  const dock = f.mount('ConductorDock', props)
+  f.props.draft = text
+  f.panel.render()
+  assert.equal(dock.avatar(), undefined)
+  f.props.draft = ''
+  f.panel.render()
+  assert.equal(dock.avatar(), undefined)
+  f.room.standardOverride = true
+  f.window.navigationChanged()
+  t.mock.timers.tick(4500)
+  props.sessionId = 'other'
+  assert.equal(dock.avatar(), undefined)
+  delete f.room.standardOverride
+  f.window.navigationChanged()
+  assert.match(dock.avatar().props.src, /both\.svg$/)
+})

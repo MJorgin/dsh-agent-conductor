@@ -5287,12 +5287,13 @@ window.__ModuleLoader__.load({
         const pending = session?.getSnapshot?.()?.pendingSubmissions
         if (!pending?.some(item => item.text?.startsWith(marker))) return clear()
         const current = () => readNavigation().rooms.find(room => room.id === id)
-        const prior = current()?.workflow
-        if (prior?.state === 'running') return clear()
+        const { workflow, standardOverride, updatedAt } = current() || {}
+        if (workflow?.state === 'running' || standardOverride) return clear()
         const finish = () => { unsubscribe(); clearTimeout(timer); clear() }
         const unsubscribe = subscribeNavigation(() => {
           const room = current()
-          if (!room || room.projectEpoch !== epoch || room.workflow?.id !== prior?.id || navigation.cliActivityStale) finish()
+          if (!room || room.projectEpoch !== epoch || navigation.cliActivityStale || room.standardOverride ||
+              room.workflow?.id !== workflow?.id || (!burger && !potato && room.updatedAt !== updatedAt)) finish()
         })
         // A failed send may never produce a workflow.
         const timer = setTimeout(finish, 2 * POLL_MS)
@@ -5301,6 +5302,7 @@ window.__ModuleLoader__.load({
 
     function dockRoom(room, preview, stale) {
       if (!stale && room.workflow?.state === 'running') return { ...room, collaboration: room.workflow.mode }
+      if (!stale && room.standardOverride) return { ...room, collaboration: null }
       if (preview && preview.epoch === room.projectEpoch) return { ...room, collaboration: preview.mode }
       return room
     }
