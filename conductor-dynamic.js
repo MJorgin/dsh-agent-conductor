@@ -23,7 +23,7 @@ return {
       { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'], install: 'npm i -g @moonshot-ai/kimi-code' },
       { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'], install: 'npm i -g @qwen-code/qwen-code' },
       { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
-      { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
+      { id: 'workbuddy', name: 'WorkBuddy', argv: ['codebuddy', '-p', '{task}'], install: 'npm i -g @tencent-ai/codebuddy-code（安装后运行 codebuddy 并执行 /login 登录）' },
       { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
       { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
     ]
@@ -74,9 +74,57 @@ return {
      * (Node's spawn does not apply Windows PATHEXT; .CMD/.BAT shims can never be
      * launched because the provider never shell-interprets argv).
      */
+    const findWindowsCodeBuddyScript = async () => {
+      if (typeof process === 'undefined') return null
+      try {
+        const [{ existsSync }, pathMod] = await Promise.all([import('node:fs'), import('node:path')])
+        const env = process.env || {}
+        const dirs = []
+        const pushDir = (dir) => {
+          if (typeof dir !== 'string') return
+          const cleaned = dir.trim().replace(/^"+|"+$/g, '')
+          if (cleaned && !dirs.includes(cleaned)) dirs.push(cleaned)
+        }
+        if (env.APPDATA) pushDir(pathMod.win32.join(env.APPDATA, 'npm'))
+        if (env.ProgramFiles) pushDir(pathMod.win32.join(env.ProgramFiles, 'nodejs'))
+        if (env.ProgramW6432) pushDir(pathMod.win32.join(env.ProgramW6432, 'nodejs'))
+        const rawPath = env.PATH ?? env.Path ?? ''
+        for (const entry of String(rawPath).split(';')) pushDir(entry)
+        for (const dir of dirs) {
+          const candidate = pathMod.win32.join(dir, 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy')
+          if (existsSync(candidate)) return candidate
+        }
+      } catch { /* dynamic host may restrict fs access */ }
+      return null
+    }
     const resolveArgv0 = async (subprocess, agent, argv) => {
-      if (typeof subprocess.resolveExecutable !== 'function') return argv
       const platform = typeof process !== 'undefined' ? process.platform : undefined
+      if (platform === 'win32' && agent.id === 'workbuddy' && argv[0] === 'codebuddy') {
+        const script = await findWindowsCodeBuddyScript()
+        if (script) {
+          if (typeof subprocess.resolveExecutable !== 'function') return ['node', script, ...argv.slice(1)]
+          let nodeExe
+          try {
+            nodeExe = await subprocess.resolveExecutable('node')
+          } catch {
+            throw new Error(`${agent.name} 需要 Node.js 来运行官方 CodeBuddy CLI 脚本，但未找到 node。`)
+          }
+          return [typeof nodeExe === 'string' && nodeExe !== '' ? nodeExe : 'node', script, ...argv.slice(1)]
+        }
+        if (typeof subprocess.resolveExecutable !== 'function') return ['workbuddy', ...argv.slice(1)]
+        let fallbackExe
+        try {
+          fallbackExe = await subprocess.resolveExecutable('workbuddy')
+        } catch {
+          throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)
+        }
+        if (typeof fallbackExe !== 'string' || fallbackExe === '') return ['workbuddy', ...argv.slice(1)]
+        if (/\.(cmd|bat)$/i.test(fallbackExe)) {
+          throw new Error(`${agent.name} 只提供了 Windows npm shim（${fallbackExe}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
+        }
+        return [fallbackExe, ...argv.slice(1)]
+      }
+      if (typeof subprocess.resolveExecutable !== 'function') return argv
       let executable
       try {
         executable = await subprocess.resolveExecutable(argv[0])

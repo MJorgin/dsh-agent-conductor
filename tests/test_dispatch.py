@@ -283,5 +283,12 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(probes[0][1].get("errors"), "replace")
 
 
+    def test_workbuddy_uses_official_codebuddy_cli(self):
+        cfg = dispatch.AGENTS["workbuddy"]
+        self.assertEqual(cfg["bin"], "codebuddy")
+        self.assertEqual(cfg["argv"], ["codebuddy", "-p", "{task}"])
+        self.assertIn("@tencent-ai/codebuddy-code", cfg["install"])
+
+
 if __name__ == "__main__":
     unittest.main()

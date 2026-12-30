@@ -15,10 +15,10 @@
  * the two in sync when adding CLIs.
  */
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, win32 } from 'node:path'
 import { createRunStore, normalizeHistoryLimit } from './conductor-store.js'
 import { createGroupStore } from './conductor-groups.js'
 import { createLeadDelivery } from './conductor-lead.js'
@@ -31,7 +31,7 @@ import { createGroupBridge } from './conductor-bridge.js'
 export const name = 'dsh-agent-conductor'
 export const inject = ['tools', 'subprocess']
 
-const AGENTS = [
+export const AGENTS = [
   { id: 'codex', name: 'Codex', argv: ['codex', 'exec', '{task}'], install: 'npm i -g @openai/codex（或软链已有 codex-cli：ln -s ~/.codex/plugins/.plugin-appserver/codex ~/.local/bin/codex）' },
   { id: 'claude-code', name: 'Claude Code', argv: ['claude', '-p', '{task}', '--output-format', 'text'], install: 'npm i -g @anthropic-ai/claude-code' },
   { id: 'trae', name: 'TraeCode', argv: ['traecli', 'exec', '{task}'], install: 'TraeCode CLI：https://docs.trae.cn/cli_command-line-parameters' },
@@ -42,7 +42,7 @@ const AGENTS = [
   { id: 'kimi', name: 'Kimi CLI', argv: ['kimi', '--prompt', '{task}'], install: 'npm i -g @moonshot-ai/kimi-code' },
   { id: 'qwen', name: 'Qwen Code', argv: ['qwen', '--prompt', '{task}'], install: 'npm i -g @qwen-code/qwen-code' },
   { id: 'copilot', name: 'Copilot CLI', argv: ['copilot', '-p', '{task}', '--allow-all-tools'], install: 'npm i -g @github/copilot（无头模式自动带 --allow-all-tools 放行工具）' },
-  { id: 'workbuddy', name: 'WorkBuddy', argv: ['workbuddy', '-p', '{task}'], install: '见官方教程' },
+  { id: 'workbuddy', name: 'WorkBuddy', argv: ['codebuddy', '-p', '{task}'], install: 'npm i -g @tencent-ai/codebuddy-code（安装后运行 codebuddy 并执行 /login 登录）' },
   { id: 'grok', name: 'Grok CLI', argv: ['grok', '-p', '{task}'], install: 'npm i -g @xai-official/grok（或 curl -fsSL https://x.ai/cli/install.sh | bash）' },
   { id: 'omp', name: 'Oh My Pi', argv: ['omp', '-p', '{task}'], install: 'bun install -g @oh-my-pi/pi-coding-agent' },
 ]
@@ -253,7 +253,70 @@ function trialArgv(connection, task) {
  * subprocess service never shell-interprets argv, so .CMD/.BAT shims cannot be
  * launched at all — report that instead of a confusing spawn failure.
  */
-async function resolveArgv0(subprocess, agent, argv, platform = process.platform) {
+const CODEBUDDY_SCRIPT_PARTS = ['node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy']
+
+function joinCandidatePath(base, ...parts) {
+  return base.includes('\\') ? win32.join(base, ...parts) : join(base, ...parts)
+}
+
+/**
+ * Locate the official @tencent-ai/codebuddy-code CLI script on Windows so the
+ * host subprocess service can run it directly via node instead of a .cmd shim.
+ */
+export function findWindowsCodeBuddyScript(env = process.env, exists = existsSync) {
+  const dirs = []
+  const pushDir = (dir) => {
+    if (typeof dir !== 'string') return
+    const cleaned = dir.trim().replace(/^"+|"+$/g, '')
+    if (cleaned && !dirs.includes(cleaned)) dirs.push(cleaned)
+  }
+  if (env?.APPDATA) pushDir(joinCandidatePath(env.APPDATA, 'npm'))
+  if (env?.ProgramFiles) pushDir(joinCandidatePath(env.ProgramFiles, 'nodejs'))
+  if (env?.ProgramW6432) pushDir(joinCandidatePath(env.ProgramW6432, 'nodejs'))
+  const rawPath = env?.PATH ?? env?.Path ?? ''
+  if (typeof rawPath === 'string' && rawPath) {
+    const sep = rawPath.includes(';') ? ';' : ':'
+    for (const entry of rawPath.split(sep)) pushDir(entry)
+  }
+  for (const dir of dirs) {
+    const candidate = joinCandidatePath(dir, ...CODEBUDDY_SCRIPT_PARTS)
+    try {
+      if (exists(candidate)) return candidate
+    } catch { /* ignore unreadable path entries */ }
+  }
+  return null
+}
+
+export async function resolveArgv0(subprocess, agent, argv, platform = process.platform, env = process.env, exists = existsSync) {
+  if (platform === 'win32' && agent?.id === 'workbuddy' && argv[0] === 'codebuddy') {
+    const script = findWindowsCodeBuddyScript(env, exists)
+    if (script) {
+      if (typeof subprocess.resolveExecutable !== 'function') {
+        return ['node', script, ...argv.slice(1)]
+      }
+      let nodeExe
+      try {
+        nodeExe = await subprocess.resolveExecutable('node')
+      } catch {
+        throw new Error(`${agent.name} 需要 Node.js 来运行官方 CodeBuddy CLI 脚本，但未找到 node。`)
+      }
+      return [typeof nodeExe === 'string' && nodeExe !== '' ? nodeExe : 'node', script, ...argv.slice(1)]
+    }
+    if (typeof subprocess.resolveExecutable !== 'function') {
+      return ['workbuddy', ...argv.slice(1)]
+    }
+    let fallbackExe
+    try {
+      fallbackExe = await subprocess.resolveExecutable('workbuddy')
+    } catch {
+      throw new Error(`${agent.name} 未安装（或不在 PATH）。安装：${agent.install}`)
+    }
+    if (typeof fallbackExe !== 'string' || fallbackExe === '') return ['workbuddy', ...argv.slice(1)]
+    if (/\.(cmd|bat)$/i.test(fallbackExe)) {
+      throw new Error(`${agent.name} 只提供了 Windows npm shim（${fallbackExe}），宿主 subprocess 不能直接启动 .cmd/.bat；请改用 conductor skill 的 dispatch.py（已支持 PATHEXT），或安装该 CLI 的原生可执行版本。`)
+    }
+    return [fallbackExe, ...argv.slice(1)]
+  }
   if (typeof subprocess.resolveExecutable !== 'function') return argv
   let executable
   try {
@@ -517,7 +580,7 @@ export async function probeCliModels(agent, {
  * not that the provider is authenticated or that a dispatch will succeed.
  * Never execute the CLI or expose its absolute filesystem path to the panel.
  */
-async function probeAgentAvailability(agent, subprocess, platform = process.platform) {
+async function probeAgentAvailability(agent, subprocess, platform = process.platform, env = process.env, exists = existsSync) {
   const result = {
     id: agent.id, name: agent.name, status: 'unknown', authentication: 'unknown',
     command: agent.argv[0], install: agent.install,
@@ -525,7 +588,10 @@ async function probeAgentAvailability(agent, subprocess, platform = process.plat
   if (!subprocess || typeof subprocess.resolveExecutable !== 'function') return result
   let timer
   try {
-    const resolution = Promise.resolve().then(() => subprocess.resolveExecutable(agent.argv[0]))
+    const probeBin = platform === 'win32' && agent.id === 'workbuddy'
+      ? (findWindowsCodeBuddyScript(env, exists) ? 'node' : 'workbuddy')
+      : agent.argv[0]
+    const resolution = Promise.resolve().then(() => subprocess.resolveExecutable(probeBin))
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 3000) })
     const executable = await Promise.race([resolution, timeout])
     if (typeof executable !== 'string' || executable.trim() === '') return result
