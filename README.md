@@ -57,7 +57,7 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.13.0 is available, enter `dsh-agent-conductor@0.13.0`. In the market's **Choose version** field, enter only `0.13.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.14.0 is available, enter `dsh-agent-conductor@0.14.0`. In the market's **Choose version** field, enter only `0.14.0`.
 
 **0.14.0** · Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
 
