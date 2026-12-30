@@ -57,7 +57,7 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH 版本**　指挥官 0.9.1 新增对 DSH 0.4.x 的支持，从 `0.4.0-rc.1` 起（`^0.4.0-rc.1`）。原有的 `^0.2.3-alpha.1` 和 `^0.3.0-alpha.1` 兼容范围不变。DSH 0.2.2 及更早版本缺少权限校验所需的身份信息，请先升级 DSH，也可[单独使用 Skill](#单独使用-skill)。
 
-**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写带版本号的包名。例如，0.13.0 发布后可填 `dsh-agent-conductor@0.13.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.13.0`。
+**装到旧版或找不到指定版本**　先在插件列表核对版本。镜像同步可能有延迟，部分使用 [pnpm 11](https://pnpm.io/blog/releases/11.0) 的 DSH 版本在发布后 24 小时内也可能选用上一版，即使写了 `@latest`。可以稍后再试，或切换到 **npm 官方源**，在 **添加插件** 输入框填写带版本号的包名。例如，0.14.0 发布后可填 `dsh-agent-conductor@0.14.0`。如果用的是插件市场的 **指定版本** 栏，只填 `0.14.0`。
 
 **0.14.0**　点群标题旁的[任务状态](#查看本轮进度和审阅交付稿)，看谁在执行、谁在等你确认。添加本机助手时可以预览接入请求，交给 DSH 帮忙检查和安装。
 
@@ -216,6 +216,8 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 ## 外部 CLI 派遣
 
 **支持 13 个工具**，包括 Codex、Claude Code、OpenCode、Gemini CLI、Cursor CLI、Copilot CLI、Qwen Code、Kimi CLI、Grok CLI、TraeCode、WorkBuddy、[Oh My Pi](https://github.com/can1357/oh-my-pi#install)（`omp`）和 Antigravity CLI（`agy`）。
+
+**在普通文件夹使用 Codex**　如果 Codex 因 Git 目录检查拒绝启动，请核对卡片上的文件夹。信任该位置时可以仅允许本次重试，也可以取消后换项目。下次派工会重新确认，文件和工具权限保持不变。使用独立 Python Skill 时，确认后可在 `codex` 前加 `--confirm-codex-cwd "<绝对路径>"`，仅本次生效。感谢 [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/42) 提供复现步骤。
 
 **WorkBuddy** 支持[官方 CodeBuddy CLI](https://www.codebuddy.cn/docs/cli/quickstart)。安装后运行 `codebuddy`，输入 `/login` 完成登录。Windows 可使用原生程序，也可用 Node.js 启动 npm 包入口。原有 WorkBuddy 连接和手动指定的路径继续保留。感谢 [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/43) 提供复现步骤，感谢 [@DBrotkatze](https://github.com/MJorgin/dsh-agent-conductor/pull/44) 贡献修复和测试。
 

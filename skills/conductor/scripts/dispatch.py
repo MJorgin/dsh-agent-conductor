@@ -7,6 +7,8 @@
                                           预览目标、工作目录和命令，不实际执行
   python3 dispatch.py --timeout-minutes 60 <agent> "<任务>"
                                           单次时限，默认 30 分钟，可选 60 或 120
+  python3 dispatch.py --confirm-codex-cwd "/absolute/path" codex "<任务>"
+                                          仅本次确认在指定的受信任文件夹中运行
   python3 dispatch.py doctor               自检：哪些 agent CLI 已安装/可用
   python3 dispatch.py list                 同 doctor
 
@@ -27,6 +29,7 @@
 """
 import ntpath
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -138,13 +141,17 @@ def resolve_binary(cfg):
     return None
 
 
-def build_argv(agent_id, cfg, task):
+def build_argv(agent_id, cfg, task, *, confirmed=False):
     """Template argv for one agent, with the optional Codex model override applied."""
     argv = [part.replace("{task}", task) for part in cfg["argv"]]
     if agent_id == "codex":
         model = load_conf("CONDUCTOR_CODEX_MODEL")
         if model:
             argv = argv[:2] + ["-m", model] + argv[2:]  # codex exec -m <model> <task>
+        if confirmed:
+            argv.insert(2, "--skip-git-repo-check")
+        if task.startswith("-"):
+            argv.insert(-1, "--")
     return argv
 
 
@@ -164,10 +171,10 @@ def resolved_argv(cfg, argv):
     return [*prefix, *argv[1:]]
 
 
-def render_plan(agent_id, cfg, task, cwd, timeout_minutes=DEFAULT_TIMEOUT_MINUTES):
+def render_plan(agent_id, cfg, task, cwd, timeout_minutes=DEFAULT_TIMEOUT_MINUTES, *, confirmed=False):
     """Render a dispatch preview without contacting the agent provider."""
     prefix = launch_prefix(cfg)
-    template = build_argv(agent_id, cfg, task)
+    template = build_argv(agent_id, cfg, task, confirmed=confirmed)
     argv = [*prefix, *template[1:]] if prefix else template
     resolved = prefix[-1] if prefix else None
     print("Conductor Dry-run · 调度预览（未执行）")
@@ -375,11 +382,16 @@ def main():
         doctor()
         return
     dry_run = False
+    confirm_dir = None
     timeout_minutes = DEFAULT_TIMEOUT_MINUTES
     allowed_minutes = {str(minutes): minutes for minutes in DISPATCH_TIMEOUT_MINUTES}
-    while raw_args and raw_args[0] in ("plan", "--plan", "--dry-run", "--timeout-minutes"):
+    while raw_args and raw_args[0] in ("plan", "--plan", "--dry-run", "--timeout-minutes", "--confirm-codex-cwd"):
         option = raw_args.pop(0)
-        if option == "--timeout-minutes":
+        if option == "--confirm-codex-cwd":
+            if confirm_dir is not None or not raw_args or not os.path.isabs(raw_args[0]):
+                sys.exit("--confirm-codex-cwd 需要一个已确认的绝对路径，且只能指定一次")
+            confirm_dir = raw_args.pop(0)
+        elif option == "--timeout-minutes":
             if not raw_args or raw_args[0] not in allowed_minutes:
                 sys.exit("--timeout-minutes 可选: " + ", ".join(allowed_minutes))
             timeout_minutes = allowed_minutes[raw_args.pop(0)]
@@ -395,9 +407,15 @@ def main():
     if not task.strip():
         sys.exit("任务不能为空")
     cwd = load_conf("CONDUCTOR_CWD") or os.getcwd()
+    if agent_id == "codex" and (dry_run or confirm_dir is not None):
+        cwd = os.path.realpath(cwd)
+    if confirm_dir is not None:
+        if (agent_id != "codex" or not os.path.isdir(cwd)
+                or os.path.normcase(os.path.normpath(confirm_dir)) != os.path.normcase(cwd)):
+            sys.exit("确认目录与当前 Codex 工作目录不一致，未执行。请先用 --dry-run 核对实际目录。")
     if dry_run:
-        sys.exit(render_plan(agent_id, agent, task, cwd, timeout_minutes))
-    argv = resolved_argv(agent, build_argv(agent_id, agent, task))
+        sys.exit(render_plan(agent_id, agent, task, cwd, timeout_minutes, confirmed=confirm_dir is not None))
+    argv = resolved_argv(agent, build_argv(agent_id, agent, task, confirmed=confirm_dir is not None))
     if not argv:
         sys.exit(f"未找到可用的 {agent['name']}。请检查 Node.js 和官方 CLI。安装：{agent['install']}")
     try:
@@ -418,6 +436,13 @@ def main():
     if code != 0:
         stderr_text = format_stderr(err_buf).strip()
         stdout_text = clip(out_buf.head(), out_buf.tail, out_buf.total)
+        if (agent_id == "codex" and confirm_dir is None and code == 1 and not out_buf.total
+                and stderr_text and re.fullmatch(
+                    r"(?:error:\s*)?Not inside a (?:trusted directory|Git repository) "
+                    r"and --skip-git-repo-check was not specified\.?",
+                    stderr_text.splitlines()[-1], re.IGNORECASE)):
+            sys.exit("Codex 未通过目录检查。请改用受信任的 Git 项目，或经用户明确确认后仅本次添加 "
+                     f"--confirm-codex-cwd {os.path.realpath(cwd)!r}。")
         detail = error_detail(stderr_text or stdout_text)
         sys.exit(f"{agent['name']} 退出码 {code}：{detail}")
     print(clip(out_buf.head(), out_buf.tail, out_buf.total))

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { matchProviderId } from './vendor/ds-bot/provider-logo-data.js'
 import { modelPortrait, MODEL_PORTRAITS } from './conductor-portraits.js'
@@ -162,6 +162,11 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   const creating = new Set()
   const pending = new Map()
   const groupQuestions = new Map()
+  // This is not a DSH tool approval. It only resumes a single live Codex
+  // invocation, never a saved task, a later turn, or a batch retry.
+  const codexFolders = new Map()
+  const folderRequests = room => [...codexFolders.values()].filter(item => item.room === room &&
+    item.entry.projectEpoch === room.projectEpoch)
   const approvals = trackApprovals(pending, invalidateViews)
   const approvalMs = delivery.approvalMs ?? APPROVAL_WAIT_MS
   const active = new Map()
@@ -232,6 +237,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return { mediaType: header.slice(5, -7), body: Buffer.from(data, 'base64') }
   }
   function waitingFor(room, botId, target) {
+    if (codexFolders.size) {
+      const item = folderRequests(room).find(item => item.entry.botId === botId && (!target || item.target === target))
+      if (item) return { waiting: 'approval', attentionId: item.entry.id }
+    }
     if (!pending.size) return
     const wait = pending.get(room.members.find(member => member.id === botId)?.sessionId)
     if (!wait || wait.finished || (target && wait.target !== target)) return
@@ -350,7 +359,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function attention(room) {
-    const approval = approvals.forRoom(room)[0]
+    const approval = approvals.forRoom(room)[0] || folderRequests(room)[0]?.entry
     if (approval) return { attention: 'approval', attentionId: approval.id,
       attentionName: botOf(approval.botId)?.nickname || approval.botName }
     for (const item of groupQuestions.values()) if (item.roomId === room.id && sameProject(room, item)) {
@@ -870,7 +879,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           monitor: monitor.read(room, room.rounds.findLast(item => sameProject(room, item))).monitor,
           members: roster(room).map(memberSummary) })),
         directs: directs.map(room => ({ id: room.id, bot: visibleBot(botOf(room.leadId)),
-          ...(approvals.forRoom(room).length && { hasApproval: true }) })),
+          ...((approvals.forRoom(room).length || folderRequests(room).length) && { hasApproval: true }) })),
         hiddenWorkspaceIds: [...new Set([...state.rooms, ...directs].map(room => room.teamWorkspaceId).filter(Boolean))],
         hiddenSessionIds: [...state.rooms, ...directs].flatMap(room => [room.id, ...room.members.map(m => m.sessionId).filter(Boolean), ...(room.previousSessions || [])]),
       }
@@ -894,8 +903,10 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         archivedReviews: (room.reviews || []).filter(review => !sameProject(room, review))
           .map(draft => data.scoped ? summary(draft) : draft) } }
     }
-    if (action === 'questions') return { ...stamp, approvals: approvals.forRoom(room), questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id && sameProject(room, entry))
-      .map(({ id, botName, questions }) => ({ id, botName, questions })) }
+    if (action === 'questions') return { ...stamp, approvals: approvals.forRoom(room),
+      codexFolders: folderRequests(room).map(item => item.entry),
+      questions: [...groupQuestions.values()].filter(entry => entry.roomId === room.id && sameProject(room, entry))
+        .map(({ id, botName, questions }) => ({ id, botName, questions })) }
   }
 
   function connectionSettings(data, old) {
@@ -1062,7 +1073,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   async function command(action, data = {}, signal) {
-    const room = data.roomId && (action === 'questions' ? conversationOf(data.roomId) : groupOf(data.roomId))
+    const room = data.roomId && (action === 'questions' || action === 'codex-folder-decision'
+      ? conversationOf(data.roomId) : groupOf(data.roomId))
     if (room && data.expectedEpoch !== undefined && data.expectedEpoch !== room.projectEpoch) {
       throw Error('项目关联已变更，请刷新后重试')
     }
@@ -1215,6 +1227,18 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       }
     }
     if (!room) throw Error('群不存在')
+    if (action === 'codex-folder-decision') {
+      const request = codexFolders.get(data.requestId)
+      if (request?.room !== room || request.entry.projectEpoch !== data.expectedEpoch ||
+          request.entry.cwd !== data.cwd || !['allow-once', 'cancel'].includes(data.decision)) {
+        throw Error('文件夹确认已失效，请查看最新请求。')
+      }
+      // Consume before resuming: duplicate owner clicks cannot start a second process.
+      codexFolders.delete(data.requestId)
+      invalidateViews()
+      request.resolve(data.decision)
+      return {}
+    }
     if (action === 'answer-question') return answerGroupQuestion(room, data)
     if (action === 'retry-assignment' || action === 'skip-assignment') {
       const retryTaskId = recovery.command(room, data, action === 'skip-assignment')
@@ -1463,12 +1487,58 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     }
   }
 
-  async function askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient) {
+  function folderIdentity(cwd) {
+    try {
+      if (isAbsolute(cwd)) {
+        const path = realpathSync(cwd)
+        const stat = statSync(path, { bigint: true })
+        if (stat.isDirectory()) return { path, key: JSON.stringify([path, String(stat.dev), String(stat.ino)]) }
+      }
+    } catch { /* Do not echo a local path into a supervisor reply. */ }
+    throw Error('无法确定群工作区目录')
+  }
+
+  async function confirmCodexFolder(room, target, member, task, signal, parent, input) {
+    const { cwd, checkGrant } = input
+    const identity = folderIdentity(cwd)
+    const entry = { id: randomUUID(), roomId: room.id, projectEpoch: room.projectEpoch,
+      botId: member.id, botName: target.name, direct: Boolean(room.direct), cwd: identity.path,
+      task, askedAt: Date.now() }
+    const stop = parent ? AbortSignal.any([signal, parent.owner.signal].filter(Boolean)) : signal
+    const verify = () => {
+      stop?.throwIfAborted()
+      checkGrant()
+      assertWorkspaceCurrent(room)
+      if (room.workerCwd !== cwd || folderIdentity(cwd).key !== identity.key) throw Error('文件夹已变更，请重新派工。')
+    }
+    verify()
+    const answer = Promise.withResolvers()
+    const timer = setTimeout(() => answer.resolve('timeout'), approvalMs)
+    codexFolders.set(entry.id, { room, target, entry, resolve: answer.resolve })
+    parent?.holdApproval(true)
+    invalidateViews()
+    try {
+      const decision = await raceWithSignal(answer.promise, stop)
+      if (decision === 'timeout') throw Error('等待文件夹确认超时，Codex 未重试。')
+      if (decision !== 'allow-once') throw Error('已取消本次文件夹确认，Codex 未重试。')
+    } finally {
+      clearTimeout(timer)
+      parent?.holdApproval(false)
+      if (codexFolders.delete(entry.id)) invalidateViews()
+    }
+    verify()
+    // The launcher rechecks the same grant after asynchronous executable lookup.
+    return cli.run({ ...input, signal: stop, confirmedCodexCwd: cwd, checkGrant: verify })
+  }
+
+  async function askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient, parent) {
     const connection = connectionOf(profile.connectionId)
     if (!connection || !cliAgent(connection.agentId)) throw Error('CLI 连接不可用，请重新绑定 Bot')
     if (content.some(block => block.type !== 'text') || references.length) {
       throw Error('CLI Bot 仅接收文字，请提供群工作区里的文件路径或粘贴必要内容')
     }
+    // Capture before the first launch, including direct chats and supervisor assignments.
+    if (connection.agentId === 'codex') checkRecipient ??= guardRecipient(room, member)
     const key = cliKey(room, member.id)
     if (runningCli.has(key)) throw Error('该 CLI Bot 仍在处理本会话的上一条任务')
     runningCli.set(key, { connectionId: connection.id, botId: member.id, startedAt: Date.now() })
@@ -1507,8 +1577,15 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const onProgress = ({ at, bytes }) => {
         if (!signal?.aborted) progress?.({ at, bytes })
       }
-      const output = (await cli.run({ connection: effectiveConnection, cwd: room.workerCwd, task, signal, checkGrant, onProgress })).trim()
-      return output || '（CLI 无文字输出）'
+      const input = { connection: effectiveConnection, cwd: room.workerCwd, task, signal, checkGrant, onProgress }
+      let output
+      try {
+        output = await cli.run(input)
+      } catch (error) {
+        if (effectiveConnection.agentId !== 'codex' || error?.code !== 'CODEX_GIT_REQUIRED') throw error
+        output = await confirmCodexFolder(room, target, member, assignment || text, signal, parent, input)
+      }
+      return output.trim() || '（CLI 无文字输出）'
     } finally {
       runningCli.delete(key)
       invalidateViews()
@@ -1523,7 +1600,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     recovery.check(target)
     assertWorkspaceCurrent(room)
     const checkRecipient = !room.direct && !target.memberId ? guardRecipient(room, member) : null
-    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient)
+    if (profile.kind === 'cli') return askCli(room, target, profile, member, content, references, signal, previous, assignment, roles, checkRecipient, parent)
     const epoch = room.projectEpoch
     if (!member.sessionId) {
       const cwd = room.workerCwd || (await controller().resolveAgent(room.id)).agent?.session.header.cwd

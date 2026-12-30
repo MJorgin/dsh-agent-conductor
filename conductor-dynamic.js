@@ -60,12 +60,61 @@ return {
       const omitted = Math.max(0, total - headText.length - tailText.length)
       return `${headText}\n\n…[输出过长，已省略中间 ${omitted} 字符 / output truncated]…\n${tailText}`.trim()
     }
+    // Only an explicit startup refusal can ask for a retry. Never treat model text,
+    // an ambiguous exit, or partial work as an invitation to run the task again.
+    function codexGitRefusal(agent, outcome, stderr, bytes) {
+      return agent.id === 'codex' && outcome.exitCode === 1 && !outcome.signal && !bytes &&
+        /^(?:error:\s*)?Not inside a (?:trusted directory|Git repository) and --skip-git-repo-check was not specified\.?$/i.test(stderr.split(/\r?\n/).at(-1))
+    }
+
+    // The tool schema has no approval switch. The native chat layer owns its own
+    // confirmation card. Standalone calls use the host's authenticated approval UI.
+    function withCodexApproval(ctx, dispatchOnce) {
+      return async (args, exec, internal) => {
+        if (internal?.connection) return dispatchOnce(args, exec, internal)
+        const request = { ...args }
+        try {
+          return await dispatchOnce(request, exec)
+        } catch (error) {
+          if (error?.code !== 'CODEX_GIT_REQUIRED' || exec.signal?.aborted) throw error
+          const approval = ctx.get('approval')
+          if (!approval?.request || !exec.agent || !exec.callId) throw error
+          const cwd = error.cwd
+          const { realpathSync, statSync } = await import('node:fs')
+          const { isAbsolute } = await import('node:path')
+          if (!isAbsolute(cwd)) throw error
+          const inspect = () => {
+            const path = realpathSync(cwd)
+            const { dev, ino } = statSync(path, { bigint: true })
+            return { path, dev, ino }
+          }
+          const directory = inspect()
+          const decision = await approval.request({
+            agent: exec.agent, callId: exec.callId, toolName: 'conductor_dispatch', signal: exec.signal,
+            reason: 'Codex 无法确认此工作目录。仅在信任该文件夹时，允许本次任务跳过 Git 目录检查并重试一次。沙箱权限不变。\n' + directory.path,
+          })
+          if (decision !== 'allowed-once') throw Error('未获本次文件夹许可，Codex 未重试。')
+          const checkGrant = () => {
+            exec.signal?.throwIfAborted()
+            const current = inspect()
+            if (resolveCwd(exec) !== cwd || current.path !== directory.path ||
+                current.dev !== directory.dev || current.ino !== directory.ino) {
+              throw Error('文件夹已变更，请重新派工。')
+            }
+          }
+          checkGrant()
+          return dispatchOnce(request, exec, { confirmedCodexCwd: cwd, checkGrant })
+        }
+      }
+    }
+
     /** Template argv; CONDUCTOR_CODEX_MODEL overrides Codex's shared config.toml model. */
     const buildArgv = (agent, task, env) => {
       const argv = agent.argv.map((a) => a.split('{task}').join(task))
       if (agent.id === 'codex') {
         const model = env?.CONDUCTOR_CODEX_MODEL?.trim()
         if (model) argv.splice(2, 0, '-m', model) // codex exec -m <model> <task>
+        if (task.startsWith('-')) argv.splice(-1, 0, '--')
       }
       return argv
     }
@@ -207,7 +256,7 @@ return {
         kind: args?.dryRun === true ? 'read' : 'execute',
         rawInput: args,
       }),
-      async execute(args, exec) {
+      execute: withCodexApproval(ctx, async (args, exec, { confirmedCodexCwd, checkGrant } = {}) => {
         if (typeof args?.task !== 'string' || args.task.trim() === '') {
           throw new Error('conductor_dispatch 需要非空 "task"。')
         }
@@ -221,7 +270,6 @@ return {
         }
         const env = typeof process !== 'undefined' ? process.env : undefined
         const argv = buildArgv(agent, args.task, env)
-        const hasProcess = typeof process !== 'undefined'
         if (args.dryRun === true) {
           const plannedCwd = resolveCwd(exec)
           const subprocess = ctx.get('subprocess')
@@ -233,13 +281,11 @@ return {
           }
           return renderPlan({ agent, task: args.task, cwd: plannedCwd, argv: previewArgv, timeoutMinutes })
         }
-        // Work directory: the current session's workspace first (Codex needs a
-        // trusted git repo), then CONDUCTOR_CWD / harness cwd. No hardcoded path.
-        const sessionCwd = exec?.agent?.session?.header?.cwd
-        const cwd = (typeof sessionCwd === 'string' && sessionCwd.trim())
-          || (hasProcess && process.env && process.env.CONDUCTOR_CWD && process.env.CONDUCTOR_CWD.trim())
-          || (hasProcess && process.cwd && process.cwd())
-          || '.'
+        const cwd = resolveCwd(exec)
+        if (confirmedCodexCwd !== undefined) {
+          if (agent.id !== 'codex' || confirmedCodexCwd !== cwd || !checkGrant) throw Error('文件夹确认已失效。')
+          argv.splice(2, 0, '--skip-git-repo-check')
+        }
         const subprocess = ctx.get('subprocess')
         if (!subprocess) {
           throw new Error('宿主 subprocess 服务不可用')
@@ -248,6 +294,7 @@ return {
         let spawnArgv
         try {
           spawnArgv = await resolveArgv0(subprocess, agent, argv)
+          checkGrant?.()
         } catch (error) {
           if (exec.signal?.aborted) throw new Error('已取消')
           throw error
@@ -318,6 +365,10 @@ return {
           }
           if (outcome && outcome.exitCode !== 0) {
             const stderrText = formatStderr(errHead, errTail, errTotal).trim()
+            if (confirmedCodexCwd === undefined && codexGitRefusal(agent, outcome, stderrText, total)) {
+              const message = 'Codex 拒绝了当前工作目录。请选择受信任的 Git 项目或确认本次文件夹。\n' + stderrText.split(/\r?\n/).at(-1)
+              throw Object.assign(Error(message), { code: 'CODEX_GIT_REQUIRED', cwd })
+            }
             const detail = stderrText || clipOutput(out, tail, total)
             throw new Error(`${agent.name} 退出码 ${outcome.exitCode}：${errorDetail(detail)}`)
           }
@@ -344,7 +395,7 @@ return {
           if (onAbort) exec.signal?.removeEventListener?.('abort', onAbort)
         }
         return clipOutput(out, tail, total)
-      },
+      }),
     })
 
     harness.registerTool(ctx, tool)

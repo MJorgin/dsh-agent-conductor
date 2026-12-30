@@ -207,6 +207,54 @@ function resolveCwd(exec) {
     || process.cwd()
 }
 
+// Only an explicit startup refusal can ask for a retry. Never treat model text,
+// an ambiguous exit, or partial work as an invitation to run the task again.
+function codexGitRefusal(agent, outcome, stderr, bytes) {
+  return agent.id === 'codex' && outcome.exitCode === 1 && !outcome.signal && !bytes &&
+    /^(?:error:\s*)?Not inside a (?:trusted directory|Git repository) and --skip-git-repo-check was not specified\.?$/i.test(stderr.split(/\r?\n/).at(-1))
+}
+
+// The tool schema has no approval switch. The native chat layer owns its own
+// confirmation card. Standalone calls use the host's authenticated approval UI.
+function withCodexApproval(ctx, dispatchOnce) {
+  return async (args, exec, internal) => {
+    if (internal?.connection) return dispatchOnce(args, exec, internal)
+    const request = { ...args }
+    try {
+      return await dispatchOnce(request, exec)
+    } catch (error) {
+      if (error?.code !== 'CODEX_GIT_REQUIRED' || exec.signal?.aborted) throw error
+      const approval = ctx.get('approval')
+      if (!approval?.request || !exec.agent || !exec.callId) throw error
+      const cwd = error.cwd
+      const { realpathSync, statSync } = await import('node:fs')
+      const { isAbsolute } = await import('node:path')
+      if (!isAbsolute(cwd)) throw error
+      const inspect = () => {
+        const path = realpathSync(cwd)
+        const { dev, ino } = statSync(path, { bigint: true })
+        return { path, dev, ino }
+      }
+      const directory = inspect()
+      const decision = await approval.request({
+        agent: exec.agent, callId: exec.callId, toolName: 'conductor_dispatch', signal: exec.signal,
+        reason: 'Codex 无法确认此工作目录。仅在信任该文件夹时，允许本次任务跳过 Git 目录检查并重试一次。沙箱权限不变。\n' + directory.path,
+      })
+      if (decision !== 'allowed-once') throw Error('未获本次文件夹许可，Codex 未重试。')
+      const checkGrant = () => {
+        exec.signal?.throwIfAborted()
+        const current = inspect()
+        if (resolveCwd(exec) !== cwd || current.path !== directory.path ||
+            current.dev !== directory.dev || current.ino !== directory.ino) {
+          throw Error('文件夹已变更，请重新派工。')
+        }
+      }
+      checkGrant()
+      return dispatchOnce(request, exec, { confirmedCodexCwd: cwd, checkGrant })
+    }
+  }
+}
+
 /**
  * Template argv for one agent. Codex reads its model from a shared
  * ~/.codex/config.toml, which may name a model the current account cannot use;
@@ -217,6 +265,7 @@ function buildArgv(agent, task, env = process.env) {
   if (agent.id === 'codex') {
     const model = env?.CONDUCTOR_CODEX_MODEL?.trim()
     if (model) argv.splice(2, 0, '-m', model) // codex exec -m <model> <task>
+    if (task.startsWith('-')) argv.splice(-1, 0, '--')
   } else if (agent.id === 'gemini') {
     const model = env?.CONDUCTOR_GEMINI_MODEL?.trim()
     if (model) argv.splice(1, 0, '-m', model) // gemini -m <model> -p <task>
@@ -709,6 +758,11 @@ export function createConductorHandler({ connection, store, version = PACKAGE_VE
         const action = route.slice('/native/'.length)
         if ((action === 'list' && req.method === 'GET') || (action !== 'list' && req.method === 'POST')) {
           const data = req.method === 'POST' ? await readJsonBody(req) : {}
+          // Reading the body can outlive the original owner session.
+          if (admission.peer.signal?.aborted || peer.signal?.aborted || (res.destroyed && action === 'codex-folder-decision')) {
+            if (!res.destroyed) sendJson(res, 401, { ok: false, message: 'DSH session expired' })
+            return
+          }
           if (action === 'assistant-setup') {
             // Only the authenticated setup sheet needs paths. Do not accept
             // arbitrary filenames or commands as input to this lookup.
@@ -1025,9 +1079,9 @@ export function apply(ctx) {
         // Adding/checking one connection needs only its first usable program.
         return probeAgentAvailability(agent, ctx.get('subprocess'), process.platform, connection.executable, false)
       },
-      run({ connection, cwd, task, signal, checkGrant, onProgress }) {
+      run({ connection, cwd, task, signal, checkGrant, onProgress, confirmedCodexCwd }) {
         if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')
-        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant, onProgress })
+        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant, onProgress, confirmedCodexCwd })
       },
     },
     workspaceRegistry: () => ctx.get('workspaceRegistry'),
@@ -1086,7 +1140,7 @@ export function apply(ctx) {
       kind: args?.dryRun === true ? 'read' : 'execute',
       rawInput: args,
     }),
-    async execute(args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress } = {}) {
+    execute: withCodexApproval(ctx, async (args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress, confirmedCodexCwd } = {}) => {
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
       }
@@ -1100,6 +1154,10 @@ export function apply(ctx) {
       }
       const argv = connection ? connectionArgv(agent, args.task, connection) : buildArgv(agent, args.task)
       const cwd = workingDirectory || resolveCwd(exec)
+      if (confirmedCodexCwd !== undefined) {
+        if (agent.id !== 'codex' || confirmedCodexCwd !== cwd || !checkGrant) throw Error('文件夹确认已失效。')
+        argv.splice(2, 0, '--skip-git-repo-check')
+      }
       if (args.dryRun === true) {
         const subprocess = ctx.get('subprocess')
         let previewArgv = argv
@@ -1229,6 +1287,10 @@ export function apply(ctx) {
         }
         if (outcome && outcome.exitCode !== 0) {
           const stderrText = formatStderr(errHead, errTail, errTotal).trim()
+          if (confirmedCodexCwd === undefined && codexGitRefusal(agent, outcome, stderrText, total)) {
+            const message = 'Codex 拒绝了当前工作目录。请选择受信任的 Git 项目或确认本次文件夹。\n' + stderrText.split(/\r?\n/).at(-1)
+            throw Object.assign(Error(message), { code: 'CODEX_GIT_REQUIRED', cwd })
+          }
           const detail = stderrText || clipOutput(out, tail, total)
           const message = `${agent.name} 退出码 ${outcome.exitCode}：${errorDetail(detail)}`
           store.finish(run.id, 'failed', { exitCode: outcome.exitCode, error: message })
@@ -1257,6 +1319,10 @@ export function apply(ctx) {
           ].filter(Boolean).join('\n\n')
           throw Object.assign(new Error([summary, partialOutput].filter(Boolean).join('\n\n')), { summary, partialOutput })
         }
+        if (error?.code === 'CODEX_GIT_REQUIRED') {
+          store.finish(run.id, 'failed', { exitCode: 1, error: message })
+          throw error
+        }
         if (/exitCode|退出码/.test(message)) {
           // `child.done` itself may reject with an exit-code diagnostic. The
           // explicit non-zero path has already settled, so finish is a no-op
@@ -1276,7 +1342,7 @@ export function apply(ctx) {
         if (onAbort) exec.signal?.removeEventListener?.('abort', onAbort)
       }
       return clipOutput(out, tail, total)
-    },
+    }),
   }
 
   try {

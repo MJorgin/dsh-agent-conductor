@@ -858,3 +858,22 @@ test('availability recognizes non-executable program locations reported by the d
   const response = await hit(handler, { url: '/conductor/availability', headers: { host: HOST } })
   assert.equal(response.json.agents[0].status, 'missing')
 })
+
+test('a Codex retry decision cannot consume a ticket after the owner session expires while reading the body', async () => {
+  const session = new AbortController()
+  let calls = 0
+  const handler = createConductorHandler({
+    connection: { admit: () => ({ peer: { ...owner, signal: session.signal } }) },
+    native: { command() { calls++ } },
+  })
+  const req = makeReq({ method: 'POST', url: '/conductor/native/codex-folder-decision', headers: { host: HOST } })
+  req[Symbol.asyncIterator] = async function* () {
+    yield Buffer.from('{"decision":')
+    session.abort()
+    yield Buffer.from('"allow-once"}')
+  }
+  const res = makeRes()
+  await handler(req, res, owner)
+  assert.equal(res.statusCode, 401)
+  assert.equal(calls, 0)
+})

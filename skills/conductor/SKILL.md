@@ -42,7 +42,7 @@ python3 scripts/dispatch.py --timeout-minutes 60 omp "<长任务>"
 - **Windows**：脚本按 `PATHEXT` 解析 npm 的 `.CMD` shim 后再启动，输出按 UTF-8 解码（非法字节替换为 �），不会因 GBK/ANSI 代码页丢结果。
 - **Codex 模型**：Codex 读共享的 `~/.codex/config.toml`；账号不支持其中模型时，用 `CONDUCTOR_CODEX_MODEL=<model>`（环境变量或 `~/.dsh/secrets/media-tools.env`）覆盖，脚本会自动插入 `-m <model>`。
 - **未安装**：先跑 `doctor` 看哪些 CLI 可用；脚本报错也会附安装命令——把安装命令转告用户，征得同意前不要替用户安装 CLI。
-- **Codex 报「不信任目录」**：把 `CONDUCTOR_CWD=/path/to/git/repo` 写进 `~/.dsh/secrets/media-tools.env`（或环境变量），指向受信任的 git 仓库。
+- **Codex 目录检查**：遇到明确的目录拒绝时，先告知用户实际目录。可以改用受信任的 Git 项目。仅在用户明确同意本次任务和目录后，才可在 `codex` 前传入 `--confirm-codex-cwd "<已确认的绝对路径>"` 重试一次。不要写入永久配置，不要为目录检查提升沙箱权限。
 - **失败重试**：先读报错定位原因（未登录 / 未安装 / 网络 / 任务描述不清），修正任务文本后重派一次；同一失败不要连试三次以上。
 - **面板可见性**：本 skill 直接跑 `dispatch.py`，不经过宿主登记表，因此不会出现在桌面版「大肥鱼指挥官」面板；面板只记录通过 bundle 的 `conductor_dispatch` 工具发起的派活。
 - **配额透明**：派活消耗的是对方 CLI 的登录额度（如 Codex 订阅），派之前任务必须明确、值得跑，不派无意义的小事。

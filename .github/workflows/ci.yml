@@ -42,3 +42,21 @@ jobs:
       - name: Dynamic plugin syntax
         run: |
           node -e "const fs = require('node:fs'); new Function(fs.readFileSync('conductor-dynamic.js', 'utf8')); console.log('dynamic syntax ok')"
+
+  windows-cli:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Windows launcher and folder approval
+        run: node --test tests/workbuddy-cli.test.mjs tests/windows-launch.test.mjs
+      - name: Codex approval, cancellation and scope
+        run: node --test --test-name-pattern="Codex startup refusal|never grants permission" tests/conductor-output.test.mjs
+      - name: Windows standalone Skill
+        run: python -B -m unittest discover -s tests -p test_dispatch.py -k WorkBuddyTests -k CodexFolderTests

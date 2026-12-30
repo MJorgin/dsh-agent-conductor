@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { createNativeGroups } from '../conductor-native.js'
 
-function group(t, { prompt, rounds = [] } = {}) {
+function group(t, { prompt, rounds = [], agentId = 'cli', delivery, workerCwd } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-group-monitor-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, 'rooms.json')
   const bots = [{ id: 'lead', nickname: 'Lead', provider: 'demo', model: 'demo' },
     { id: 'worker', nickname: 'Worker', provider: 'demo', model: 'demo' },
     { id: 'check', nickname: 'Check', modelName: 'CLI', kind: 'cli', connectionId: 'local' }]
-  const rooms = ['a', 'b'].map(id => ({ id, title: 'Group', leadId: 'lead', projectEpoch: id, workerCwd: dir,
+  const rooms = ['a', 'b'].map(id => ({ id, title: 'Group', leadId: 'lead', projectEpoch: id, workerCwd: workerCwd || dir,
     members: bots.map(({ id }) => ({ id })), rounds: id === 'a' ? rounds : [] }))
   const directs = [{ id: 'private', direct: true, leadId: 'check', members: [{ id: 'check' }], workerCwd: dir, rounds: [] }]
-  writeFileSync(file, JSON.stringify({ bots, rooms, directs, projects: {}, cliConnections: [{ id: 'local', agentId: 'cli' }] }))
+  writeFileSync(file, JSON.stringify({ bots, rooms, directs, projects: {}, cliConnections: [{ id: 'local', agentId }] }))
   const agents = new Map(), launches = [], models = []
   const controller = {
     prompt,
@@ -33,11 +33,11 @@ function group(t, { prompt, rounds = [] } = {}) {
     },
     async resolveAgent(id) { return { agent: agents.get(id) } },
   }
-  const options = { file, controller: () => controller,
+  const options = { file, delivery, controller: () => controller,
     catalog: async () => ({ models: ['demo', 'new'].map(id => ({ id, provider: 'demo', name: id })) }),
-    cli: { agents: [{ id: 'cli' }], timeouts: [30], run({ onProgress, task }) {
+    cli: { agents: [{ id: agentId }], timeouts: [30], run(input) {
       const run = Promise.withResolvers()
-      launches.push({ ...run, onProgress, task })
+      launches.push({ ...run, ...input })
       return run.promise
     } } }
   const api = createNativeGroups(options)
@@ -515,4 +515,159 @@ test('an accepted batch supersedes an overlapping queued single retry, once', as
   models[0].end()
   assert.doesNotMatch(await running, /变更/)
   assert.match(await play(prompts[1]), /变更/)
+})
+
+const folderRequired = () => Object.assign(Error('Codex could not verify Git repository'), { code: 'CODEX_GIT_REQUIRED' })
+const folders = async (api, roomId = 'a') => (await api.command('questions', { roomId })).codexFolders
+const decide = (api, entry, changes) => api.command('codex-folder-decision', {
+  roomId: entry.roomId, requestId: entry.id, cwd: entry.cwd, expectedEpoch: entry.projectEpoch,
+  decision: 'allow-once', ...changes,
+})
+
+test('Codex asks only after explicit refusal and retries one live mention without persisting the grant', async t => {
+  const { api, launches, send, view, restart, file } = group(t, { agentId: 'codex' })
+  const response = send('one', '@Check check this folder')
+  await setImmediate()
+  const [first] = launches
+  assert.equal(first.confirmedCodexCwd, undefined)
+  first.reject(folderRequired())
+  await setImmediate()
+  const [entry] = await folders(api)
+  assert.equal(entry.task, '@Check check this folder')
+  assert.equal(entry.botId, 'check')
+  const nav = (await api.command('navigation')).rooms.find(r => r.id === 'a')
+  assert.equal(nav.attention, 'approval')
+  assert.equal(nav.attentionId, entry.id)
+  assert.equal(nav.monitor.waiting, 1)
+  assert.equal((await view()).monitor.rows[0].attentionId, entry.id)
+  assert.ok(!JSON.stringify(nav).includes(entry.cwd))
+  assert.ok(!readFileSync(file, 'utf8').includes(entry.id))
+  assert.deepEqual(await folders(api, 'b'), [])
+  for (const change of [{ roomId: 'b', expectedEpoch: 'b' }, { decision: true }, { cwd: '.' },
+    { requestId: 'other' }, { expectedEpoch: undefined }]) {
+    await assert.rejects(decide(api, entry, change))
+  }
+  await assert.rejects(api.command('answer-question', { roomId: 'a', questionId: entry.id, answers: [] }))
+  assert.equal(launches.length, 1)
+  await decide(api, entry)
+  await assert.rejects(decide(api, entry))
+  await setImmediate()
+  assert.equal(launches.length, 2)
+  const retry = launches[1]
+  assert.equal(retry.task, first.task)
+  assert.equal(retry.confirmedCodexCwd, first.cwd)
+  assert.deepEqual(retry.connection, first.connection)
+  assert.equal(retry.cwd, first.cwd)
+  retry.checkGrant()
+  retry.resolve('complete')
+  await response
+  assert.equal((await view()).monitor.done, 1)
+  assert.deepEqual(await folders(api), [])
+  const second = send('two', '@Check repeat')
+  await setImmediate()
+  assert.equal(launches[2].confirmedCodexCwd, undefined)
+  launches[2].reject(Error('Codex could not verify Git repository'))
+  await second
+  assert.equal(launches.length, 3)
+  await assert.rejects(decide(restart(), entry))
+})
+
+test('delegated Codex folder confirmation resumes the same goal, keeps location out of model replies and expires on abort', async t => {
+  const { api, send, launches, view, models } = group(t, { agentId: 'codex' })
+  const response = send('work', 'let the supervisor plan')
+  await setImmediate()
+  const [lead] = models
+  const run = goal => api.delegate(lead.agent.id, [{ memberId: 'check', goal }])
+  const first = run('verify')
+  await setImmediate()
+  launches[0].reject(folderRequired())
+  await setImmediate()
+  const [entry] = await folders(api)
+  assert.equal(entry.task, 'verify')
+  assert.equal((await view()).latestRound.tasks[0].attentionId, entry.id)
+  await decide(api, entry)
+  await setImmediate()
+  assert.equal(launches[1].confirmedCodexCwd, launches[0].cwd)
+  launches[1].resolve('good')
+  const result = await first
+  assert.ok(!result.includes(entry.cwd))
+  assert.equal(JSON.parse(result)[0].status, 'done')
+  const stop = new AbortController()
+  const next = api.delegate(lead.agent.id, [{ memberId: 'check', goal: 'another' }], stop.signal)
+  await setImmediate()
+  assert.equal(launches[2].confirmedCodexCwd, undefined)
+  launches[2].reject(folderRequired())
+  await setImmediate()
+  const [aborted] = await folders(api)
+  stop.abort()
+  assert.equal(JSON.parse(await next)[0].status, 'failed')
+  await assert.rejects(decide(api, aborted))
+  assert.equal(launches.length, 3)
+  lead.end()
+  await response
+})
+
+test('direct chat shows its own one-shot Codex request and cancellation never starts another process', async t => {
+  const { api, launches, send } = group(t, { agentId: 'codex' })
+  const response = send('one', 'verify this', 'private')
+  await setImmediate()
+  launches[0].reject(folderRequired())
+  await setImmediate()
+  const [entry] = await folders(api, 'private')
+  assert.ok(entry.direct)
+  assert.equal((await api.command('navigation')).directs[0].hasApproval, true)
+  assert.deepEqual(await folders(api), [])
+  await decide(api, entry, { decision: 'cancel' })
+  await response
+  assert.equal(launches.length, 1)
+  assert.ok(!(await api.command('navigation')).directs[0].hasApproval)
+  await assert.rejects(decide(api, entry))
+})
+
+test('Codex checks binding after confirmation and again at launch, unrelated CLIs never get the exception', async t => {
+  for (const action of ['change', 'change-at-launch', 'other-cli', 'rejected-again', 'timeout']) {
+    const { api, launches, send, view } = group(t, {
+      agentId: action === 'other-cli' ? 'cli' : 'codex', delivery: action === 'timeout' ? { approvalMs: 20 } : undefined,
+    })
+    const response = send('one', '@Check verify')
+    await setImmediate()
+    launches[0].reject(folderRequired())
+    const change = () => api.command('cli-save', { id: 'local', agentId: 'codex', name: 'Changed', executable: join(tmpdir(), 'changed') })
+    if (action !== 'other-cli' && action !== 'timeout') {
+      await setImmediate()
+      const [entry] = await folders(api)
+      if (action === 'change') await change()
+      await decide(api, entry)
+      await setImmediate()
+      if (action === 'change-at-launch') {
+        await change()
+        assert.throws(launches[1].checkGrant, /变更/)
+        launches[1].reject(Error('cancelled'))
+      } else if (action === 'rejected-again') launches[1].reject(folderRequired())
+    }
+    await response
+    assert.equal(launches.length, ['change-at-launch', 'rejected-again'].includes(action) ? 2 : 1)
+    assert.equal((await view()).monitor.failed, 1)
+    assert.deepEqual(await folders(api), [])
+  }
+})
+
+test('a replacement directory at the same path invalidates Codex confirmation', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'codex-folder-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const workerCwd = join(root, 'example project')
+  mkdirSync(workerCwd)
+  const { api, send, launches, view } = group(t, { agentId: 'codex', workerCwd })
+  const response = send('example', '@Check verify')
+  await setImmediate()
+  launches[0].reject(folderRequired())
+  await setImmediate()
+  const [entry] = await folders(api)
+  renameSync(workerCwd, join(root, 'old'))
+  mkdirSync(workerCwd)
+  await decide(api, entry)
+  await response
+  assert.equal((await view()).monitor.failed, 1)
+  assert.equal(launches.length, 1)
+  assert.deepEqual(await folders(api), [])
 })

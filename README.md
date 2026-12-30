@@ -57,7 +57,7 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.13.0 is available, enter `dsh-agent-conductor@0.13.0`. In the market's **Choose version** field, enter only `0.13.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.14.0 is available, enter `dsh-agent-conductor@0.14.0`. In the market's **Choose version** field, enter only `0.14.0`.
 
 **0.14.0** · Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
 
@@ -216,6 +216,8 @@ The review modes landed in [#21](https://github.com/MJorgin/dsh-agent-conductor/
 ## Dispatch to external CLIs
 
 Commander supports **13 CLIs** including Codex, Claude Code, OpenCode, Gemini CLI, Cursor CLI, Copilot CLI, Qwen Code, Kimi CLI, Grok CLI, TraeCode, WorkBuddy, [Oh My Pi](https://github.com/can1357/oh-my-pi#install) (`omp`) and Antigravity CLI (`agy`).
+
+**Codex in a folder without Git.** If Codex refuses to start, check the folder shown on the confirmation card. Allow one retry only for a folder you trust, or cancel and select another project. The next task needs its own confirmation. This does not grant file or tool permissions. The standalone Python Skill accepts `--confirm-codex-cwd "<absolute path>"` before `codex` for a single invocation. Thanks to [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/42) for the reproduction.
 
 **WorkBuddy** uses the official [CodeBuddy CLI](https://www.codebuddy.ai/docs/cli/quickstart). After installation, run `codebuddy` and enter `/login`. On Windows, Commander can launch the native executable or use Node.js to open the npm package entry. Existing WorkBuddy connections and custom paths are preserved. Thanks to [@AndydevCn](https://github.com/MJorgin/dsh-agent-conductor/issues/43) for the report and [@DBrotkatze](https://github.com/MJorgin/dsh-agent-conductor/pull/44) for the fix and tests.
 
