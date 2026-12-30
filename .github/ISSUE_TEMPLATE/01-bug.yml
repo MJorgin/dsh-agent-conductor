@@ -1,0 +1,37 @@
+name: 故障反馈 · Bug report
+description: 功能报错、卡住或结果不符合预期。 Report an error, a stalled task or an unexpected result.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用中文或英文填写即可。这里是公开页面，请隐去密钥、账号、私人对话和本机路径。
+
+        Chinese or English is fine. This page is public. Remove keys, account details, private chats and local paths.
+  - type: textarea
+    id: steps
+    attributes:
+      label: 出问题前做了什么？ · Steps to reproduce
+      placeholder: |
+        例如，在群里发一张图片，等成员回复后再发一条文字。
+        For example, send an image to a group, wait for a reply, then send a text message.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 实际结果和预期结果 · What happened and what did you expect?
+      description: 如有报错，可以贴出相关的几行。 Include a short error message if available.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统和版本 · System and versions
+      description: 填写你知道的部分即可。 Share whatever you know.
+      placeholder: Windows 11 / DSH 0.4.0-rc.1 / 指挥官 Commander 0.13.0 / Codex CLI
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图或录屏 · Screenshots or recordings
+      description: 可选。上传前请遮住敏感信息。 Optional. Hide sensitive details before uploading.

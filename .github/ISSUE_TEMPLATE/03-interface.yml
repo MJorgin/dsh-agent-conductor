@@ -1,0 +1,31 @@
+name: 交互与体验反馈 · Usability feedback
+description: 找不到入口、容易误点，或操作太复杂。 Tell us what’s hard to find, understand or use.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用中文或英文填写即可。这里是公开页面，请隐去密钥、账号、私人对话和本机路径。
+
+        Chinese or English is fine. This page is public. Remove keys, account details, private chats and local paths.
+  - type: textarea
+    id: experience
+    attributes:
+      label: 在哪个界面遇到了什么困难？ · Where did you get stuck?
+      placeholder: |
+        例如，在群详情里滚到最下方后，我找不到关闭按钮了。
+        For example, I couldn’t find the close button after scrolling to the bottom of group details.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 怎样会更顺手？ · What would make this easier?
+      description: 可选。可以描述你原本以为会发生什么。 Optional. Tell us what you expected to happen.
+  - type: textarea
+    id: context
+    attributes:
+      label: 使用环境或截图 · Setup or screenshots
+      description: |
+        可选。系统、窗口大小、缩放比例或操作方式都可能有帮助。上传前请遮住敏感信息。
+        Optional. Your OS, window size, zoom level or input method may help. Hide sensitive details before uploading.
