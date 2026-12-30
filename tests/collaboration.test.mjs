@@ -258,3 +258,15 @@ test('unproven forecasts require evidence for that statement, not a paraphrase o
   const c = await run({ request, draft: () => '新增需求可能超出容量。请核实总数。' })
   assert.equal(c.flow.state, 'passed')
 })
+
+test('a conjunction does not make the opposite of both conditions true in its fallback', async () => {
+  const draft = () => '若需求超过库存且报价可接受，则采购，否则库存足够。'
+  const a = await run({ draft, review: () => 'PASS\n库存和报价都有出处' })
+  assert.equal(a.flow.state, 'verify')
+  assert.match(a.flow.reason, /只满足一部分/)
+  assert.match(a.trace.at(-1)[2], /只有一项成立/)
+  const b = await run({ draft, review: () => 'REVISE\n仅价格过高时仍可能缺货', mayRework: () => false })
+  assert.equal(b.flow.state, 'revise')
+  const c = await run({ draft: () => '若缺货且价格合适就下单，否则暂缓并标记缺口。', review: () => 'PASS\n仅满足缺货时暂缓并标记缺口，不会误报库存足够。' })
+  assert.equal(c.flow.state, 'passed')
+})

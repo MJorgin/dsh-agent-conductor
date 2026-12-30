@@ -125,6 +125,14 @@ function reviewQuestions(request, notes, text) {
     supported: evidence => /增量|余量|剩余|基数|总量|累计|remaining|increment|baseline/i.test(evidence),
     reason: '请核对“' + comparison[0] + '”的比较基准，验收意见未说明增量与总量的关系。'
   })
+  // For A AND B, failing either test selects the fallback. This does
+  // not establish that A is false. Ask for a check of that partial case.
+  const fallback = text.match(/(?:若|如果|当|只要|\bif\b)[^。！？\n]{1,140}?(?:且|同时|并且|并满足|\band\b)[^。！？\n]{1,140}?(?:否则|不然|\botherwise\b)[^。！？\n]{1,100}/i)
+  if (fallback) questions.push({
+    prompt: '请核对多条件分支“' + fallback[0] + '”。分别检查只有一项成立时的结果。选择保留原方案不证明原方案满足全部需求。若回退分支有不成立的推论则退回；若通过须写明一个仅部分条件满足的检验结果。',
+    supported: evidence => /只满足|仅满足|只成立|仅成立|只符合|仅符合|部分条件|仅一项|只一项|成立.{0,12}不成立|满足.{0,12}不满足|only one|one condition|partial/i.test(evidence),
+    reason: '多项条件只满足一部分时，备用方案是否仍然合适？验收意见缺少这一项核对，请确认后使用。'
+  })
   if (conditionalAdvice(request, notes)) {
     const claim = text.split(/[。；！？\n]/).find(line =>
       /(?:将|必然|一定会|必定|肯定会)(?:超过|超出|突破|不足|用尽|耗尽|达到|低于|高于)/.test(line) &&
