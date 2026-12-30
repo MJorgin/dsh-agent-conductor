@@ -1527,8 +1527,16 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     if (ev.type === 'user/message' && ev.data?.source?.rpcId === wait.id) {
       wait.admitted = true
       wait.started = true
+      wait.identified = true
+    } else if (wait.identified && wait.target?.stage && ev.type === 'user/message' && ev.data?.source?.kind === 'user') {
+      wait.superseded = true
     }
     if (!wait.started || wait.finished) return
+    // Inbox removal alone cannot identify the author of a completed turn.
+    if (wait.target?.stage && (!wait.identified || wait.superseded)) {
+      if (ev.type === 'turn/end') wait.reject(Object.assign(Error('未能确认协作回复属于当前请求，请核实。'), { settled: true }))
+      return
+    }
     if (wait.target?.stage && (ev.type === 'tool/call' || ev.type === 'tool/result')) delete wait.finalAnswer
     if (!previouslyStarted) wait.progress?.({ phase: 'working' })
     // Some hosts expose transient chunks; others deliver only the settled
@@ -2134,7 +2142,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
     return JSON.stringify(readTaskOutput(task, { offset: input.offset, limit: input.limit }))
   }
 
-  async function collaborate(room, round, content, references, signal, previous) {
+  async function collaborate(room, round, content, references, signal, previous, request, priorEvidence) {
     const flow = round.workflow
     const isCli = botOf(flow.mode.executorId)?.kind === 'cli'
     const guard = () => {
@@ -2143,7 +2151,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           room.rounds.at(-1) !== round) throw Error('项目、任务或成员已变化，请核对后重新发起')
     }
     return runWorkflow(flow, {
-      isCli, save, guard, limit: normalizeMaxAttempts(round.reviewLimit),
+      isCli, save, guard, request, hasAttachments: Boolean(round.needsOriginalInput),
+      limit: normalizeMaxAttempts(round.reviewLimit),
       mayRework: count => count < Math.min(round.reviewLimit, reviewSnapshot(room).reviewLimit) &&
         (!isCli || (room.allowCliRework && round.cliReworkGrant && round.cliReworkGrant === room.cliReworkGrant)),
       async send(entry, prompt) {
@@ -2159,8 +2168,14 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         delivering.add(entry)
         monitor.begin(room, round, entry)
         try {
-          return await ask(room, entry, [...content, { type: 'text', text: prompt }], references, signal, previous,
-            null, null, null, null, round.roleSnapshot)
+          // Previous drafts from a continuation can guide a rewrite, but
+          // must not be mistaken for the submission under review.
+          const independent = ['review', 'criteria', 'feedback'].includes(entry.stage)
+          const original = independent && priorEvidence ? content.filter(b => b !== priorEvidence) : content
+          const stageHeader = ['draft', 'potato'].includes(entry.stage) ? '本轮用户要求' : '供本步核对的用户原始要求（此阶段不代写成品）'
+          const blocks = [{ type: 'text', text: stageHeader + '：\n' }, ...original, { type: 'text', text: '\n本步协作任务：\n' + prompt }]
+          return await ask(room, entry, blocks, references, signal,
+            independent ? '' : previous, null, null, null, null, round.roleSnapshot)
         } finally {
           stageGuards.delete(entry)
           monitor.finish(room, entry)
@@ -2180,7 +2195,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         (onlyFailed && !round)) throw Error(oldDelivery)
     if (round && recovery.busy(room, { round }) && round.targets.some(target => target.error)) throw Error('成员正在补做，请稍后再试')
     const members = admission?.members || roster(room)
-    let ticket, prior
+    let ticket, prior, priorEvidence
     const first = message.content.find(b => b.type === 'text')
     const marker = !room.direct && !round && first?.text.match(prefixPattern)?.[0]
     if (marker) {
@@ -2213,7 +2228,8 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
         text = context + '\n' + text
         const lastDraft = prior.workflow.entries.findLast(e => e.stage === 'draft' && e.reply && e.digest)
         const evidence = lastDraft ? ['前一稿供参考', lastDraft.reply, '上轮意见', prior.workflow.reason].join('\n') : ''
-        message.content = [{ type: 'text', text }, ...(evidence ? [{ type: 'text', text: evidence }] : []),
+        if (evidence) priorEvidence = { type: 'text', text: evidence }
+        message.content = [{ type: 'text', text }, ...(priorEvidence ? [priorEvidence] : []),
           ...message.content.filter(b => b.type !== 'text')]
       }
       round = { key, projectEpoch: room.projectEpoch, text: text.slice(0, 20000),
@@ -2282,7 +2298,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
           ? { room, round, projectEpoch: room.projectEpoch, target, message, references, signal, previous: delta, recent: previous, publish,
               reviewMode, maxAttempts: round.reviewLimit || 1, cliReworkGrant: round.cliReworkGrant } : null
         const isCli = botOf(target.id)?.kind === 'cli'
-        const result = round.workflow && await collaborate(room, round, message.content, references, signal, previous)
+        const result = round.workflow && await collaborate(room, round, message.content, references, signal, previous, text, priorEvidence)
         const output = result ? result.text || result.heading : await ask(room, target, message.content, references, signal, isCli ? previous : delta, coordination, null, paragraph, null, round.roleSnapshot)
         const finalText = coordination?.finalText
         if (result?.text && ['done', 'passed'].includes(round.workflow.state)) {

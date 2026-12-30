@@ -57,9 +57,9 @@ https://github.com/MJorgin/dsh-agent-conductor
 
 **DSH versions**  ·  Commander 0.9.1 adds support for DSH 0.4.x starting with `0.4.0-rc.1` (`^0.4.0-rc.1`). The previous ranges still apply (`^0.2.3-alpha.1` and `^0.3.0-alpha.1`). DSH 0.2.2 and earlier lack the owner identity needed for access checks. Update DSH first or [use the standalone Skill](#use-the-standalone-skill).
 
-**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. Once 0.14.0 is available, enter `dsh-agent-conductor@0.14.0`. In the market's **Choose version** field, enter only `0.14.0`.
+**Missing or older version**  ·  Check the installed version in the plugin list. A mirror may take time to sync. During the first 24 hours after a release, DSH builds using [pnpm 11](https://pnpm.io/blog/releases/11.0) may select an older version even with `@latest`. Try again later or switch to **Official npm registry** and enter a specific version in **Add plugin**. For 0.15.0, enter `dsh-agent-conductor@0.15.0`. In the market's **Choose version** field, enter only `0.15.0`.
 
-**0.14.0** · Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
+**0.15.0** · Try [Burger and Potato modes](#collaboration-modes--0150) in the group composer. Open [group task status](#track-a-round-and-review-a-delivery) to see who's working and who needs your input. When adding a local assistant, preview a request for DSH to help find or install the tool.
 
 **0.13.0** · [Add a local assistant](#add-a-cli-bot-to-a-group) without filling out a form. Send an optional test message to check for a reply. Saved CLI connections and advanced settings remain available.
 
@@ -133,15 +133,19 @@ Summarize the evidence and what we should test next in separate paragraphs.
 
 **Upgrading from 0.9.2 or earlier**  ·  Previous versions didn't record the project for every turn. Existing group history stays visible, but workers start fresh on the first upgrade. Resend any unfinished work after checking the folder. Direct chats, Bot profiles and saved workspace rules are preserved.
 
-### Try collaboration modes locally · 0.15.0 preview
+### Collaboration modes · 0.15.0
 
-This walkthrough is for the unreleased local build. Open **? → Quick start** and try the event example. Change the venue from 180 seats to 90 and see why the recommendation changes. The example sends no messages and uses no model or CLI. The original tutorial is under **How do I assign tasks in a group?**
+Open **? → Quick start** and try the event example. Change the venue from 180 seats to 90 and see why the recommendation changes. The example sends no messages and uses no model or CLI. The original tutorial is under **How do I assign tasks in a group?**
 
 Groups start in **Standard** mode. Set a default when creating a group or in **Group details → Settings**. For a single request, open **Collaboration for this task** in the composer and choose **Use for this task**. An explicit `@` mention takes priority.
 
 - **Burger** · Three separate Bots plan, produce and review the work. They can all use the same model.
 - **Potato** · One model Bot can compare two samples when the choice matters, explain the trade-off and check the result.
 - **Burger + Potato** · The team compares options before drafting. The reviewer checks the current draft against the original request and waits for missing evidence before approving it.
+
+**Automatic** skips the sample and feedback for simple text tasks. For more involved work the team reviews a sample first. To choose the sequence yourself, select **During the work** or **After submission**. Your saved choice stays in effect.
+
+Commander checks clear constraints such as a whole-response character limit or a single paragraph before handing the draft to the reviewer. Open the progress bar to see the measured result. A malformed verdict triggers at most one extra review call without rerunning the writer. A passing review still needs your confirmation. For Potato alone, a format problem returns the draft for revision without making another call.
 
 In Burger mode, a CLI can produce the draft. It skips the sample stage. Automatic rework requires **Allow automatic CLI revisions** in that group. The planner and reviewer must be model Bots.
 

@@ -18,6 +18,7 @@
     "index.js",
     "conductor-native.js",
     "conductor-collaboration.js",
+    "conductor-format.js",
     "conductor-setup.js",
     "conductor-trial.js",
     "conductor-approval.js",

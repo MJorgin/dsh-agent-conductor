@@ -5,18 +5,17 @@ import { collaboration, newWorkflow, runWorkflow, workflowView } from '../conduc
 const roster = ['one', 'two', 'three'].map(id => ({ id, model: 'same' })).concat({ id: 'local', kind: 'cli' })
 const burger = { burger: true, executorId: 'two', reviewerId: 'three', timing: 'live' }
 const both = { ...burger, potato: true }
-const token = prompt => prompt.match(/\[Receipt:[0-9a-f]+\]/g).at(-1)
-async function run({ mode = both, review, draft, prior, before, mayRework = () => true, responses = {} } = {}) {
+async function run({ mode = both, request = '', hasAttachments, review, draft, prior, before, mayRework = () => true, responses = {} } = {}) {
   const flow = newWorkflow(collaboration(mode, 'one', roster), 'one', 'secret', prior)
   const trace = []
   const result = await runWorkflow(flow, {
-    save() {}, guard() {}, isCli: mode.executorId === 'local', mayRework,
+    save() {}, guard() {}, request, hasAttachments, isCli: mode.executorId === 'local', mayRework,
     send: async (e, prompt) => {
       trace.push([e.stage, e.id, prompt])
       before?.(e, flow)
       if (e.stage in responses) return responses[e.stage]
       if (e.stage === 'draft') return draft ? draft(e) : '稿件 ' + e.attempt
-      if (e.stage === 'review') return review ? review(e, token(prompt)) : 'PASS\n核对了两项来源\n' + token(prompt)
+      if (e.stage === 'review') return review ? review(e) : 'PASS\n核对了两项来源'
       return e.stage + ' result'
     }
   })
@@ -56,27 +55,47 @@ test('potato alone uses the current model, with zero independent approvals', asy
 
 test('with final-only review the CLI is not sampled or retried without permission', async () => {
   const { flow, trace } = await run({ mode: { ...both, executorId: 'local' }, mayRework: () => false,
-    review: (e, id) => 'REVISE\n请补充出处\n' + id })
+    review: () => 'REVISE\n请补充出处' })
   assert.equal(flow.bites, 2)
   assert.equal(flow.state, 'revise')
   assert.deepEqual(trace.map(t => t[0]), ['plan', 'criteria', 'draft', 'review'])
 })
 
-test('a review must identify this exact draft and include evidence', async () => {
-  for (const review of [() => 'PASS', () => 'PASS\n核对正确', (_, id) => 'PASS\n' + id,
-    (_, id) => '可能 PASS\n有证据\n' + id, (_, id) => 'VERIFY\n待核实来源\n' + id]) {
-    const { flow } = await run({ review })
+test('reviews bind to the completed host request, never to a model-echoed marker', async () => {
+  const { flow, trace } = await run()
+  assert.equal(flow.receipt.requestId, flow.entries.at(-1).requestId)
+  assert.equal(flow.receipt.flowId, flow.id)
+  assert.equal(flow.receipt.reviewerId, 'three')
+  assert.equal(new Set(flow.entries.map(e => e.requestId)).size, flow.entries.length)
+  assert.doesNotMatch(trace.at(-1)[2], /Receipt:|plan result|sample result|feedback result/)
+  assert.doesNotMatch(JSON.stringify(workflowView(flow, true)), /requestId|contextId/)
+  for (const tamper of [
+    (f, e) => { e.requestId = 'old' }, (f, e) => { e.id = 'other' },
+    f => { f.taskId = 'elsewhere' }, f => { f.entries.at(-2).reply += ' changed' },
+    f => { f.attempt++ }, f => { f.id = 'replaced' }
+  ]) {
+    const { flow } = await run({ before: (e, f) => { if (e.stage === 'review') tamper(f, e) } })
     assert.equal(flow.state, 'verify')
-    assert.equal(flow.bites, 2)
+    assert.equal(flow.receipt, undefined)
   }
-  let previous
-  const { flow } = await run({ review: (e, id) => {
-    if (e.attempt === 1) { previous = id; return 'REVISE\n缺引用\n' + id }
-    return 'PASS\n核对正确\n' + previous
-  } })
-  assert.equal(flow.attempt, 2)
-  assert.equal(flow.state, 'verify')
-  assert.equal(flow.receipt, undefined)
+})
+
+test('invalid answers get one format retry, never another CLI job; explicit uncertainty is final', async () => {
+  for (const answer of ['PASS', 'PASS\n[Receipt:old]', 'PASS\n核对正确\n[Receipt:old]', '可能 PASS\n有证据', 'PASS\nREVISE\n缺引用']) {
+    const { flow, trace } = await run({ mode: { ...both, executorId: 'local' }, review: () => answer })
+    assert.deepEqual(trace.map(t => t[0]), ['plan', 'criteria', 'draft', 'review', 'review'])
+    assert.equal(flow.state, 'verify')
+    assert.match(flow.reason, /格式有误/)
+    assert.equal(flow.receipt, undefined)
+  }
+  let count = 0
+  const { flow } = await run({ review: () => ++count === 1 ? 'PASS' : 'PASS：已核对三个来源' })
+  assert.equal(flow.state, 'passed')
+  assert.equal(flow.attempt, 1)
+  assert.equal(count, 2)
+  const uncertain = await run({ review: () => 'VERIFY\n待核实来源' })
+  assert.equal(uncertain.flow.state, 'verify')
+  assert.equal(uncertain.trace.length, 6)
 })
 
 test('a requirement arriving during the final review invalidates its PASS', async () => {
@@ -96,7 +115,7 @@ test('empty results, interruption and oversize text do not count as a draft', as
 
 test('a new attempt must address rejection, even across an explicit restart', async () => {
   const draft = () => '没有变化的版本'
-  const review = (_, token) => 'REVISE\n缺引用\n' + token
+  const review = () => 'REVISE\n缺引用'
   const stopped = await run({ draft, review, mayRework: () => false })
   const { flow } = await run({ draft, prior: stopped.flow })
   assert.equal(flow.taskId, stopped.flow.taskId)
@@ -116,4 +135,112 @@ test('missing input pauses after collecting both initial responses', async () =>
   assert.equal(flow.state, 'input')
   assert.equal(flow.bites, 0)
   assert.match(flow.reason, /名额表？\n签到表？/)
+})
+
+test('automatic routing keeps three independent Bots and preserves explicit review timing', async () => {
+  const mode = { ...both, timing: 'auto' }
+  const request = '请帮我将这句话改写为一句话'
+  const quick = await run({ mode, request })
+  assert.deepEqual(quick.trace.map(t => t[0]), ['plan', 'criteria', 'draft', 'review'])
+  assert.equal(new Set(quick.trace.map(t => t[1])).size, 3)
+  assert.equal(quick.flow.route, 'final')
+  for (const args of [{ mode, request, hasAttachments: true }, { mode, request: '设计应用并写一段文字介绍' },
+    { mode, request: '审查这份需求' }, { mode: both, request }]) {
+    assert.equal((await run(args)).flow.route, 'live')
+  }
+  assert.equal((await run({ mode: { ...mode, timing: 'final' }, request: '调研并写报告' })).flow.route, 'final')
+})
+
+test('check the entire draft before review, route only actionable corrections and respect attempt limits', async () => {
+  const request = '最终只交一段纯文字，含标点数字不超过 150 字，不要标题或过程说明。'
+  const bad = '稿'.repeat(148) + '\n\n核对说明：字数合格'
+  const { flow, trace, result } = await run({ request, draft: e => e.attempt === 1 ? bad : '修订稿' })
+  assert.equal(flow.state, 'passed')
+  assert.equal(flow.attempt, 2)
+  assert.equal(trace.filter(t => t[0] === 'review').length, 1)
+  assert.match(trace.findLast(t => t[0] === 'draft')[2], /上限 150/)
+  assert.doesNotMatch(trace.at(-1)[2], /字数合格/)
+  assert.equal(result.text, '修订稿')
+  for (const mode of [{ potato: true }, { ...both, executorId: 'local' }]) {
+    const limited = await run({ request, mode, draft: () => bad, responses: { potato: bad }, mayRework: () => false })
+    assert.equal(limited.flow.state, 'revise')
+    assert.equal(limited.flow.receipt, undefined)
+    assert.match(limited.flow.reason, /上限 150/)
+    assert.equal(limited.trace.filter(t => ['potato', 'draft'].includes(t[0])).length, 1)
+    assert.equal(limited.trace.filter(t => t[0] === 'review').length, 0)
+  }
+})
+
+test('a mid-round clarification updates the effective limit without invalidating earlier planning', async () => {
+  const { flow } = await run({ request: '不超过 100 字', before: (e, f) => {
+    if (e.stage === 'sample') { f.notes.push('改为最多 2 字'); f.revision++ }
+  }, draft: () => '还是太长', mayRework: () => false })
+  assert.equal(flow.state, 'revise')
+  assert.match(flow.reason, /上限 2/)
+})
+
+test('a changed format limit unlocks a previously nonconforming draft only for fresh review', async () => {
+  const draft = () => '同一稿'
+  const prior = await run({ draft, request: '最多2字', mayRework: () => false })
+  assert.equal(prior.flow.state, 'revise')
+  const next = await run({ draft, prior: prior.flow, request: '最多2字。改为最多20字。' })
+  assert.equal(next.flow.state, 'passed')
+  assert.equal(next.flow.receipt.attempt, 2)
+})
+
+test('short text with a prohibition on file access is eligible for the fast path', async () => {
+  const { flow } = await run({ request: '请用一段纯文字说明，不读写文件，不执行命令。', mode: { ...both, timing: 'auto' } })
+  assert.equal(flow.route, 'final')
+})
+
+test('a repeated unsupported comparison of an increment to full capacity needs verification', async () => {
+  const draft = () => '仅当确认新增人数超现容量且大场费用可接受再换。'
+  const blocked = await run({ draft, review: () => 'PASS\n确认新增人数超现容量，条件清晰。' })
+  assert.equal(blocked.flow.state, 'verify')
+  assert.match(blocked.trace.at(-1)[2], /单独核验/)
+  assert.equal(blocked.flow.receipt, undefined)
+  const ok = await run({ draft: () => '确认总人数超现容量时再换。' })
+  assert.equal(ok.flow.state, 'passed')
+  for (const reason of ['无', 'N/A', '未核实', '- REVISE 需要修改']) {
+    assert.equal((await run({ review: () => 'PASS\n' + reason })).flow.state, 'verify')
+  }
+})
+
+test('distinguish declared unknowns from prerequisites without overruling a member or retrying an executor', async () => {
+  const request = '费用均未知。请给条件性建议，写明谁去核实。'
+  const missing = 'NEED_INPUT\n请补充费用报价'
+  const blocked = await run({ request, responses: { criteria: missing } })
+  assert.equal(blocked.flow.state, 'input')
+  assert.deepEqual(blocked.trace.map(t => t[0]), ['plan', 'criteria', 'criteria'])
+  for (const extra of ['需要授权才能查询费用', '缺少附件和费用', '请补充名单']) {
+    const a = await run({ request, responses: { criteria: 'NEED_INPUT\n' + extra } })
+    assert.equal(a.trace.length, 2)
+    assert.equal(a.flow.state, 'input')
+  }
+  const waiting = await run({ request: request + '等我确认后再写', responses: { criteria: missing } })
+  assert.equal(waiting.trace.length, 2)
+  const paused = await run({ request, draft: () => missing })
+  assert.equal(paused.flow.state, 'input')
+  assert.equal(paused.trace.filter(t => t[0] === 'draft').length, 1)
+  let attempt = 0
+  const flow = newWorkflow(both, 'one', 'valid')
+  await runWorkflow(flow, {
+    request, save() {}, guard() {}, mayRework: () => false,
+    send: async e => e.stage === 'criteria' && ++attempt === 1 ? missing : e.stage === 'review' ? 'PASS\n已保留不确定性' : '待核实后决定',
+  })
+  assert.equal(flow.state, 'passed')
+  assert.equal(attempt, 2)
+})
+
+test('a stated pricing unknown cannot justify categorical savings in a decision memo', async () => {
+  const request = '场地费用均未知，请给条件性建议，写明应核实什么。'
+  for (const text of ['不换场省费。','不换不增场地费。','不换可免大场地增量费用。']) {
+    const a = await run({ request, draft: () => text, mayRework: () => false })
+    assert.equal(a.flow.state, 'revise')
+    assert.match(a.flow.reason, /费用尚未确定/)
+  }
+  for (const text of ['未必更省钱。', '若原价更低且有余量则保留。', '需核实是否更省钱。']) {
+    const a = await run({ request, draft: () => text })
+    assert.equal(a.flow.state, 'passed')
+  }
 })

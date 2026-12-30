@@ -16,7 +16,7 @@ const writer = { id: 'writer', name: 'Writer', model: 'shared' }
 const judge = { id: 'judge', name: 'Reader', model: 'shared' }
 const cli = { id: 'cli', name: 'Codex', kind: 'cli' }
 const all = [lead, cli, writer, judge]
-const burger = { burger: true, potato: false, executorId: writer.id, reviewerId: judge.id, timing: 'live' }
+const burger = { burger: true, potato: false, executorId: writer.id, reviewerId: judge.id, timing: 'auto' }
 const nodes = value => Array.isArray(value) ? value.flatMap(nodes)
   : value && typeof value === 'object' ? [value, ...nodes(value.children)] : []
 const text = value => typeof value === 'string' ? value : (value?.children || []).map(text).join('')

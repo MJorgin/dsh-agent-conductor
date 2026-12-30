@@ -455,10 +455,10 @@ async function team(t, respond) {
   const context = await harness(t, { behaviour: ({ emit, message, sessionId, native }) => {
     const text = message.content.map(b => b.text).join('\n')
     const stage = text.match(/\[Commander:(\w+)\]/)?.[1]
-    const id = text.match(/\[Receipt:\w+\]/)?.[0]
+    assert.doesNotMatch(text, /\[Receipt:/)
     calls.push({ stage, text, sessionId, nested: native.inWorkflow(sessionId) })
-    if (respond?.({ stage, text, emit, id })) return
-    reply(emit, stage === 'review' ? 'PASS\n核对了两项出处\n' + id : stage || '普通回复')
+    if (respond?.({ stage, text, emit, id: message.id })) return
+    reply(emit, stage === 'review' ? 'PASS\n核对了两项出处' : stage || '普通回复')
   } })
   const { native, room } = context
   const cmd = (action, data = {}) => native.command(action, { roomId: room.id, expectedEpoch: room.projectEpoch, ...data })
@@ -546,4 +546,33 @@ test('missing materials resume only on explicit send and retain task identity', 
   assert.equal(next.taskId, workflow.taskId)
   assert.equal(next.state, 'passed')
   await assert.rejects(cmd('collaboration-prepare', { continueId: workflow.id, revision: 1 }), /进度已更新/)
+})
+
+test('an unrelated message cannot sign off the current workflow even if the reply looks valid', async t => {
+  const { send, message, view } = await team(t, ({ stage, emit }) => {
+    if (stage !== 'review') return
+    emit('user/message', { source: { kind: 'user', rpcId: 'other-request' } })
+    reply(emit, 'PASS\n已核对')
+    return true
+  })
+  await send([message('injected', '写活动建议')])
+  const data = await view()
+  assert.equal(data.workflow.state, 'interrupted')
+  assert.match(data.workflow.reason, /当前请求/)
+  assert.equal(data.recentDeliveries.length, 0)
+})
+
+test('the full group request reaches the program checks before review and confirmed delivery', async t => {
+  const { cmd, calls, send, message, view } = await team(t, ({ stage, emit }) => {
+    if (stage !== 'draft') return
+    reply(emit, '建议暂缓。\n核对说明：完整')
+    return true
+  })
+  await send([message('limit', '只交一段纯文字，不超过 6 字，不要过程说明')])
+  const data = await view()
+  assert.equal(data.workflow.state, 'revise')
+  assert.equal(data.recentDeliveries.length, 0)
+  assert.equal(calls.some(c => c.stage === 'review'), false)
+  const detail = await cmd('collaboration-view', { workflowId: data.workflow.id })
+  assert.match(detail.workflow.entries.find(e => e.stage === 'draft').check, /上限 6/)
 })

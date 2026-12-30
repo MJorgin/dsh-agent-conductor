@@ -749,6 +749,8 @@ window.__ModuleLoader__.load({
       "执行": "Executor",
       "验收": "Reviewer",
       "验收时机": "Review timing",
+      "自动选择": "Automatic",
+      "简单文字任务交稿后审，复杂任务先试读小样。通常分 4 或 6 步。": "Simple text tasks go straight to final review. Other tasks include a sample, usually four or six steps in total.",
       "边做边审": "During the work",
       "交稿后审": "After submission",
       "先用土豆姐": "Use Potato for now",
@@ -1895,7 +1897,7 @@ window.__ModuleLoader__.load({
         executors.find(item => item !== preferredReviewer && item.kind !== 'cli') ||
         executors.find(item => item !== preferredReviewer)
       const reviewer = preferredReviewer && preferredReviewer !== executor ? preferredReviewer : reviewers.find(item => item !== executor)
-      const timing = executor?.kind === 'cli' || value.timing === 'final' ? 'final' : 'live'
+      const timing = executor?.kind === 'cli' || value.timing === 'final' ? 'final' : value.timing === 'live' ? 'live' : 'auto'
       return { ...mode, executorId: executor?.id || '', reviewerId: reviewer?.id || '', timing }
     }
 
@@ -1948,9 +1950,10 @@ window.__ModuleLoader__.load({
           role('reviewerId', 'executorId', '验收', reviewers),
           cli ? h('small', null, t('CLI 跳过小样，交稿后验收。仅在本群已允许 CLI 自动返工时才能再交稿。'))
             : h('label', null, t('验收时机'), h('select', { name: 'timing', value: mode.timing, 'aria-label': t('验收时机'),
-              onChange: event => change({ timing: event.target.value }) }, option('live', t('边做边审')), option('final', t('交稿后审')))),
+              onChange: event => change({ timing: event.target.value }) }, option('auto', t('自动选择')), option('live', t('边做边审')), option('final', t('交稿后审')))),
           h('small', null, t(cli || mode.timing === 'final' ? '三位 Bot 都会收到任务。通常分 4 步，返工会增加调用。'
-            : '三位 Bot 都会收到任务。通常分 6 步，返工会增加调用。'))))
+            : mode.timing === 'auto' ? '简单文字任务交稿后审，复杂任务先试读小样。通常分 4 或 6 步。'
+              : '三位 Bot 都会收到任务。通常分 6 步，返工会增加调用。'))))
     }
 
     function BotPicker({ bots, selected, onPick, label, limit, searchable = false }) {
@@ -6255,6 +6258,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshc-workflow-top' }, art(88),
               h('div', null, h('small', null, label, ' ', meter), h('strong', null, title),
                 burger && h('small', null, say('核对目标　交稿　验收通过', 'Goal · Draft · Verified')))),
+            flow.mode.timing === 'auto' && full?.route && h('small', null, say('自动选择 · ', 'Automatic · ') +
+              t(full.route === 'live' ? '边做边审' : '交稿后审')),
             full?.reason && h('div', { className: 'dshc-workflow-reason' }, translateDeliveryMessage(full.reason)),
             full && h('details', null, h('summary', null, say('原始要求', 'Original request')), h('p', null, detail.goal)),
             ...(full?.notes || []).map((text, key) => h('p', { key }, say('你的补充 · ', 'Your update · ') + text)),
@@ -6264,6 +6269,7 @@ window.__ModuleLoader__.load({
                   entry.stale && say(' · 已有新要求', ' · Superseded'),
                   entry.error && say(' · 中断', ' · Interrupted'),
                   !entry.reply && !entry.error && say(' · 进行中', ' · In progress')),
+                entry.check && h('small', null, entry.check),
                 h('p', null, (entry.error && translateDeliveryMessage(entry.error)) || entry.reply || say('等待回复…', 'Waiting for a response…')))),
             full?.receipt && h('small', null, say('验收记录 · 第 ', 'Review · Draft ') + full.receipt.attempt +
               say(' 稿 · 内容指纹 ', ' · SHA-256 ') + full.receipt.digest.slice(0, 12)),
