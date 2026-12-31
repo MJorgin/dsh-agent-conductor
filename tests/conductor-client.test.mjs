@@ -686,7 +686,7 @@ test('group review defaults to summary and separates automatic revisions from CL
   const room = { id: 'one', members: [{ id: 'cli', kind: 'cli' }] }
   const { settings, calls } = groupDetailsFixture(room)
   const mode = () => settings().find(node => node.props.name === 'reviewMode')
-  const toggle = () => settings().find(node => node.props.role === 'switch')
+  const toggle = () => settings().find(node => node.props.role === 'switch' && node.props.name === 'allowCliRework')
   const limit = () => settings().find(node => node.props.name === 'maxAttempts')
   const change = value => mode().props.onChange({ target: { value } })
   assert.deepEqual(mode().children.map(option => option.props.value), ['summary', 'suggest', 'auto'])
@@ -725,6 +725,27 @@ test('group review defaults to summary and separates automatic revisions from CL
   delete room.reviewMode
   room.autoReview = true
   assert.equal(mode().props.value, 'auto')
+})
+
+test('group settings expose the opt-in CLI workspace write switch', () => {
+  const room = { id: 'one', members: [{ id: 'cli', kind: 'cli' }] }
+  const { settings, calls } = groupDetailsFixture(room)
+  const write = () => settings().find(node => node.props.name === 'cliWriteAccess')
+  assert.equal(write().props.role, 'switch')
+  assert.equal(write().props.disabled, true)
+  assert.equal(write().props['aria-checked'], false)
+  room.workspaceId = 'w'
+  assert.equal(write().props.disabled, false)
+  write().props.onClick()
+  assert.deepEqual(calls.at(-1), ['workspace-write', { roomId: 'one', allow: true }])
+  room.cliWriteAccess = true
+  assert.equal(write().props['aria-checked'], true)
+  write().props.onClick()
+  assert.deepEqual(calls.at(-1), ['workspace-write', { roomId: 'one', allow: false }])
+  room.projectEpoch = 'epoch'
+  room.cliWriteAccess = false
+  write().props.onClick()
+  assert.deepEqual(calls.at(-1), ['workspace-write', { roomId: 'one', allow: true, expectedEpoch: 'epoch' }])
 })
 
 test('review modes, CLI permission warning and manual decisions are available in English', () => {

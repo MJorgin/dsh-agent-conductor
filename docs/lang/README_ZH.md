@@ -249,6 +249,8 @@ DSH 原生发送栏可以发图片、引用文件和会话、使用 Skill。底�
 > [!IMPORTANT]
 > **「允许 CLI 自动返工」默认关闭。** 开启后，本群 CLI 可能再次运行命令、修改文件。关闭开关、退出自动模式或将上限设为 1，都会立即撤销尚未启动的返工授权。已运行的命令会继续执行。首次派工和直接 `@` CLI 仍可正常使用。
 
+> **「CLI 工作区写入」也默认关闭。** 在群设置里打开「允许 CLI 成员写入工作区」后，本群的 Codex 以 `--sandbox workspace-write` 运行、Claude Code 以 `--permission-mode acceptEdits` 运行，可在关联工作区内写入文件。关闭后下一条消息起恢复只读；切换项目会自动收回授权。Antigravity CLI 的打印模式本就可写，不受此开关影响。
+
 <details>
 <summary>历史版本与长结果</summary>
 
