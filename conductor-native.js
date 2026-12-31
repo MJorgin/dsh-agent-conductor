@@ -135,6 +135,8 @@ function rotateProject(room, reason) {
   room.projectEpoch = randomUUID()
   room.allowCliRework = false
   delete room.cliReworkGrant
+  room.cliWriteAccess = false
+  delete room.cliWriteAccessAt
   for (const member of room.members) {
     if (member.sessionId) (room.previousSessions ??= []).push(member.sessionId)
     delete member.sessionId
@@ -506,7 +508,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
   }
 
   function view(room) {
-    return { ...projectInfo(room), ...modeInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, ...reviewSettings(room),
+    return { ...projectInfo(room), ...modeInfo(room), workerCwd: room.workerCwd, id: room.id, title: room.title, workspaceId: room.workspaceId, leadId: room.leadId, cliWriteAccess: room.cliWriteAccess === true, ...reviewSettings(room),
       autoReview: reviewModeOf(room) !== 'summary', members: roster(room), rules: room.workspaceId ? state.projects[room.workspaceId] || '' : room.rules || '' }
   }
 
@@ -1365,6 +1367,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const cwd = workerDirectory(workspaceId, room.id)
       if (data.expectedCwd !== undefined && cwd !== data.expectedCwd) throw Error('项目目录已变更，请重新确认')
       if (workspaceId === room.workspaceId && cwd === room.workerCwd) return { room: view(room) }
+      if (room.cliWriteAccess) record(room, '切换工作区，CLI 写入授权已重置')
       rotateProject(room, 'switch')
       room.updatedAt = room.projectChangedAt
       room.workspaceId = workspaceId
@@ -1435,6 +1438,17 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       record(room, '群默认协作方式已改为' + modeName(mode))
     } else if (action === 'max-attempts') {
       configureReview(room, data)
+    } else if (action === 'workspace-write') {
+      if (data.allow === true) {
+        if (!room.workspaceId) throw Error('请先为本群关联工作区，再放行 CLI 写入')
+        if (!room.cliWriteAccess) record(room, '已放行 CLI 成员写入工作区')
+        room.cliWriteAccess = true
+        room.cliWriteAccessAt = Date.now()
+      } else {
+        if (room.cliWriteAccess) record(room, '已收回 CLI 成员写入工作区')
+        room.cliWriteAccess = false
+        delete room.cliWriteAccessAt
+      }
     } else if (action === 'accept-assignment') {
       const acceptedTaskId = acceptAssignment(room, data.taskId)
       save()
@@ -1680,7 +1694,7 @@ export function createNativeGroups({ file, controller, catalog, legacy, modelInf
       const onProgress = ({ at, bytes }) => {
         if (!signal?.aborted) progress?.({ at, bytes })
       }
-      const input = { connection: effectiveConnection, cwd: room.workerCwd, task, signal, checkGrant, onProgress }
+      const input = { connection: effectiveConnection, cwd: room.workerCwd, task, signal, checkGrant, onProgress, workspaceWrite: room.cliWriteAccess === true }
       let output
       try {
         output = await cli.run(input)

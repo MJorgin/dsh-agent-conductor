@@ -786,6 +786,12 @@ window.__ModuleLoader__.load({
       "每项最多提交（含首稿）": "Submissions per assignment (including the first)",
       "每条消息最多执行 7 项分工，含返工。达到任一上限后停止返工。": "Up to 7 assignments per message, including revisions. Revisions stop at either limit.",
       "本群的 CLI Bot 返工时可能再次运行命令、修改文件。关闭后立即撤销授权。": "CLI Bots in this group may rerun commands and modify files. Turning this off immediately revokes permission for further revisions.",
+      "CLI 工作区写入": "CLI workspace writes",
+      "允许 CLI 成员写入工作区": "Allow CLI members to write to the workspace",
+      "请先关联工作区，再放行写入。": "Link a workspace before granting write access.",
+      "已放行：Codex 在 workspace-write 沙箱内运行，Claude Code 自动接受工作区内的文件编辑。关闭后下一条消息起恢复只读。": "Allowed: Codex runs in the workspace-write sandbox and Claude Code accepts file edits in the workspace. Turning this off restores read-only from the next message.",
+      "默认只读。放行后，本群的 Codex 与 Claude Code 可在关联工作区内创建和修改文件。": "Read-only by default. When allowed, this group's Codex and Claude Code can create and modify files in the linked workspace.",
+      "Antigravity CLI 的打印模式本就可写，不受此开关影响。": "Antigravity CLI print mode is already writable and is not controlled by this switch.",
       "没点名时由主管回答。": "The supervisor replies when nobody is mentioned.",
       "选择新主管": "Choose a new supervisor",
       "更换主管": "Change supervisor",
@@ -4070,7 +4076,7 @@ window.__ModuleLoader__.load({
       const plan = room.leadPlans?.[leadId]
       const update = (action, fields) => {
         const guarded = ['project-preview', 'project', 'retry', 'retry-assignment', 'skip-assignment', 'review-create', 'collaboration'].includes(action)
-          || (room.projectEpoch != null && ['rules', 'max-attempts', 'accept-assignment'].includes(action))
+          || (room.projectEpoch != null && ['rules', 'max-attempts', 'accept-assignment', 'workspace-write'].includes(action))
         return run(action, { roomId: room.id, ...fields, ...(guarded ? { expectedEpoch: room.projectEpoch || '' } : {}) })
       }
       const reviewMode = reviewModeOf(room)
@@ -4245,6 +4251,18 @@ window.__ModuleLoader__.load({
                     t('允许 CLI 自动返工'), h('span', { 'aria-hidden': true })),
                   h('small', null, limit <= 1 ? t('上限为 1 时只交首稿。提高上限后可单独授权。') : t('本群的 CLI Bot 返工时可能再次运行命令、修改文件。关闭后立即撤销授权。')))),
               h('small', null, t('审查模式从本群下一条消息起生效。'))),
+            h('section', { className: 'dshc-settings-block' },
+              h('h3', null, t('CLI 工作区写入')),
+              h('div', { className: 'dshc-review-permission' },
+                h('button', { type: 'button', role: 'switch', name: 'cliWriteAccess', className: 'dshc-review-toggle',
+                  disabled: busy || !room.workspaceId, 'aria-checked': Boolean(room.workspaceId) && room.cliWriteAccess === true,
+                  onClick: () => update('workspace-write', { allow: room.cliWriteAccess !== true }) },
+                  t('允许 CLI 成员写入工作区'), h('span', { 'aria-hidden': true })),
+                h('small', null, !room.workspaceId ? t('请先关联工作区，再放行写入。')
+                  : room.cliWriteAccess === true
+                    ? t('已放行：Codex 在 workspace-write 沙箱内运行，Claude Code 自动接受工作区内的文件编辑。关闭后下一条消息起恢复只读。')
+                    : t('默认只读。放行后，本群的 Codex 与 Claude Code 可在关联工作区内创建和修改文件。')),
+                h('small', null, t('Antigravity CLI 的打印模式本就可写，不受此开关影响。')))),
             ...(room.suggestions || []).map(item => h('div', { className: 'dshc-settings-block', key: item.id, ...highlight(item.id) },
               h('h3', null, t('待确认的通用偏好')),
               h('p', null, item.rule),

@@ -269,13 +269,24 @@ function withCodexApproval(ctx, dispatchOnce) {
  * Template argv for one agent. Codex reads its model from a shared
  * ~/.codex/config.toml, which may name a model the current account cannot use;
  * CONDUCTOR_CODEX_MODEL overrides it without touching that file.
+ *
+ * options.workspaceWrite grants the CLI write access to its working directory
+ * using the narrowest native switch verified for each CLI:
+ *   - Codex: --sandbox workspace-write (writes confined to cwd and temp)
+ *   - Claude Code: --permission-mode acceptEdits (auto-accept file edits only)
+ * Antigravity CLI's print mode already accepts workspace edits, so it needs no
+ * extra flag. Other CLIs are left on their native defaults.
  */
-function buildArgv(agent, task, env = process.env) {
+export function buildArgv(agent, task, env = process.env, options = {}) {
   const argv = agent.argv.map((a) => a.split('{task}').join(task))
+  const workspaceWrite = options?.workspaceWrite === true
   if (agent.id === 'codex') {
     const model = env?.CONDUCTOR_CODEX_MODEL?.trim()
     if (model) argv.splice(2, 0, '-m', model) // codex exec -m <model> <task>
+    if (workspaceWrite) argv.splice(2, 0, '--sandbox', 'workspace-write')
     if (task.startsWith('-')) argv.splice(-1, 0, '--')
+  } else if (agent.id === 'claude-code') {
+    if (workspaceWrite) argv.push('--permission-mode', 'acceptEdits')
   } else if (agent.id === 'gemini') {
     const model = env?.CONDUCTOR_GEMINI_MODEL?.trim()
     if (model) argv.splice(1, 0, '-m', model) // gemini -m <model> -p <task>
@@ -291,13 +302,13 @@ function buildArgv(agent, task, env = process.env) {
   return argv
 }
 
-function connectionArgv(agent, task, connection) {
+function connectionArgv(agent, task, connection, options = {}) {
   const argv = buildArgv(agent, task, {
     CONDUCTOR_CODEX_MODEL: connection.model,
     CONDUCTOR_GEMINI_MODEL: connection.model,
     CONDUCTOR_AGY_MODEL: connection.model,
     CONDUCTOR_AGY_EFFORT: connection.effort,
-  })
+  }, options)
   if (connection.executable) argv[0] = connection.executable
   // Enabling a Bot in chat does not grant Copilot unattended tool approval.
   if (agent.id === 'copilot') argv.pop()
@@ -628,12 +639,13 @@ function errorDetail(text) {
   return `${head} … ${tail}`
 }
 
-function renderPlan({ agent, task, cwd, argv, timeoutMinutes }) {
+function renderPlan({ agent, task, cwd, argv, timeoutMinutes, workspaceWrite }) {
   return [
     'Conductor Dry-run · 调度预览（未执行）',
     `  Target agent    : ${agent.name}`,
     `  Working dir     : ${cwd}`,
     `  Time limit      : ${timeoutMinutes} 分钟`,
+    `  Workspace write : ${workspaceWrite ? 'allowed (workspace only)' : 'read-only'}`,
     `  Arguments       : ${JSON.stringify(argv)}`,
     `  Shell-equivalent: ${argv.map(shellQuote).join(' ')}`,
     `  Task length     : ${task.length} chars`,
@@ -1089,9 +1101,9 @@ export function apply(ctx) {
         // Adding/checking one connection needs only its first usable program.
         return probeAgentAvailability(agent, ctx.get('subprocess'), process.platform, connection.executable, false)
       },
-      run({ connection, cwd, task, signal, checkGrant, onProgress, confirmedCodexCwd }) {
+      run({ connection, cwd, task, signal, checkGrant, onProgress, confirmedCodexCwd, workspaceWrite }) {
         if (!cwd) throw Error('无法确定 CLI Bot 的会话工作目录')
-        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant, onProgress, confirmedCodexCwd })
+        return tool.execute({ agent: connection.agentId, task, timeoutMinutes: connection.timeoutMinutes }, { signal }, { connection, cwd, checkGrant, onProgress, confirmedCodexCwd, workspaceWrite })
       },
     },
     workspaceRegistry: () => ctx.get('workspaceRegistry'),
@@ -1135,6 +1147,7 @@ export function apply(ctx) {
         task: { type: 'string', description: '完整的自包含任务描述（对方看不到本会话上下文）。' },
         timeoutMinutes: { type: 'integer', enum: DISPATCH_TIMEOUT_MINUTES, description: '单次派遣时限（分钟），默认 30，长任务可指定 60 或 120。' },
         dryRun: { type: 'boolean', description: 'true 时只返回调度预览，不启动外部 CLI。' },
+        workspaceWrite: { type: 'boolean', description: '设为 true 时允许本次任务在 CLI 工作目录内写入文件：Codex 使用 --sandbox workspace-write，Claude Code 使用 --permission-mode acceptEdits；默认 false（只读）。Antigravity CLI 打印模式本就可写。' },
       },
       required: ['agent', 'task'],
     },
@@ -1150,7 +1163,7 @@ export function apply(ctx) {
       kind: args?.dryRun === true ? 'read' : 'execute',
       rawInput: args,
     }),
-    execute: withCodexApproval(ctx, async (args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress, confirmedCodexCwd } = {}) => {
+    execute: withCodexApproval(ctx, async (args, exec, { connection, cwd: workingDirectory, checkGrant, onProgress, confirmedCodexCwd, workspaceWrite } = {}) => {
       if (native.inWorkflow(exec.agent?.id)) throw Error('协作期间不能额外派发 CLI 任务')
       if (typeof args?.task !== 'string' || args.task.trim() === '') {
         throw new Error('conductor_dispatch 需要非空 "task"。')
@@ -1163,7 +1176,10 @@ export function apply(ctx) {
       if (!agent) {
         throw new Error(`未知 agent "${args.agent}"；可用：${AGENTS.map((e) => e.id).join(', ')}`)
       }
-      const argv = connection ? connectionArgv(agent, args.task, connection) : buildArgv(agent, args.task)
+      const allowWorkspaceWrite = connection ? workspaceWrite === true : args.workspaceWrite === true
+      const argv = connection
+        ? connectionArgv(agent, args.task, connection, { workspaceWrite: allowWorkspaceWrite })
+        : buildArgv(agent, args.task, process.env, { workspaceWrite: allowWorkspaceWrite })
       const cwd = workingDirectory || resolveCwd(exec)
       if (confirmedCodexCwd !== undefined) {
         if (agent.id !== 'codex' || confirmedCodexCwd !== cwd || !checkGrant) throw Error('文件夹确认已失效。')
@@ -1177,7 +1193,7 @@ export function apply(ctx) {
             previewArgv = await resolveArgv0(subprocess, agent, argv)
           } catch { /* preview keeps the template argv; real dispatch reports the install hint */ }
         }
-        return renderPlan({ agent, task: args.task, cwd, argv: previewArgv, timeoutMinutes })
+        return renderPlan({ agent, task: args.task, cwd, argv: previewArgv, timeoutMinutes, workspaceWrite: allowWorkspaceWrite })
       }
 
       // Track every real dispatch for the 大肥鱼指挥官 panel; dry-runs are not runs.

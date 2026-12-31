@@ -240,6 +240,8 @@ In **Assignments**, open a card to compare versions and read the review notes. W
 > [!IMPORTANT]
 > **Allow automatic CLI revisions** is off by default. Enable it separately for each group only if a CLI may run commands or edit files again. Turning it off, leaving automatic mode or setting the limit to 1 revokes permission for pending revisions. Running commands continue. Initial assignments and direct `@` mentions still work.
 
+> **CLI workspace writes** are also off by default. Turn on **Allow CLI members to write to the workspace** in the group settings to let Codex run with `--sandbox workspace-write` and Claude Code with `--permission-mode acceptEdits` for that group's linked workspace. Turning it off restores read-only from the next message, and switching projects revokes it. Antigravity CLI print mode is already writable and is not controlled by this switch.
+
 <details>
 <summary>Review history and long results</summary>
 
